@@ -1,0 +1,102 @@
+import fs from 'fs';
+import path from 'path';
+import cors from 'cors';
+import express from 'express';
+import morgan from 'morgan';
+import type Database from 'better-sqlite3';
+import { config } from './config';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { securityHeaders } from './middleware/security';
+import { createAdminRouter } from './routes/admin';
+import { createAuthRouter } from './routes/auth';
+import { createBooksRouter } from './routes/books';
+import { createDictRouter } from './routes/dict';
+import { createLearningRouter } from './routes/learning';
+import { createMediaRouter } from './routes/media';
+import { createUserRouter } from './routes/user';
+
+export interface CreateAppOptions {
+  db: Database.Database;
+  mediaDir?: string;
+  webDistDir?: string;
+  serveWebDist?: boolean;
+  disableRateLimit?: boolean;
+  silentLogs?: boolean;
+}
+
+export function createApp(options: CreateAppOptions): express.Express {
+  const app = express();
+  const mediaDir = options.mediaDir || config.mediaDir;
+  const webDistDir = options.webDistDir || config.webDistDir;
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy);
+  app.use(securityHeaders);
+  app.use(
+    cors({
+      origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(',').map((s) => s.trim()),
+      credentials: true,
+    })
+  );
+  if (!options.silentLogs) {
+    app.use(morgan('dev'));
+  }
+  app.use(express.json({ limit: '1mb' }));
+
+  app.use((req, _res, next) => {
+    req.db = options.db;
+    next();
+  });
+
+  app.get('/api/health', (req, res) => {
+    const books = (req.db.prepare('SELECT COUNT(*) AS c FROM books').get() as { c: number }).c;
+    res.json({
+      ok: true,
+      books,
+      mediaReady: fs.existsSync(mediaDir),
+    });
+  });
+
+  app.use('/api/auth', createAuthRouter(Boolean(options.disableRateLimit)));
+  app.use('/api', createBooksRouter());
+  app.use('/api/dict', createDictRouter());
+  app.use('/api/user', createUserRouter());
+  app.use('/api/user', createLearningRouter());
+  app.use('/api/admin', createAdminRouter(mediaDir));
+  app.use('/media', createMediaRouter(mediaDir));
+
+  app.use('/api/*', notFoundHandler);
+  app.use('/media/*', notFoundHandler);
+
+  const shouldServeSpa =
+    options.serveWebDist ?? (config.nodeEnv === 'production' && fs.existsSync(path.join(webDistDir, 'index.html')));
+
+  if (shouldServeSpa && fs.existsSync(path.join(webDistDir, 'index.html'))) {
+    app.use(
+      '/assets',
+      express.static(path.join(webDistDir, 'assets'), {
+        maxAge: '1y',
+        immutable: true,
+      })
+    );
+    app.use(
+      express.static(webDistDir, {
+        maxAge: '1h',
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('index.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
+    app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(webDistDir, 'index.html'));
+    });
+  } else {
+    app.use(notFoundHandler);
+  }
+
+  app.use(errorHandler);
+  return app;
+}

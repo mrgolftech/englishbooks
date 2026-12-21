@@ -1,0 +1,91 @@
+:root {
+  --bg-page: #faf8f4;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3eee6;
+  --bg-elevated: #ffffff;
+  --border: #e7e0d4;
+  --border-strong: #d5cab9;
+  --text-primary: #1e232c;
+  --text-secondary: #5c6573;
+  --text-muted: #8891a0;
+  --accent: #e56a2c;
+  --accent-hover: #cf591d;
+  --accent-soft: rgba(229, 106, 44, 0.12);
+  --success: #1f8a70;
+  --success-soft: rgba(31, 138, 112, 0.12);
+  --danger: #d64545;
+  --danger-soft: rgba(214, 69, 69, 0.12);
+  --shadow-sm: 0 1px 3px rgba(24, 24, 27, 0.06);
+  --shadow-md: 0 6px 20px rgba(24, 24, 27, 0.08);
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --sidebar-width: 212px;
+  --sidebar-collapsed: 68px;
+  --tabbar-height: 60px;
+  --font-sans: "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-en: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+[data-theme="dark"] {
+  --bg-page: #12151c;
+  --bg-surface: #1b202b;
+  --bg-subtle: #242b3a;
+  --bg-elevated: #222836;
+  --border: #2c3445;
+  --border-strong: #3c465c;
+  --text-primary: #f1f4f9;
+  --text-secondary: #a7b1c2;
+  --text-muted: #7b869a;
+  --accent: #f48446;
+  --accent-hover: #ff985e;
+  --accent-soft: rgba(244, 132, 70, 0.18);
+  --success: #34b898;
+  --success-soft: rgba(52, 184, 152, 0.18);
+  --danger: #f06565;
+  --danger-soft: rgba(240, 101, 101, 0.18);
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}

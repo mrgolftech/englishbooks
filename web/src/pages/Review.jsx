@@ -1,0 +1,136 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { apiFetch, mediaUrl } from '../api/client';
+import { VolumeIcon } from '../components/Icons';
+
+const RATINGS = [
+  { key: 'again', label: '忘记了', sub: '10 分钟后', cls: 'btn-danger' },
+  { key: 'hard', label: '有点难', sub: '缩短间隔', cls: 'btn-secondary' },
+  { key: 'good', label: '记得', sub: '正常巩固', cls: 'btn-primary' },
+  { key: 'easy', label: '太简单', sub: '延长间隔', cls: 'btn-secondary' },
+];
+
+export default function Review() {
+  const [queue, setQueue] = useState([]);
+  const [idx, setIdx] = useState(0);
+  const [revealed, setRevealed] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [doneCount, setDoneCount] = useState(0);
+  const audioRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch('/api/user/review/due?limit=20')
+      .then((res) => {
+        if (active) setQueue(res.due || []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const current = queue[idx] || null;
+
+  const playWord = (path) => {
+    if (!path || !audioRef.current) return;
+    audioRef.current.src = mediaUrl(path);
+    audioRef.current.play().catch(() => {});
+  };
+
+  const handleRate = async (rating) => {
+    if (!current || submitting) return;
+    setSubmitting(true);
+    try {
+      await apiFetch('/api/user/review/submit', {
+        method: 'POST',
+        body: { word: current.word, rating },
+      });
+      setDoneCount((c) => c + 1);
+      setRevealed(false);
+      setIdx((i) => i + 1);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="page-wrap">
+      <audio ref={audioRef} preload="none" />
+      <header className="page-head">
+        <div>
+          <h1>间隔复习（SM-2）</h1>
+          <p>科学安排生词复习周期，本次已完成 {doneCount} 词</p>
+        </div>
+        <Link to="/notebooks" className="btn-secondary">查看生词本</Link>
+      </header>
+
+      {loading ? (
+        <div className="panel-card">正在加载今日待复习生词...</div>
+      ) : !current ? (
+        <div className="panel-card" style={{ textAlign: 'center', padding: '42px 20px' }}>
+          <h2 style={{ margin: '0 0 8px' }}>{doneCount > 0 ? '今日复习已完成！' : '当前暂无到期复习的单词'}</h2>
+          <p style={{ margin: '0 0 18px', color: 'var(--text-secondary)', fontSize: 14 }}>
+            去读几本新绘本，点击生词加入生词本即可自动加入复习队列。
+          </p>
+          <Link to="/" className="btn-primary">去读绘本</Link>
+        </div>
+      ) : (
+        <div className="panel-card" style={{ maxWidth: 620, width: '100%', margin: '0 auto', padding: '28px 22px', textAlign: 'center' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
+            进度 {idx + 1} / {queue.length} · 已巩固 {current.repetitions} 次
+          </div>
+          <h2 style={{ margin: '0 0 8px', fontSize: 34, fontWeight: 800 }}>{current.word}</h2>
+          {current.ipa?.length > 0 && (
+            <div style={{ fontSize: 15, color: 'var(--text-secondary)', marginBottom: 12 }}>
+              /{current.ipa.join('/  /')}/
+            </div>
+          )}
+          {current.audioPath && (
+            <button type="button" className="btn-secondary" onClick={() => playWord(current.audioPath)} style={{ marginBottom: 18 }}>
+              <VolumeIcon size={17} />
+              <span>听美式发音</span>
+            </button>
+          )}
+
+          {!revealed ? (
+            <div style={{ paddingTop: 12 }}>
+              <button type="button" className="btn-primary" style={{ minWidth: 200 }} onClick={() => setRevealed(true)}>
+                显示释义与原句
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 10 }}>
+              <div style={{ padding: 14, borderRadius: 10, background: 'var(--bg-subtle)', fontSize: 15, lineHeight: 1.6 }}>
+                {(current.zh || []).join('；') || '暂无释义'}
+              </div>
+              {current.contextSentence && (
+                <div style={{ fontSize: 13, color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                  “{current.contextSentence}”
+                </div>
+              )}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, paddingTop: 6 }}>
+                {RATINGS.map((r) => (
+                  <button
+                    key={r.key}
+                    type="button"
+                    className={r.cls}
+                    disabled={submitting}
+                    onClick={() => handleRate(r.key)}
+                    style={{ flexDirection: 'column', minHeight: 54, gap: 2 }}
+                  >
+                    <span>{r.label}</span>
+                    <small style={{ opacity: 0.8, fontSize: 11 }}>{r.sub}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

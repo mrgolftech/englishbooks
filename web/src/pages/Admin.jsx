@@ -1,0 +1,261 @@
+import { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../api/client';
+import { CreateUserModal, ResetPasswordModal, UserDevicesModal } from '../components/admin/AdminModals';
+import { useViewport } from '../hooks/useViewport';
+
+export default function Admin() {
+  const { isPhone } = useViewport();
+  const [tab, setTab] = useState('users');
+  const [overview, setOverview] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [logs, setLogs] = useState([]);
+  const [health, setHealth] = useState(null);
+  const [q, setQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [feedback, setFeedback] = useState({ type: '', text: '' });
+  const [createOpen, setCreateOpen] = useState(false);
+  const [resetTarget, setResetTarget] = useState(null);
+  const [deviceTarget, setDeviceTarget] = useState(null);
+  const [deviceList, setDeviceList] = useState([]);
+
+  const loadAll = useCallback(async () => {
+    const qs = new URLSearchParams();
+    if (q.trim()) qs.set('q', q.trim());
+    if (statusFilter !== 'all') qs.set('status', statusFilter);
+    const [ov, us, lg, hl] = await Promise.all([
+      apiFetch('/api/admin/overview'),
+      apiFetch(`/api/admin/users?${qs.toString()}`),
+      apiFetch('/api/admin/audit-logs?limit=40'),
+      apiFetch('/api/admin/content-health'),
+    ]);
+    setOverview(ov.overview);
+    setUsers(us.users || []);
+    setLogs(lg.logs || []);
+    setHealth(hl.health);
+  }, [q, statusFilter]);
+
+  useEffect(() => {
+    loadAll().catch((e) => setFeedback({ type: 'err', text: e?.message || '加载后台数据失败' }));
+  }, [loadAll]);
+
+  const toggleStatus = async (u) => {
+    setFeedback({ type: '', text: '' });
+    const nextStatus = u.status === 'active' ? 'disabled' : 'active';
+    try {
+      await apiFetch(`/api/admin/users/${u.id}`, { method: 'PATCH', body: { status: nextStatus } });
+      setFeedback({ type: 'ok', text: `已${nextStatus === 'disabled' ? '停用' : '启用'}账号 ${u.username}` });
+      await loadAll();
+    } catch (e) {
+      setFeedback({ type: 'err', text: e?.message || '操作失败' });
+    }
+  };
+
+  const openDevices = async (u) => {
+    setDeviceTarget(u);
+    const res = await apiFetch(`/api/admin/users/${u.id}/devices`);
+    setDeviceList(res.devices || []);
+  };
+
+  const handleKickDevice = async (userId, deviceId) => {
+    await apiFetch(`/api/admin/users/${userId}/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
+    const res = await apiFetch(`/api/admin/users/${userId}/devices`);
+    setDeviceList(res.devices || []);
+    setFeedback({ type: 'ok', text: deviceId === 'all' ? '已强制下线该用户全部设备' : '已踢出指定设备' });
+    loadAll();
+  };
+
+  const handleSaveDeviceLimit = async (userId, maxDevices) => {
+    const res = await apiFetch(`/api/admin/users/${userId}`, {
+      method: 'PATCH',
+      body: { maxDevices },
+    });
+    const devRes = await apiFetch(`/api/admin/users/${userId}/devices`);
+    setDeviceList(devRes.devices || []);
+    setDeviceTarget((prev) => (prev && prev.id === userId ? { ...prev, ...res.user } : prev));
+    const extra = res.evictedDevices > 0 ? `，并自动下线 ${res.evictedDevices} 台超限旧设备` : '';
+    setFeedback({ type: 'ok', text: `设备上限已更新${extra}` });
+    loadAll();
+  };
+
+  return (
+    <div className="page-wrap">
+      <header className="page-head">
+        <div>
+          <h1>管理员后台</h1>
+          <p>受控账号开通、设备安全下线、审计追踪与媒体健康巡检</p>
+        </div>
+        <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
+          + 新建账号
+        </button>
+      </header>
+
+      {feedback.text && (
+        <div className={feedback.type === 'ok' ? 'banner-ok' : 'banner-err'}>{feedback.text}</div>
+      )}
+
+      <section className="stat-grid">
+        <div className="stat-card">
+          <span className="stat-label">账号总数</span>
+          <strong className="stat-value">{overview?.totalUsers ?? '-'}</strong>
+          <span className="stat-sub">活跃 {overview?.activeUsers ?? 0} · 停用 {overview?.disabledUsers ?? 0}</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">在线设备</span>
+          <strong className="stat-value">{overview?.activeDevices ?? '-'}</strong>
+          <span className="stat-sub">活跃管理员 {overview?.adminUsers ?? 0} 人</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">馆藏绘本</span>
+          <strong className="stat-value">{overview?.totalBooks ?? '-'}</strong>
+          <span className="stat-sub">共 {overview?.totalSeries ?? 0} 套系列</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">学习活跃</span>
+          <strong className="stat-value">{overview?.totalReadingRecords ?? '-'}</strong>
+          <span className="stat-sub">累计生词 {overview?.totalVocabItems ?? 0} 条</span>
+        </div>
+      </section>
+
+      <div className="admin-tabs">
+        {[
+          ['users', `用户管理 (${users.length})`],
+          ['audit', `审计日志 (${logs.length})`],
+          ['health', '内容与媒体健康'],
+        ].map(([k, label]) => (
+          <button key={k} type="button" className={`status-btn ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'users' && (
+        <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="filter-bar">
+            <input
+              type="search"
+              placeholder="按用户名或昵称搜索..."
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              style={{ flex: '1 1 220px', minHeight: 40, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-strong)', background: 'var(--bg-page)' }}
+            />
+            <div className="status-pills">
+              {[['all', '全部'], ['active', '启用中'], ['disabled', '已停用']].map(([v, l]) => (
+                <button key={v} type="button" className={`status-btn ${statusFilter === v ? 'active' : ''}`} onClick={() => setStatusFilter(v)}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {isPhone ? (
+            <div className="admin-mobile-cards">
+              {users.map((u) => (
+                <div key={u.id} className="admin-user-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <strong>{u.displayName}</strong> <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>@{u.username}</span>
+                    </div>
+                    <span className={u.status === 'active' ? 'badge-ok' : 'badge-warn'}>
+                      {u.status === 'active' ? '启用' : '停用'}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                    角色：{u.role === 'admin' ? '管理员' : '成员'} · 设备：{u.activeDevices}/{u.effectiveMaxDevices || '不限'} · 已读：{u.booksRead} 册
+                  </div>
+                  <div className="admin-card-actions">
+                    <button type="button" className="btn-secondary btn-sm" onClick={() => openDevices(u)}>设备</button>
+                    <button type="button" className="btn-secondary btn-sm" onClick={() => setResetTarget(u)}>重置密码</button>
+                    <button type="button" className={u.status === 'active' ? 'btn-danger btn-sm' : 'btn-primary btn-sm'} onClick={() => toggleStatus(u)}>
+                      {u.status === 'active' ? '停用' : '启用'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>账号</th>
+                    <th>角色</th>
+                    <th>状态</th>
+                    <th>设备数</th>
+                    <th>已读册数</th>
+                    <th>最近登录</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((u) => (
+                    <tr key={u.id}>
+                      <td><strong>{u.displayName}</strong> <span style={{ color: 'var(--text-muted)' }}>@{u.username}</span></td>
+                      <td><span className="badge-muted">{u.role === 'admin' ? '管理员' : '成员'}</span></td>
+                      <td><span className={u.status === 'active' ? 'badge-ok' : 'badge-warn'}>{u.status === 'active' ? '启用' : '停用'}</span></td>
+                      <td>{u.activeDevices} / {u.effectiveMaxDevices || '不限'}</td>
+                      <td>{u.booksRead}</td>
+                      <td style={{ color: 'var(--text-muted)' }}>{u.lastLoginAt || '从未登录'}</td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button type="button" className="btn-secondary btn-sm" onClick={() => openDevices(u)}>设备</button>
+                          <button type="button" className="btn-secondary btn-sm" onClick={() => setResetTarget(u)}>重置密码</button>
+                          <button type="button" className={u.status === 'active' ? 'btn-danger btn-sm' : 'btn-primary btn-sm'} onClick={() => toggleStatus(u)}>
+                            {u.status === 'active' ? '停用' : '启用'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'audit' && (
+        <section className="panel-card">
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead><tr><th>时间</th><th>管理员</th><th>操作</th><th>目标账号</th><th>详情</th></tr></thead>
+              <tbody>
+                {logs.map((l) => (
+                  <tr key={l.id}>
+                    <td style={{ color: 'var(--text-muted)' }}>{l.createdAt}</td>
+                    <td>{l.adminUsername}</td>
+                    <td><span className="badge-muted">{l.action}</span></td>
+                    <td>{l.targetUsername}</td>
+                    <td style={{ color: 'var(--text-secondary)' }}>{JSON.stringify(l.detail)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {tab === 'health' && health && (
+        <section className="stat-grid">
+          <div className="stat-card"><span className="stat-label">系列 / 绘本</span><strong className="stat-value">{health.seriesCount} / {health.booksCount}</strong></div>
+          <div className="stat-card"><span className="stat-label">总页数</span><strong className="stat-value">{health.pagesCount}</strong></div>
+          <div className="stat-card"><span className="stat-label">离线词典 / 补丁</span><strong className="stat-value">{health.dictCount} / {health.patchesCount}</strong></div>
+          <div className="stat-card">
+            <span className="stat-label">媒体归档巡检</span>
+            <strong className="stat-value">{health.mediaDirExists && health.sampleMissingFiles === 0 ? '健康' : '异常'}</strong>
+            <span className="stat-sub">抽检缺失文件：{health.sampleMissingFiles}</span>
+          </div>
+        </section>
+      )}
+
+      <CreateUserModal open={createOpen} onClose={() => setCreateOpen(false)} onCreated={() => { setFeedback({ type: 'ok', text: '账号创建成功' }); loadAll(); }} />
+      <ResetPasswordModal user={resetTarget} onClose={() => setResetTarget(null)} onDone={(t) => { setFeedback({ type: 'ok', text: t }); loadAll(); }} />
+      <UserDevicesModal
+        user={deviceTarget}
+        devices={deviceList}
+        onKick={handleKickDevice}
+        onSaveLimit={handleSaveDeviceLimit}
+        onClose={() => setDeviceTarget(null)}
+      />
+    </div>
+  );
+}

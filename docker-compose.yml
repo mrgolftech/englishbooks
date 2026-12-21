@@ -1,0 +1,21 @@
+services:
+  englishbooks:
+    image: ghcr.io/mrgolftech/englishbooks:v0.1
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: englishbooks
+    restart: unless-stopped
+    ports:
+      - "${PORT:-4100}:4100"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4100
+      DB_PATH: /app/data/englishbooks.db
+      MEDIA_DIR: /app/media
+    volumes:
+      - ./data:/app/data
+      - ./media:/app/media:ro

@@ -1,0 +1,24 @@
+{
+  "name": "englishbooks",
+  "private": true,
+  "version": "1.0.0",
+  "description": "EnglishBooks full-stack interactive picture audiobook platform",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix web install",
+    "archive:media": "npm --prefix server exec -- tsx scripts/archive-media.ts",
+    "import:books": "npm --prefix server exec -- tsx scripts/import-books.ts",
+    "verify:phase1": "npm --prefix server exec -- tsx scripts/verify-phase1.ts",
+    "server:dev": "npm --prefix server run dev",
+    "server:build": "npm --prefix server run build",
+    "server:typecheck": "npm --prefix server run typecheck",
+    "server:seed": "npm --prefix server run seed",
+    "server:test": "npm --prefix server run test:api",
+    "web:dev": "npm --prefix web run dev",
+    "web:build": "npm --prefix web run build",
+    "web:lint": "npm --prefix web run lint",
+    "build": "npm run server:build && npm run web:build",
+    "start": "node scripts/start-prod.mjs",
+    "start:prod": "node scripts/start-prod.mjs",
+    "verify:all": "npm run verify:phase1 && npm run server:typecheck && npm run server:build && npm run server:test && npm run web:lint && npm run web:build"
+  }
+}

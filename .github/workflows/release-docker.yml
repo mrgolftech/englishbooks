@@ -1,0 +1,132 @@
+name: Build Docker Image & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+      - 'V*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify server typecheck & build
+        working-directory: server
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+      - name: Verify web lint & build
+        working-directory: web
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+
+  docker:
+    needs: verify
+    runs-on: ubuntu-latest
+    outputs:
+      image_tags: ${{ steps.meta.outputs.tags }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=tag
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') }}
+            type=sha,prefix=sha-
+
+      - name: Build & smoke-test Docker image locally
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: englishbooks:ci-smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test container /api/health
+        run: |
+          docker run -d --name eb-smoke -p 4100:4100 \
+            -e NODE_ENV=production \
+            -e JWT_SECRET="ci-smoke-test-secret-key-at-least-48-bytes-long-0123456789" \
+            englishbooks:ci-smoke
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4100/api/health; then
+              echo ""
+              docker rm -f eb-smoke
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs eb-smoke
+          docker rm -f eb-smoke
+          exit 1
+
+      - name: Push Docker image to GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+
+  release:
+    needs: docker
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            ## EnglishBooks ${{ github.ref_name }}
+
+            ### 主要特性
+            - 面向手机、平板、电脑三端自适应的分级英语绘本有声书全栈平台（React 19 + Vite + Express + TypeScript + SQLite WAL）。
+            - 双音轨朗读（纯旁白 + 动画原声）、方案 A 封面一键跳正文起播、全局时间轴连续跟读自动翻页（自动跨越无对白静默页）、拖动进度条与手动翻页双向同步。
+            - 点词离线查音标/中文/美音、生词本、SM-2 间隔复习、管理员受控账号后台与 LRU 同时在线设备上限管控（默认 3 台）。
+            - **仓库不包含 `media/` 静态媒体与 `data/*.db` 数据库**，部署时通过卷挂载注入。
+
+            ### Docker 镜像
+            ```bash
+            docker pull ghcr.io/mrgolftech/englishbooks:v0.1
+            ```
+            配合仓库中的 `docker-compose.yml` 与 `.env.example` 启动，挂载宿主机 `./data` 与只读 `./media` 目录即可。

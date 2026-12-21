@@ -1,0 +1,236 @@
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
+import { Router } from 'express';
+import { requireAuth } from '../middleware/auth';
+import {
+  createLoginAccountLimiter,
+  createLoginLimiter,
+  createPasswordChangeLimiter,
+} from '../middleware/security';
+import { enforceActiveDeviceLimit, resolveEffectiveMaxDevices } from '../utils/devices';
+import { AppError, asyncHandler } from '../utils/errors';
+import { signAuthToken } from '../utils/jwt';
+
+const DUMMY_BCRYPT_HASH = bcrypt.hashSync('englishbooks-dummy-timing-shield', 10);
+
+function normalizeDeviceType(val: unknown): 'phone' | 'tablet' | 'desktop' {
+  if (val === 'phone' || val === 'tablet' || val === 'desktop') return val;
+  return 'desktop';
+}
+
+export function createAuthRouter(disableRateLimit = false): Router {
+  const router = Router();
+  const loginLimiter = createLoginLimiter(disableRateLimit);
+  const loginAccountLimiter = createLoginAccountLimiter(disableRateLimit);
+  const passwordLimiter = createPasswordChangeLimiter(disableRateLimit);
+
+  router.post(
+    '/login',
+    loginLimiter,
+    loginAccountLimiter,
+    asyncHandler((req, res) => {
+      const username = String(req.body?.username || '').trim();
+      const password = String(req.body?.password || '');
+      if (!username || !password) {
+        throw new AppError(400, 'INVALID_INPUT', '请输入用户名和密码');
+      }
+
+      const user = req.db
+        .prepare(
+          `SELECT id, username, password_hash, display_name, role, status, token_version, must_change_password, max_devices
+           FROM users WHERE username = ?`
+        )
+        .get(username) as any;
+
+      const pwdMatched = user
+        ? bcrypt.compareSync(password, user.password_hash)
+        : (bcrypt.compareSync(password, DUMMY_BCRYPT_HASH), false);
+
+      if (!user || !pwdMatched) {
+        throw new AppError(401, 'INVALID_CREDENTIALS', '用户名或密码错误');
+      }
+      if (user.status !== 'active') {
+        throw new AppError(403, 'ACCOUNT_DISABLED', '该账号已被停用，请联系管理员');
+      }
+
+      const deviceId =
+        String(req.body?.deviceId || '').trim().slice(0, 80) ||
+        `dev_${crypto.randomBytes(8).toString('hex')}`;
+      const deviceName = String(req.body?.deviceName || 'Web 浏览器').trim().slice(0, 80);
+      const deviceType = normalizeDeviceType(req.body?.deviceType);
+      const ua = String(req.headers['user-agent'] || '').slice(0, 300);
+      const ip = String(req.ip || req.socket.remoteAddress || '').slice(0, 64);
+      const sessionNonce = crypto.randomBytes(16).toString('hex');
+
+      const effectiveMaxDevices = resolveEffectiveMaxDevices(user.max_devices);
+      let evictedDevices = 0;
+
+      req.db.transaction(() => {
+        req.db
+          .prepare("UPDATE users SET last_login_at = datetime('now'), updated_at = datetime('now') WHERE id = ?")
+          .run(user.id);
+        req.db
+          .prepare(
+            `INSERT INTO devices (user_id, device_id, device_name, device_type, user_agent, ip_address, session_nonce, revoked_at, last_seen_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NULL, strftime('%Y-%m-%d %H:%M:%f', 'now'))
+             ON CONFLICT(user_id, device_id) DO UPDATE SET
+               device_name = excluded.device_name,
+               device_type = excluded.device_type,
+               user_agent = excluded.user_agent,
+               ip_address = excluded.ip_address,
+               session_nonce = excluded.session_nonce,
+               revoked_at = NULL,
+               last_seen_at = strftime('%Y-%m-%d %H:%M:%f', 'now')`
+          )
+          .run(user.id, deviceId, deviceName, deviceType, ua, ip, sessionNonce);
+
+        evictedDevices = enforceActiveDeviceLimit(req.db, user.id, effectiveMaxDevices, deviceId);
+      })();
+
+      const token = signAuthToken({
+        sub: user.id,
+        role: user.role,
+        tv: user.token_version,
+        did: deviceId,
+        jti: sessionNonce,
+      });
+
+      res.json({
+        token,
+        deviceId,
+        maxDevices: effectiveMaxDevices,
+        evictedDevices,
+        user: {
+          id: user.id,
+          username: user.username,
+          displayName: user.display_name,
+          role: user.role,
+          mustChangePassword: user.must_change_password === 1,
+        },
+      });
+    })
+  );
+
+  router.post(
+    '/logout',
+    requireAuth,
+    asyncHandler((req, res) => {
+      const auth = req.authUser!;
+      req.db
+        .prepare("UPDATE devices SET revoked_at = datetime('now'), session_nonce = '' WHERE user_id = ? AND device_id = ?")
+        .run(auth.id, auth.deviceId);
+      res.json({ ok: true });
+    })
+  );
+
+  router.get(
+    '/me',
+    requireAuth,
+    asyncHandler((req, res) => {
+      const auth = req.authUser!;
+      const pref = req.db
+        .prepare('SELECT * FROM user_preferences WHERE user_id = ?')
+        .get(auth.id) as any;
+      const defaultNb = req.db
+        .prepare('SELECT id FROM notebooks WHERE user_id = ? ORDER BY is_default DESC, id ASC LIMIT 1')
+        .get(auth.id) as { id: number } | undefined;
+
+      res.json({
+        user: {
+          id: auth.id,
+          username: auth.username,
+          displayName: auth.displayName,
+          role: auth.role,
+          mustChangePassword: auth.mustChangePassword,
+          deviceId: auth.deviceId,
+        },
+        defaultNotebookId: defaultNb?.id ?? null,
+        preferences: pref
+          ? {
+              theme: pref.theme,
+              layoutMode: pref.layout_mode,
+              captionMode: pref.caption_mode,
+              defaultTrack: pref.default_track,
+              playbackRate: pref.playback_rate,
+              autoTurnPage: pref.auto_turn_page === 1,
+              coverStyle: pref.cover_style,
+            }
+          : null,
+      });
+    })
+  );
+
+  router.put(
+    '/profile',
+    requireAuth,
+    asyncHandler((req, res) => {
+      const displayName = String(req.body?.displayName || '').trim().slice(0, 40);
+      if (!displayName) {
+        throw new AppError(400, 'INVALID_INPUT', '昵称不能为空');
+      }
+      req.db
+        .prepare("UPDATE users SET display_name = ?, updated_at = datetime('now') WHERE id = ?")
+        .run(displayName, req.authUser!.id);
+      res.json({ ok: true, displayName });
+    })
+  );
+
+  router.put(
+    '/password',
+    requireAuth,
+    passwordLimiter,
+    asyncHandler((req, res) => {
+      const auth = req.authUser!;
+      const currentPassword = String(req.body?.currentPassword || '');
+      const newPassword = String(req.body?.newPassword || '');
+      if (newPassword.length < 6 || newPassword.length > 72) {
+        throw new AppError(400, 'WEAK_PASSWORD', '新密码长度需为 6 至 72 位');
+      }
+
+      const row = req.db
+        .prepare('SELECT password_hash, token_version FROM users WHERE id = ?')
+        .get(auth.id) as { password_hash: string; token_version: number } | undefined;
+
+      if (!row || !bcrypt.compareSync(currentPassword, row.password_hash)) {
+        throw new AppError(400, 'WRONG_PASSWORD', '当前密码不正确');
+      }
+
+      const newHash = bcrypt.hashSync(newPassword, 10);
+      const nextTv = row.token_version + 1;
+      const nextNonce = crypto.randomBytes(16).toString('hex');
+
+      req.db.transaction(() => {
+        req.db
+          .prepare(
+            `UPDATE users
+             SET password_hash = ?, token_version = ?, must_change_password = 0, updated_at = datetime('now')
+             WHERE id = ?`
+          )
+          .run(newHash, nextTv, auth.id);
+        req.db
+          .prepare(
+            `UPDATE devices SET session_nonce = ? WHERE user_id = ? AND device_id = ?`
+          )
+          .run(nextNonce, auth.id, auth.deviceId);
+        req.db
+          .prepare(
+            `UPDATE devices SET revoked_at = datetime('now'), session_nonce = ''
+             WHERE user_id = ? AND device_id != ? AND revoked_at IS NULL`
+          )
+          .run(auth.id, auth.deviceId);
+      })();
+
+      const token = signAuthToken({
+        sub: auth.id,
+        role: auth.role,
+        tv: nextTv,
+        did: auth.deviceId,
+        jti: nextNonce,
+      });
+
+      res.json({ ok: true, token });
+    })
+  );
+
+  return router;
+}
