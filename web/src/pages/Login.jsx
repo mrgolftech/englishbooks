@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BookOpenIcon } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
 import './Login.css';
@@ -84,7 +84,12 @@ export default function Login() {
           </button>
         </form>
 
-        <p className="login-notice">本平台为私有绘本馆，账号由管理员在后台统一开通，不开放自助注册。</p>
+        <p className="login-notice">
+          本平台为受邀制私有绘本馆 ·{' '}
+          <Link to="/register" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+            有邀请码？点击注册
+          </Link>
+        </p>
       </div>
     </div>
   );

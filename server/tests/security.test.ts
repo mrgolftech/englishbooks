@@ -288,4 +288,38 @@ describe('EnglishBooks Security Regression Suite (H-1 ~ L-2)', () => {
     assert.equal(devList.data.maxDevices, 2);
     assert.equal(devList.data.devices.length, 2);
   });
+
+  it('rate-limits /api/auth/register by IP and flags multi-IP sharing in admin users', async () => {
+    // Trigger register IP rate limit (max 10 per 15m)
+    let hit429 = false;
+    for (let i = 0; i < 12; i++) {
+      const r = await req('POST', '/api/auth/register', {
+        body: { inviteCode: 'FAKE-CODE-1234', username: `brute_${i}`, password: 'Password123!' },
+      });
+      if (r.status === 429) {
+        hit429 = true;
+        break;
+      }
+    }
+    assert.equal(hit429, true, 'Expected 429 on /api/auth/register brute attempts');
+
+    // Verify multi-IP activeIpCount tracking & audit IP logging
+    const adminRow = db.prepare("SELECT id FROM users WHERE username = 'sec_admin'").get() as { id: number };
+    db.prepare(
+      `INSERT INTO devices (user_id, device_id, device_name, device_type, ip_address, session_nonce, revoked_at, last_seen_at)
+       VALUES (?, 'dev_ip_a', 'Phone A', 'phone', '203.0.113.10', 'n1', NULL, strftime('%Y-%m-%d %H:%M:%f', 'now')),
+              (?, 'dev_ip_b', 'Tablet B', 'tablet', '198.51.100.20', 'n2', NULL, strftime('%Y-%m-%d %H:%M:%f', 'now'))`
+    ).run(adminRow.id, adminRow.id);
+
+    const us = await req('GET', '/api/admin/users?q=203.0.113.10', { token: adminToken });
+    assert.equal(us.status, 200);
+    assert.equal(us.data.users.length, 1);
+    assert.ok(us.data.users[0].activeIpCount >= 2);
+    assert.ok(us.data.users[0].activeIps.includes('203.0.113.10'));
+    assert.ok(us.data.users[0].activeIps.includes('198.51.100.20'));
+
+    const logs = await req('GET', '/api/admin/audit-logs?limit=10', { token: adminToken });
+    assert.equal(logs.status, 200);
+    assert.ok(logs.data.logs.some((l: any) => l.ipAddress === '127.0.0.1'));
+  });
 });

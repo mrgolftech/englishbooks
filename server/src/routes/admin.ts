@@ -6,7 +6,9 @@ import type Database from 'better-sqlite3';
 import { requireAdmin, requireAuth } from '../middleware/auth';
 import { enforceActiveDeviceLimit, resolveEffectiveMaxDevices } from '../utils/devices';
 import { AppError, asyncHandler } from '../utils/errors';
+import { getClientIp } from '../utils/ip';
 import { escapeLike, parsePositiveIntId } from '../utils/sql';
+import { attachAdminInviteRoutes } from './adminInvites';
 
 function parseOptionalMaxDevices(raw: unknown): number | null | undefined {
   if (raw === undefined) return undefined;
@@ -23,16 +25,18 @@ function writeAudit(
   adminId: number,
   action: string,
   targetUserId: number | null,
-  detail: Record<string, unknown>
+  detail: Record<string, unknown>,
+  ipAddress = ''
 ): void {
   db.prepare(
-    'INSERT INTO admin_audit_logs (admin_id, action, target_user_id, detail_json) VALUES (?, ?, ?, ?)'
-  ).run(adminId, action, targetUserId, JSON.stringify(detail));
+    'INSERT INTO admin_audit_logs (admin_id, action, target_user_id, ip_address, detail_json) VALUES (?, ?, ?, ?, ?)'
+  ).run(adminId, action, targetUserId, ipAddress, JSON.stringify(detail));
 }
 
 export function createAdminRouter(mediaDir: string): Router {
   const router = Router();
   router.use(requireAuth, requireAdmin);
+  attachAdminInviteRoutes(router, writeAudit);
 
   router.get(
     '/overview',
@@ -45,6 +49,12 @@ export function createAdminRouter(mediaDir: string): Router {
           disabledUsers: c("SELECT COUNT(*) AS c FROM users WHERE status = 'disabled'"),
           adminUsers: c("SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND status = 'active'"),
           activeDevices: c('SELECT COUNT(*) AS c FROM devices WHERE revoked_at IS NULL'),
+          activeInvites: c(
+            "SELECT COUNT(*) AS c FROM invite_codes WHERE revoked_at IS NULL AND used_count < max_uses AND (expires_at IS NULL OR expires_at > datetime('now'))"
+          ),
+          multiIpUsers: c(
+            "SELECT COUNT(*) AS c FROM (SELECT user_id FROM devices WHERE revoked_at IS NULL AND ip_address != '' GROUP BY user_id HAVING COUNT(DISTINCT ip_address) >= 2)"
+          ),
           totalSeries: c('SELECT COUNT(*) AS c FROM series'),
           totalBooks: c('SELECT COUNT(*) AS c FROM books'),
           totalReadingRecords: c('SELECT COUNT(*) AS c FROM reading_progress'),
@@ -64,9 +74,11 @@ export function createAdminRouter(mediaDir: string): Router {
       const params: unknown[] = [];
 
       if (q) {
-        where.push("(u.username LIKE ? ESCAPE '\\' OR u.display_name LIKE ? ESCAPE '\\')");
+        where.push(
+          `(u.username LIKE ? ESCAPE '\\' OR u.display_name LIKE ? ESCAPE '\\' OR u.last_login_ip LIKE ? ESCAPE '\\' OR u.registered_ip LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM devices d2 WHERE d2.user_id = u.id AND d2.ip_address LIKE ? ESCAPE '\\'))`
+        );
         const like = `%${escapeLike(q)}%`;
-        params.push(like, like);
+        params.push(like, like, like, like, like);
       }
       if (status === 'active' || status === 'disabled') {
         where.push('u.status = ?');
@@ -81,30 +93,41 @@ export function createAdminRouter(mediaDir: string): Router {
       const rows = req.db
         .prepare(
           `SELECT u.id, u.username, u.display_name, u.role, u.status, u.must_change_password,
-                  u.max_devices, u.last_login_at, u.created_at,
+                  u.max_devices, u.registered_ip, u.last_login_ip, u.last_login_at, u.created_at,
+                  ic.code AS invite_code,
                   (SELECT COUNT(*) FROM devices d WHERE d.user_id = u.id AND d.revoked_at IS NULL) AS active_devices,
+                  (SELECT GROUP_CONCAT(DISTINCT d.ip_address) FROM devices d WHERE d.user_id = u.id AND d.revoked_at IS NULL AND d.ip_address != '') AS active_ips,
                   (SELECT COUNT(*) FROM reading_progress rp WHERE rp.user_id = u.id) AS books_read
            FROM users u
+           LEFT JOIN invite_codes ic ON ic.id = u.invite_code_id
            ${whereSql}
            ORDER BY u.id ASC`
         )
         .all(...params) as any[];
 
       res.json({
-        users: rows.map((u) => ({
-          id: u.id,
-          username: u.username,
-          displayName: u.display_name,
-          role: u.role,
-          status: u.status,
-          mustChangePassword: u.must_change_password === 1,
-          maxDevices: u.max_devices,
-          effectiveMaxDevices: resolveEffectiveMaxDevices(u.max_devices),
-          lastLoginAt: u.last_login_at,
-          createdAt: u.created_at,
-          activeDevices: u.active_devices,
-          booksRead: u.books_read,
-        })),
+        users: rows.map((u) => {
+          const activeIps = u.active_ips ? String(u.active_ips).split(',').filter(Boolean) : [];
+          return {
+            id: u.id,
+            username: u.username,
+            displayName: u.display_name,
+            role: u.role,
+            status: u.status,
+            mustChangePassword: u.must_change_password === 1,
+            maxDevices: u.max_devices,
+            effectiveMaxDevices: resolveEffectiveMaxDevices(u.max_devices),
+            inviteCode: u.invite_code || null,
+            registeredIp: u.registered_ip || '',
+            lastLoginIp: u.last_login_ip || activeIps[0] || '',
+            activeIps,
+            activeIpCount: activeIps.length,
+            lastLoginAt: u.last_login_at,
+            createdAt: u.created_at,
+            activeDevices: u.active_devices,
+            booksRead: u.books_read,
+          };
+        }),
       });
     })
   );
@@ -142,7 +165,7 @@ export function createAdminRouter(mediaDir: string): Router {
         newUserId = Number(info.lastInsertRowid);
         req.db.prepare('INSERT OR IGNORE INTO user_preferences (user_id) VALUES (?)').run(newUserId);
         req.db.prepare("INSERT INTO notebooks (user_id, name, is_default) VALUES (?, '默认生词本', 1)").run(newUserId);
-        writeAudit(req.db, req.authUser!.id, 'create_user', newUserId, { username, role, maxDevices });
+        writeAudit(req.db, req.authUser!.id, 'create_user', newUserId, { username, role, maxDevices }, getClientIp(req));
       })();
 
       res.status(201).json({
@@ -215,7 +238,7 @@ export function createAdminRouter(mediaDir: string): Router {
           displayName: nextDisplayName,
           maxDevices: nextMaxDevices,
           evictedDevices,
-        });
+        }, getClientIp(req));
       })();
 
       res.json({
@@ -257,7 +280,7 @@ export function createAdminRouter(mediaDir: string): Router {
         req.db
           .prepare("UPDATE devices SET revoked_at = datetime('now'), session_nonce = '' WHERE user_id = ? AND revoked_at IS NULL")
           .run(targetId);
-        writeAudit(req.db, req.authUser!.id, 'reset_password', targetId, { username: target.username });
+        writeAudit(req.db, req.authUser!.id, 'reset_password', targetId, { username: target.username }, getClientIp(req));
       })();
 
       res.json({ ok: true });
@@ -317,7 +340,7 @@ export function createAdminRouter(mediaDir: string): Router {
             throw new AppError(404, 'DEVICE_NOT_FOUND', '目标设备不存在或已下线');
           }
         }
-        writeAudit(req.db, req.authUser!.id, 'kick_device', targetId, { deviceId });
+        writeAudit(req.db, req.authUser!.id, 'kick_device', targetId, { deviceId }, getClientIp(req));
       })();
       res.json({ ok: true });
     })
@@ -329,7 +352,7 @@ export function createAdminRouter(mediaDir: string): Router {
       const limit = Math.min(100, Math.max(1, Number(req.query.limit || 30) || 30));
       const rows = req.db
         .prepare(
-          `SELECT a.id, a.action, a.detail_json, a.created_at,
+          `SELECT a.id, a.action, a.ip_address, a.detail_json, a.created_at,
                   au.username AS admin_username, tu.username AS target_username
            FROM admin_audit_logs a
            LEFT JOIN users au ON au.id = a.admin_id
@@ -343,6 +366,7 @@ export function createAdminRouter(mediaDir: string): Router {
           action: r.action,
           adminUsername: r.admin_username || '-',
           targetUsername: r.target_username || '-',
+          ipAddress: r.ip_address || '',
           detail: JSON.parse(r.detail_json || '{}'),
           createdAt: r.created_at,
         })),

@@ -7,6 +7,7 @@ import Favorites from './pages/Favorites';
 import Login from './pages/Login';
 import Notebooks from './pages/Notebooks';
 import Reader from './pages/Reader';
+import Register from './pages/Register';
 import Review from './pages/Review';
 import Settings from './pages/Settings';
 import Stats from './pages/Stats';
@@ -51,6 +52,14 @@ function AppRoutes() {
         element={
           <PublicOnly>
             <Login />
+          </PublicOnly>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <PublicOnly>
+            <Register />
           </PublicOnly>
         }
       />

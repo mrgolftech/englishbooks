@@ -6,7 +6,7 @@ import morgan from 'morgan';
 import type Database from 'better-sqlite3';
 import { config } from './config';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
-import { securityHeaders } from './middleware/security';
+import { createApiLimiter, securityHeaders } from './middleware/security';
 import { createAdminRouter } from './routes/admin';
 import { createAuthRouter } from './routes/auth';
 import { createBooksRouter } from './routes/books';
@@ -57,6 +57,7 @@ export function createApp(options: CreateAppOptions): express.Express {
     });
   });
 
+  app.use('/api', createApiLimiter(Boolean(options.disableRateLimit)));
   app.use('/api/auth', createAuthRouter(Boolean(options.disableRateLimit)));
   app.use('/api', createBooksRouter());
   app.use('/api/dict', createDictRouter());

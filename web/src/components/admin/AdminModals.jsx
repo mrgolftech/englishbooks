@@ -184,6 +184,12 @@ export function UserDevicesModal({ user, devices, onKick, onSaveLimit, onClose }
           <h3>设备管理：{user.username}</h3>
           <button type="button" className="lookup-close-btn" onClick={onClose} aria-label="关闭"><CloseIcon size={18} /></button>
         </div>
+        <div style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          <span>最近 IP：<code>{user.lastLoginIp || '-'}</code></span>
+          {user.registeredIp && <span>注册 IP：<code>{user.registeredIp}</code></span>}
+          {user.inviteCode && <span>邀请码：<code>{user.inviteCode}</code></span>}
+          {user.activeIpCount >= 2 && <span className="badge-warn">当前 {user.activeIpCount} 个不同 IP 在线</span>}
+        </div>
         <form onSubmit={handleSave} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
           <label className="field" style={{ flex: 1 }}>
             <span>设备上限（留空默认 3，0 不限；当前生效：{user.effectiveMaxDevices || '不限'}）</span>
@@ -210,7 +216,7 @@ export function UserDevicesModal({ user, devices, onKick, onSaveLimit, onClose }
                 <div style={{ minWidth: 0 }}>
                   <strong style={{ fontSize: 13 }}>{d.deviceName || d.deviceId}</strong>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    {d.deviceType} · {d.revokedAt ? '已下线' : `活跃 ${d.lastSeenAt}`}
+                    {d.deviceType} · IP: <code>{d.ipAddress || '-'}</code> · {d.revokedAt ? '已下线' : `活跃 ${d.lastSeenAt}`}
                   </div>
                 </div>
                 {!d.revokedAt && (

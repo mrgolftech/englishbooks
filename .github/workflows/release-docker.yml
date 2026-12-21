@@ -128,6 +128,6 @@ jobs:
 
             ### Docker 镜像
             ```bash
-            docker pull ghcr.io/mrgolftech/englishbooks:v0.1
+            docker pull ghcr.io/mrgolftech/englishbooks:${{ github.ref_name }}
             ```
             配合仓库中的 `docker-compose.yml` 与 `.env.example` 启动，挂载宿主机 `./data` 与只读 `./media` 目录即可。

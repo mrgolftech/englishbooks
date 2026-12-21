@@ -103,6 +103,9 @@ CREATE TABLE IF NOT EXISTS users (
   token_version INTEGER NOT NULL DEFAULT 1,
   must_change_password INTEGER NOT NULL DEFAULT 0,
   max_devices INTEGER,
+  invite_code_id INTEGER REFERENCES invite_codes(id) ON DELETE SET NULL,
+  registered_ip TEXT NOT NULL DEFAULT '',
+  last_login_ip TEXT NOT NULL DEFAULT '',
   created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
   last_login_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -125,11 +128,25 @@ CREATE TABLE IF NOT EXISTS devices (
 );
 CREATE INDEX IF NOT EXISTS idx_devices_user ON devices(user_id);
 
+CREATE TABLE IF NOT EXISTS invite_codes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  note TEXT NOT NULL DEFAULT '',
+  max_uses INTEGER NOT NULL DEFAULT 1,
+  used_count INTEGER NOT NULL DEFAULT 0,
+  expires_at TEXT,
+  revoked_at TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_invite_codes_created ON invite_codes(created_at DESC);
+
 CREATE TABLE IF NOT EXISTS admin_audit_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   admin_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   action TEXT NOT NULL,
   target_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  ip_address TEXT NOT NULL DEFAULT '',
   detail_json TEXT NOT NULL DEFAULT '{}',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -225,5 +242,18 @@ export function applySchema(db: Database.Database): void {
   const userCols = db.pragma('table_info(users)') as Array<{ name: string }>;
   if (!userCols.some((c) => c.name === 'max_devices')) {
     db.exec('ALTER TABLE users ADD COLUMN max_devices INTEGER');
+  }
+  if (!userCols.some((c) => c.name === 'invite_code_id')) {
+    db.exec('ALTER TABLE users ADD COLUMN invite_code_id INTEGER REFERENCES invite_codes(id) ON DELETE SET NULL');
+  }
+  if (!userCols.some((c) => c.name === 'registered_ip')) {
+    db.exec("ALTER TABLE users ADD COLUMN registered_ip TEXT NOT NULL DEFAULT ''");
+  }
+  if (!userCols.some((c) => c.name === 'last_login_ip')) {
+    db.exec("ALTER TABLE users ADD COLUMN last_login_ip TEXT NOT NULL DEFAULT ''");
+  }
+  const auditCols = db.pragma('table_info(admin_audit_logs)') as Array<{ name: string }>;
+  if (!auditCols.some((c) => c.name === 'ip_address')) {
+    db.exec("ALTER TABLE admin_audit_logs ADD COLUMN ip_address TEXT NOT NULL DEFAULT ''");
   }
 }

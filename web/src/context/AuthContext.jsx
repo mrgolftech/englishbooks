@@ -106,6 +106,27 @@ export function AuthProvider({ children }) {
     return res;
   }, [refreshMe]);
 
+  const register = useCallback(async ({ inviteCode, username, displayName, password }) => {
+    const res = await apiFetch('/api/auth/register', {
+      method: 'POST',
+      skipAuthRedirect: true,
+      body: {
+        inviteCode,
+        username,
+        displayName,
+        password,
+        deviceId: getOrCreateDeviceId(),
+        deviceName: detectDeviceName(),
+        deviceType: detectDeviceType(),
+      },
+    });
+    setStoredToken(res.token);
+    setToken(res.token);
+    setEvictionNotice('');
+    await refreshMe(res.token);
+    return res;
+  }, [refreshMe]);
+
   const logout = useCallback(async () => {
     try {
       if (getStoredToken()) {
@@ -140,6 +161,7 @@ export function AuthProvider({ children }) {
         evictionNotice,
         dismissEvictionNotice: () => setEvictionNotice(''),
         login,
+        register,
         logout,
         refreshMe,
         updatePreferences,

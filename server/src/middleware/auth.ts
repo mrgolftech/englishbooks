@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AppError } from '../utils/errors';
+import { getClientIp } from '../utils/ip';
 import { verifyAuthToken } from '../utils/jwt';
 
 interface DbUserRow {
@@ -67,9 +68,15 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
     return;
   }
 
+  const ip = getClientIp(req);
   req.db
-    .prepare("UPDATE devices SET last_seen_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?")
-    .run(device.id);
+    .prepare(
+      `UPDATE devices
+       SET last_seen_at = strftime('%Y-%m-%d %H:%M:%f', 'now'),
+           ip_address = CASE WHEN ? != '' THEN ? ELSE ip_address END
+       WHERE id = ?`
+    )
+    .run(ip, ip, device.id);
 
   const mustChangePassword = user.must_change_password === 1;
   req.authUser = {

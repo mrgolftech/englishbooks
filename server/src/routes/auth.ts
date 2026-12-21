@@ -6,9 +6,11 @@ import {
   createLoginAccountLimiter,
   createLoginLimiter,
   createPasswordChangeLimiter,
+  createRegisterLimiter,
 } from '../middleware/security';
 import { enforceActiveDeviceLimit, resolveEffectiveMaxDevices } from '../utils/devices';
 import { AppError, asyncHandler } from '../utils/errors';
+import { getClientIp } from '../utils/ip';
 import { signAuthToken } from '../utils/jwt';
 
 const DUMMY_BCRYPT_HASH = bcrypt.hashSync('englishbooks-dummy-timing-shield', 10);
@@ -23,6 +25,107 @@ export function createAuthRouter(disableRateLimit = false): Router {
   const loginLimiter = createLoginLimiter(disableRateLimit);
   const loginAccountLimiter = createLoginAccountLimiter(disableRateLimit);
   const passwordLimiter = createPasswordChangeLimiter(disableRateLimit);
+  const registerLimiter = createRegisterLimiter(disableRateLimit);
+
+  router.post(
+    '/register',
+    registerLimiter,
+    asyncHandler((req, res) => {
+      const inviteCode = String(req.body?.inviteCode || '').trim().toUpperCase();
+      const username = String(req.body?.username || '').trim();
+      const password = String(req.body?.password || '');
+      const displayName = String(req.body?.displayName || username).trim().slice(0, 40);
+
+      if (!inviteCode) {
+        throw new AppError(400, 'INVITE_CODE_REQUIRED', '请输入有效的邀请码');
+      }
+      if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)) {
+        throw new AppError(400, 'INVALID_USERNAME', '用户名需为 3-32 位字母、数字、下划线或点');
+      }
+      if (password.length < 6 || password.length > 72) {
+        throw new AppError(400, 'WEAK_PASSWORD', '密码长度需为 6 至 72 位');
+      }
+
+      const invite = req.db
+        .prepare('SELECT id, code, note, max_uses, used_count, expires_at, revoked_at, created_by FROM invite_codes WHERE code = ?')
+        .get(inviteCode) as any;
+
+      if (!invite || invite.revoked_at) {
+        throw new AppError(403, 'INVITE_INVALID', '邀请码无效或已作废');
+      }
+      if (invite.expires_at && invite.expires_at <= new Date().toISOString().replace('T', ' ').slice(0, 19)) {
+        throw new AppError(403, 'INVITE_EXPIRED', '该邀请码已过期');
+      }
+      if (invite.used_count >= invite.max_uses) {
+        throw new AppError(403, 'INVITE_EXHAUSTED', '该邀请码已达到使用次数上限');
+      }
+      if (req.db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) {
+        throw new AppError(409, 'USERNAME_EXISTS', '该用户名已被注册');
+      }
+
+      const deviceId =
+        String(req.body?.deviceId || '').trim().slice(0, 80) ||
+        `dev_${crypto.randomBytes(8).toString('hex')}`;
+      const deviceName = String(req.body?.deviceName || 'Web 浏览器').trim().slice(0, 80);
+      const deviceType = normalizeDeviceType(req.body?.deviceType);
+      const ua = String(req.headers['user-agent'] || '').slice(0, 300);
+      const ip = getClientIp(req);
+      const sessionNonce = crypto.randomBytes(16).toString('hex');
+      const hash = bcrypt.hashSync(password, 10);
+      const effectiveMaxDevices = resolveEffectiveMaxDevices(null);
+      let newUserId = 0;
+
+      req.db.transaction(() => {
+        const consumed = req.db
+          .prepare(
+            `UPDATE invite_codes
+             SET used_count = used_count + 1
+             WHERE id = ? AND revoked_at IS NULL
+               AND (expires_at IS NULL OR expires_at > datetime('now'))
+               AND used_count < max_uses`
+          )
+          .run(invite.id);
+        if (consumed.changes === 0) {
+          throw new AppError(403, 'INVITE_EXHAUSTED', '该邀请码已被使用完或失效');
+        }
+        const info = req.db
+          .prepare(
+            `INSERT INTO users (username, password_hash, display_name, role, status, invite_code_id, registered_ip, last_login_ip, last_login_at, created_by)
+             VALUES (?, ?, ?, 'member', 'active', ?, ?, ?, datetime('now'), ?)`
+          )
+          .run(username, hash, displayName, invite.id, ip, ip, invite.created_by || null);
+        newUserId = Number(info.lastInsertRowid);
+        req.db.prepare('INSERT OR IGNORE INTO user_preferences (user_id) VALUES (?)').run(newUserId);
+        req.db.prepare("INSERT INTO notebooks (user_id, name, is_default) VALUES (?, '默认生词本', 1)").run(newUserId);
+        req.db
+          .prepare(
+            `INSERT INTO devices (user_id, device_id, device_name, device_type, user_agent, ip_address, session_nonce, revoked_at, last_seen_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NULL, strftime('%Y-%m-%d %H:%M:%f', 'now'))`
+          )
+          .run(newUserId, deviceId, deviceName, deviceType, ua, ip, sessionNonce);
+        req.db
+          .prepare(
+            'INSERT INTO admin_audit_logs (admin_id, action, target_user_id, ip_address, detail_json) VALUES (?, ?, ?, ?, ?)'
+          )
+          .run(
+            invite.created_by || null,
+            'invite_register',
+            newUserId,
+            ip,
+            JSON.stringify({ username, inviteCode: invite.code, note: invite.note })
+          );
+      })();
+
+      const token = signAuthToken({ sub: newUserId, role: 'member', tv: 1, did: deviceId, jti: sessionNonce });
+      res.status(201).json({
+        token,
+        deviceId,
+        maxDevices: effectiveMaxDevices,
+        evictedDevices: 0,
+        user: { id: newUserId, username, displayName, role: 'member', mustChangePassword: false },
+      });
+    })
+  );
 
   router.post(
     '/login',
@@ -59,7 +162,7 @@ export function createAuthRouter(disableRateLimit = false): Router {
       const deviceName = String(req.body?.deviceName || 'Web 浏览器').trim().slice(0, 80);
       const deviceType = normalizeDeviceType(req.body?.deviceType);
       const ua = String(req.headers['user-agent'] || '').slice(0, 300);
-      const ip = String(req.ip || req.socket.remoteAddress || '').slice(0, 64);
+      const ip = getClientIp(req);
       const sessionNonce = crypto.randomBytes(16).toString('hex');
 
       const effectiveMaxDevices = resolveEffectiveMaxDevices(user.max_devices);
@@ -67,8 +170,8 @@ export function createAuthRouter(disableRateLimit = false): Router {
 
       req.db.transaction(() => {
         req.db
-          .prepare("UPDATE users SET last_login_at = datetime('now'), updated_at = datetime('now') WHERE id = ?")
-          .run(user.id);
+          .prepare("UPDATE users SET last_login_at = datetime('now'), last_login_ip = ?, updated_at = datetime('now') WHERE id = ?")
+          .run(ip, user.id);
         req.db
           .prepare(
             `INSERT INTO devices (user_id, device_id, device_name, device_type, user_agent, ip_address, session_nonce, revoked_at, last_seen_at)

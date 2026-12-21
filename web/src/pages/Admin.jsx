@@ -1,13 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../api/client';
+import AdminInvitesPanel from '../components/admin/AdminInvitesPanel';
 import { CreateUserModal, ResetPasswordModal, UserDevicesModal } from '../components/admin/AdminModals';
 import { useViewport } from '../hooks/useViewport';
+
+const ACTION_LABELS = {
+  create_user: '后台建号',
+  update_user: '修改用户',
+  reset_password: '重置密码',
+  kick_device: '踢出设备',
+  create_invite: '生成邀请码',
+  revoke_invite: '作废邀请码',
+  invite_register: '邀请码注册',
+};
 
 export default function Admin() {
   const { isPhone } = useViewport();
   const [tab, setTab] = useState('users');
   const [overview, setOverview] = useState(null);
   const [users, setUsers] = useState([]);
+  const [invites, setInvites] = useState([]);
   const [logs, setLogs] = useState([]);
   const [health, setHealth] = useState(null);
   const [q, setQ] = useState('');
@@ -22,17 +34,51 @@ export default function Admin() {
     const qs = new URLSearchParams();
     if (q.trim()) qs.set('q', q.trim());
     if (statusFilter !== 'all') qs.set('status', statusFilter);
-    const [ov, us, lg, hl] = await Promise.all([
+    const [ov, us, inv, lg, hl] = await Promise.all([
       apiFetch('/api/admin/overview'),
       apiFetch(`/api/admin/users?${qs.toString()}`),
-      apiFetch('/api/admin/audit-logs?limit=40'),
+      apiFetch('/api/admin/invites'),
+      apiFetch('/api/admin/audit-logs?limit=50'),
       apiFetch('/api/admin/content-health'),
     ]);
     setOverview(ov.overview);
     setUsers(us.users || []);
+    setInvites(inv.invites || []);
     setLogs(lg.logs || []);
     setHealth(hl.health);
   }, [q, statusFilter]);
+
+  const handleCreateInvite = async (payload) => {
+    setFeedback({ type: '', text: '' });
+    try {
+      const res = await apiFetch('/api/admin/invites', { method: 'POST', body: payload });
+      setFeedback({ type: 'ok', text: `已生成邀请码：${res.invite.code}` });
+      await loadAll();
+    } catch (e) {
+      setFeedback({ type: 'err', text: e?.message || '生成邀请码失败' });
+      throw e;
+    }
+  };
+
+  const handleRevokeInvite = async (id, code) => {
+    setFeedback({ type: '', text: '' });
+    try {
+      await apiFetch(`/api/admin/invites/${id}`, { method: 'DELETE' });
+      setFeedback({ type: 'ok', text: `已作废邀请码：${code}` });
+      await loadAll();
+    } catch (e) {
+      setFeedback({ type: 'err', text: e?.message || '作废失败' });
+    }
+  };
+
+  const handleCopyText = async (val, label) => {
+    try {
+      await navigator.clipboard.writeText(val);
+      setFeedback({ type: 'ok', text: `已复制${label}：${val}` });
+    } catch {
+      setFeedback({ type: 'ok', text: `${label}：${val}` });
+    }
+  };
 
   useEffect(() => {
     loadAll().catch((e) => setFeedback({ type: 'err', text: e?.message || '加载后台数据失败' }));
@@ -102,7 +148,7 @@ export default function Admin() {
         <div className="stat-card">
           <span className="stat-label">在线设备</span>
           <strong className="stat-value">{overview?.activeDevices ?? '-'}</strong>
-          <span className="stat-sub">活跃管理员 {overview?.adminUsers ?? 0} 人</span>
+          <span className="stat-sub">多 IP 账号 {overview?.multiIpUsers ?? 0} · 有效邀请码 {overview?.activeInvites ?? 0}</span>
         </div>
         <div className="stat-card">
           <span className="stat-label">馆藏绘本</span>
@@ -119,6 +165,7 @@ export default function Admin() {
       <div className="admin-tabs">
         {[
           ['users', `用户管理 (${users.length})`],
+          ['invites', `邀请码 (${invites.length})`],
           ['audit', `审计日志 (${logs.length})`],
           ['health', '内容与媒体健康'],
         ].map(([k, label]) => (
@@ -133,7 +180,7 @@ export default function Admin() {
           <div className="filter-bar">
             <input
               type="search"
-              placeholder="按用户名或昵称搜索..."
+              placeholder="按用户名、昵称或 IP 搜索..."
               value={q}
               onChange={(e) => setQ(e.target.value)}
               style={{ flex: '1 1 220px', minHeight: 40, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-strong)', background: 'var(--bg-page)' }}
@@ -162,6 +209,12 @@ export default function Admin() {
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                     角色：{u.role === 'admin' ? '管理员' : '成员'} · 设备：{u.activeDevices}/{u.effectiveMaxDevices || '不限'} · 已读：{u.booksRead} 册
                   </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                    <span>最近 IP：<code>{u.lastLoginIp || '-'}</code></span>
+                    {u.registeredIp && u.registeredIp !== u.lastLoginIp && <span>注册 IP：<code>{u.registeredIp}</code></span>}
+                    {u.inviteCode && <span>码：<code>{u.inviteCode}</code></span>}
+                    {u.activeIpCount >= 2 && <span className="badge-warn" title={u.activeIps.join(', ')}>多 IP ({u.activeIpCount})</span>}
+                  </div>
                   <div className="admin-card-actions">
                     <button type="button" className="btn-secondary btn-sm" onClick={() => openDevices(u)}>设备</button>
                     <button type="button" className="btn-secondary btn-sm" onClick={() => setResetTarget(u)}>重置密码</button>
@@ -181,7 +234,8 @@ export default function Admin() {
                     <th>角色</th>
                     <th>状态</th>
                     <th>设备数</th>
-                    <th>已读册数</th>
+                    <th>来源 / IP 追踪</th>
+                    <th>已读</th>
                     <th>最近登录</th>
                     <th>操作</th>
                   </tr>
@@ -189,10 +243,26 @@ export default function Admin() {
                 <tbody>
                   {users.map((u) => (
                     <tr key={u.id}>
-                      <td><strong>{u.displayName}</strong> <span style={{ color: 'var(--text-muted)' }}>@{u.username}</span></td>
+                      <td>
+                        <strong>{u.displayName}</strong> <span style={{ color: 'var(--text-muted)' }}>@{u.username}</span>
+                        {u.inviteCode && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>邀请码：{u.inviteCode}</div>}
+                      </td>
                       <td><span className="badge-muted">{u.role === 'admin' ? '管理员' : '成员'}</span></td>
                       <td><span className={u.status === 'active' ? 'badge-ok' : 'badge-warn'}>{u.status === 'active' ? '启用' : '停用'}</span></td>
                       <td>{u.activeDevices} / {u.effectiveMaxDevices || '不限'}</td>
+                      <td style={{ fontSize: 12 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <code>{u.lastLoginIp || '-'}</code>
+                          {u.activeIpCount >= 2 && (
+                            <span className="badge-warn" title={`活跃 IP：${u.activeIps.join(', ')}`}>
+                              多 IP ({u.activeIpCount})
+                            </span>
+                          )}
+                        </div>
+                        {u.registeredIp && u.registeredIp !== u.lastLoginIp && (
+                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>注册：{u.registeredIp}</div>
+                        )}
+                      </td>
                       <td>{u.booksRead}</td>
                       <td style={{ color: 'var(--text-muted)' }}>{u.lastLoginAt || '从未登录'}</td>
                       <td>
@@ -213,18 +283,28 @@ export default function Admin() {
         </section>
       )}
 
+      {tab === 'invites' && (
+        <AdminInvitesPanel
+          invites={invites}
+          onCreate={handleCreateInvite}
+          onRevoke={handleRevokeInvite}
+          onCopy={handleCopyText}
+        />
+      )}
+
       {tab === 'audit' && (
         <section className="panel-card">
           <div className="admin-table-wrap">
             <table className="admin-table">
-              <thead><tr><th>时间</th><th>管理员</th><th>操作</th><th>目标账号</th><th>详情</th></tr></thead>
+              <thead><tr><th>时间</th><th>操作者</th><th>操作</th><th>目标账号</th><th>来源 IP</th><th>详情</th></tr></thead>
               <tbody>
                 {logs.map((l) => (
                   <tr key={l.id}>
                     <td style={{ color: 'var(--text-muted)' }}>{l.createdAt}</td>
                     <td>{l.adminUsername}</td>
-                    <td><span className="badge-muted">{l.action}</span></td>
+                    <td><span className="badge-muted">{ACTION_LABELS[l.action] || l.action}</span></td>
                     <td>{l.targetUsername}</td>
+                    <td><code>{l.ipAddress || '-'}</code></td>
                     <td style={{ color: 'var(--text-secondary)' }}>{JSON.stringify(l.detail)}</td>
                   </tr>
                 ))}

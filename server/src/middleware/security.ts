@@ -83,3 +83,40 @@ export function createPasswordChangeLimiter(disabled = false) {
     },
   });
 }
+
+export function createRegisterLimiter(disabled = false) {
+  if (disabled) {
+    return (_req: Request, _res: Response, next: NextFunction) => next();
+  }
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: '注册请求过于频繁，请 15 分钟后再试',
+      },
+    },
+  });
+}
+
+export function createApiLimiter(disabled = false) {
+  if (disabled) {
+    return (_req: Request, _res: Response, next: NextFunction) => next();
+  }
+  return rateLimit({
+    windowMs: 60 * 1000,
+    max: 180,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => req.path === '/health',
+    message: {
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: '当前 IP 请求过于频繁，请稍后再试',
+      },
+    },
+  });
+}

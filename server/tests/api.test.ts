@@ -87,7 +87,14 @@ describe('EnglishBooks Phase 2 API Integration Suite', () => {
     const reg = await api('POST', '/api/auth/register', {
       body: { username: 'hacker', password: 'password123' },
     });
-    assert.equal(reg.status, 404);
+    assert.equal(reg.status, 400);
+    assert.equal(reg.data.error.code, 'INVITE_CODE_REQUIRED');
+
+    const badReg = await api('POST', '/api/auth/register', {
+      body: { inviteCode: 'NO-SUCH-CODE', username: 'hacker', password: 'password123' },
+    });
+    assert.equal(badReg.status, 403);
+    assert.equal(badReg.data.error.code, 'INVITE_INVALID');
   });
 
   it('logs in admin, creates member, enforces RBAC and last-admin protection', async () => {
@@ -243,6 +250,47 @@ describe('EnglishBooks Phase 2 API Integration Suite', () => {
     const logs = await api('GET', '/api/admin/audit-logs', { token: adminToken });
     assert.equal(logs.status, 200);
     assert.ok(logs.data.logs.length >= 4);
+    assert.ok(logs.data.logs[0].ipAddress.length > 0);
+
+    // Invite-code registration + IP tracking + exhaustion & revoke lifecycle
+    const invCreate = await api('POST', '/api/admin/invites', {
+      token: adminToken,
+      body: { note: 'QA 邀请', maxUses: 1, expiresInDays: 7 },
+    });
+    assert.equal(invCreate.status, 201);
+    const invCode = invCreate.data.invite.code;
+
+    const regOk = await api('POST', '/api/auth/register', {
+      body: { inviteCode: invCode, username: 'invited_qa', displayName: '受邀用户', password: 'InvitedPass123!', deviceId: 'dev_inv_1', deviceType: 'phone' },
+    });
+    assert.equal(regOk.status, 201);
+    assert.ok(regOk.data.token);
+    assert.equal(regOk.data.user.role, 'member');
+
+    const regExhaust = await api('POST', '/api/auth/register', {
+      body: { inviteCode: invCode, username: 'invited_qa2', password: 'InvitedPass123!' },
+    });
+    assert.equal(regExhaust.status, 403);
+    assert.equal(regExhaust.data.error.code, 'INVITE_EXHAUSTED');
+
+    const usersAfter = await api('GET', '/api/admin/users?q=invited_qa', { token: adminToken });
+    assert.equal(usersAfter.status, 200);
+    assert.equal(usersAfter.data.users.length, 1);
+    assert.equal(usersAfter.data.users[0].inviteCode, invCode);
+    assert.equal(usersAfter.data.users[0].registeredIp, '127.0.0.1');
+    assert.equal(usersAfter.data.users[0].lastLoginIp, '127.0.0.1');
+
+    const inv2 = await api('POST', '/api/admin/invites', {
+      token: adminToken,
+      body: { note: '作废测试', maxUses: 3 },
+    });
+    assert.equal(inv2.status, 201);
+    assert.equal((await api('DELETE', `/api/admin/invites/${inv2.data.invite.id}`, { token: adminToken })).status, 200);
+    const regRevoked = await api('POST', '/api/auth/register', {
+      body: { inviteCode: inv2.data.invite.code, username: 'invited_qa3', password: 'InvitedPass123!' },
+    });
+    assert.equal(regRevoked.status, 403);
+    assert.equal(regRevoked.data.error.code, 'INVITE_INVALID');
 
     const health = await api('GET', '/api/admin/content-health', { token: adminToken });
     assert.equal(health.status, 200);
