@@ -194,11 +194,11 @@ export default function Settings() {
           )}
         </div>
         {devices.map((d) => (
-          <div key={d.deviceId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-            <div>
+          <div key={d.deviceId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
               <strong style={{ fontSize: 14 }}>{d.deviceName || d.deviceId}</strong>
               {d.isCurrent && <span className="badge-ok" style={{ marginLeft: 8 }}>当前设备</span>}
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', wordBreak: 'break-word' }}>
                 类型：{d.deviceType} · 最近活跃：{d.lastSeenAt}
               </div>
             </div>

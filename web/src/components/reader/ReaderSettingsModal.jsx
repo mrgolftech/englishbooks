@@ -67,7 +67,7 @@ export default function ReaderSettingsModal({
         </div>
 
         <div className="rset-group">
-          <span className="rset-label">字幕显示（快捷键 1 / 2 / 3）</span>
+          <span className="rset-label">字幕显示</span>
           <div className="rset-pills">
             {[
               ['bilingual', '中英双语'],
