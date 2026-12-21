@@ -21,7 +21,8 @@ englishbooks/
 ├── docs/
 │   ├── TECHNICAL_PLAN.md        # 系统架构设计与终态变更记录（v1.1）
 │   ├── API_CONTRACT.md          # 全部 39 个 API 与媒体端点契约及错误码速查
-│   └── TESTING_AND_SECURITY.md  # 本机测试服务、测试账号、白盒审计地图与黑盒漏洞扫描指南
+│   ├── TESTING_AND_SECURITY.md  # 本机测试服务、测试账号、白盒审计地图与黑盒漏洞扫描指南
+│   └── DEPLOYMENT.md            # Docker 生产部署、双 VPS 反代与持续升级 SOP
 ├── scripts/           # archive-media.ts / import-books.ts / verify-phase1.ts / start-prod.mjs
 ├── media/             # 10,135 个纯成品图片与音频（不进 Git）
 ├── data/              # englishbooks.db SQLite 数据库（不进 Git）
