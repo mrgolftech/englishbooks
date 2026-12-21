@@ -73,7 +73,7 @@ export default function Notebooks() {
       <header className="page-head">
         <div>
           <h1>生词本</h1>
-          <p>点词加入生词本后会自动进入 SM-2 间隔复习计划</p>
+          <p>点词加入生词本后会自动进入智能复习计划</p>
         </div>
         <Link to="/review" className="btn-primary">开始间隔复习</Link>
       </header>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../api/client';
 import AdminInvitesPanel from '../components/admin/AdminInvitesPanel';
-import { CreateUserModal, ResetPasswordModal, UserDevicesModal } from '../components/admin/AdminModals';
+import { CreateUserModal, EditUserModal, ResetPasswordModal, UserDevicesModal } from '../components/admin/AdminModals';
 import { useViewport } from '../hooks/useViewport';
 
 const ACTION_LABELS = {
@@ -26,6 +26,7 @@ export default function Admin() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [createOpen, setCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState(null);
   const [resetTarget, setResetTarget] = useState(null);
   const [deviceTarget, setDeviceTarget] = useState(null);
   const [deviceList, setDeviceList] = useState([]);
@@ -180,7 +181,7 @@ export default function Admin() {
           <div className="filter-bar">
             <input
               type="search"
-              placeholder="按用户名、昵称或 IP 搜索..."
+              placeholder="按用户名、昵称、邮箱或 IP 搜索..."
               value={q}
               onChange={(e) => setQ(e.target.value)}
               style={{ flex: '1 1 220px', minHeight: 40, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-strong)', background: 'var(--bg-page)' }}
@@ -209,6 +210,11 @@ export default function Admin() {
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                     角色：{u.role === 'admin' ? '管理员' : '成员'} · 设备：{u.activeDevices}/{u.effectiveMaxDevices || '不限'} · 已读：{u.booksRead} 册
                   </div>
+                  {u.email && (
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
+                      邮箱：{u.email}
+                    </div>
+                  )}
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                     <span>最近 IP：<code>{u.lastLoginIp || '-'}</code></span>
                     {u.registeredIp && u.registeredIp !== u.lastLoginIp && <span>注册 IP：<code>{u.registeredIp}</code></span>}
@@ -216,6 +222,7 @@ export default function Admin() {
                     {u.activeIpCount >= 2 && <span className="badge-warn" title={u.activeIps.join(', ')}>多 IP ({u.activeIpCount})</span>}
                   </div>
                   <div className="admin-card-actions">
+                    <button type="button" className="btn-secondary btn-sm" onClick={() => setEditTarget(u)}>编辑</button>
                     <button type="button" className="btn-secondary btn-sm" onClick={() => openDevices(u)}>设备</button>
                     <button type="button" className="btn-secondary btn-sm" onClick={() => setResetTarget(u)}>重置密码</button>
                     <button type="button" className={u.status === 'active' ? 'btn-danger btn-sm' : 'btn-primary btn-sm'} onClick={() => toggleStatus(u)}>
@@ -245,6 +252,7 @@ export default function Admin() {
                     <tr key={u.id}>
                       <td>
                         <strong>{u.displayName}</strong> <span style={{ color: 'var(--text-muted)' }}>@{u.username}</span>
+                        {u.email && <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{u.email}</div>}
                         {u.inviteCode && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>邀请码：{u.inviteCode}</div>}
                       </td>
                       <td><span className="badge-muted">{u.role === 'admin' ? '管理员' : '成员'}</span></td>
@@ -267,6 +275,7 @@ export default function Admin() {
                       <td style={{ color: 'var(--text-muted)' }}>{u.lastLoginAt || '从未登录'}</td>
                       <td>
                         <div style={{ display: 'flex', gap: 6 }}>
+                          <button type="button" className="btn-secondary btn-sm" onClick={() => setEditTarget(u)}>编辑</button>
                           <button type="button" className="btn-secondary btn-sm" onClick={() => openDevices(u)}>设备</button>
                           <button type="button" className="btn-secondary btn-sm" onClick={() => setResetTarget(u)}>重置密码</button>
                           <button type="button" className={u.status === 'active' ? 'btn-danger btn-sm' : 'btn-primary btn-sm'} onClick={() => toggleStatus(u)}>
@@ -328,6 +337,7 @@ export default function Admin() {
       )}
 
       <CreateUserModal open={createOpen} onClose={() => setCreateOpen(false)} onCreated={() => { setFeedback({ type: 'ok', text: '账号创建成功' }); loadAll(); }} />
+      <EditUserModal user={editTarget} onClose={() => setEditTarget(null)} onSaved={(t) => { setFeedback({ type: 'ok', text: t }); loadAll(); }} />
       <ResetPasswordModal user={resetTarget} onClose={() => setResetTarget(null)} onDone={(t) => { setFeedback({ type: 'ok', text: t }); loadAll(); }} />
       <UserDevicesModal
         user={deviceTarget}

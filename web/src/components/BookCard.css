@@ -150,3 +150,56 @@
   background: var(--accent);
   border-radius: 99px;
 }
+
+.book-match-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 10px 10px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(229, 106, 44, 0.22);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.book-match-box:hover {
+  border-color: var(--accent);
+}
+
+.book-match-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.match-page-tag {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.match-count {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.book-match-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.match-hl {
+  background: rgba(229, 106, 44, 0.24);
+  color: var(--accent);
+  font-weight: 700;
+  padding: 0 2px;
+  border-radius: 3px;
+}

@@ -217,3 +217,74 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 0;
+}
+
+.field > input,
+.field > select,
+.field > textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.16s, box-shadow 0.16s, background 0.16s;
+}
+
+.field > textarea {
+  padding: 10px 13px;
+  min-height: 84px;
+  resize: vertical;
+}
+
+.field > input:focus,
+.field > select:focus,
+.field > textarea:focus {
+  border-color: var(--accent);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.field > input:disabled,
+.field > select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.invite-create-form {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) repeat(2, minmax(105px, 0.7fr)) minmax(150px, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.invite-submit-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .invite-create-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .invite-create-form .invite-note-field,
+  .invite-create-form .invite-submit-btn {
+    grid-column: 1 / -1;
+  }
+}

@@ -62,7 +62,7 @@ export default function Review() {
       <audio ref={audioRef} preload="none" />
       <header className="page-head">
         <div>
-          <h1>间隔复习（SM-2）</h1>
+          <h1>智能复习</h1>
           <p>科学安排生词复习周期，本次已完成 {doneCount} 词</p>
         </div>
         <Link to="/notebooks" className="btn-secondary">查看生词本</Link>

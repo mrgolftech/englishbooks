@@ -106,7 +106,7 @@ export function AuthProvider({ children }) {
     return res;
   }, [refreshMe]);
 
-  const register = useCallback(async ({ inviteCode, username, displayName, password }) => {
+  const register = useCallback(async ({ inviteCode, username, displayName, email, password }) => {
     const res = await apiFetch('/api/auth/register', {
       method: 'POST',
       skipAuthRedirect: true,
@@ -114,6 +114,7 @@ export function AuthProvider({ children }) {
         inviteCode,
         username,
         displayName,
+        email,
         password,
         deviceId: getOrCreateDeviceId(),
         deviceName: detectDeviceName(),

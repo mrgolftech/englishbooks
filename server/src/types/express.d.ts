@@ -4,6 +4,7 @@ export interface AuthUser {
   id: number;
   username: string;
   displayName: string;
+  email: string;
   role: 'admin' | 'member';
   tokenVersion: number;
   deviceId: string;

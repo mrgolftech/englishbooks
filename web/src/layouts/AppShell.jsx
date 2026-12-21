@@ -5,6 +5,7 @@ import {
   BookOpenIcon,
   ChartIcon,
   CollapseIcon,
+  DownloadIcon,
   HeartIcon,
   LogoutIcon,
   MoonIcon,
@@ -14,11 +15,13 @@ import {
   SunIcon,
 } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { useViewport } from '../hooks/useViewport';
 import './AppShell.css';
 
 export default function AppShell() {
   const { user, isAdmin, preferences, updatePreferences, logout, evictionNotice, dismissEvictionNotice } = useAuth();
+  const pwa = usePwaInstall();
   const { isPhone, isTablet } = useViewport();
   const [collapsed, setCollapsed] = useState(isTablet);
 
@@ -56,8 +59,13 @@ export default function AppShell() {
       {!isPhone && (
         <aside className="shell-sidebar" aria-label="主导航">
           <div className="sidebar-brand">
-            <span className="brand-mark">EB</span>
-            {!collapsed && <span className="brand-title">EnglishBooks</span>}
+            <img src="/logo-mark.svg" alt="趣听绘本 LittleRead" className="brand-logo" />
+            {!collapsed && (
+              <div className="brand-text">
+                <span className="brand-title">趣听绘本</span>
+                <span className="brand-sub">LittleRead</span>
+              </div>
+            )}
           </div>
 
           <nav className="sidebar-nav">
@@ -79,6 +87,17 @@ export default function AppShell() {
           </nav>
 
           <div className="sidebar-footer">
+            {pwa.canPrompt && (
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={pwa.promptInstall}
+                title="安装到桌面"
+              >
+                <DownloadIcon size={19} />
+                {!collapsed && <span>安装到桌面</span>}
+              </button>
+            )}
             <button type="button" className="icon-btn" onClick={toggleTheme} title="切换明暗主题">
               {isDark ? <SunIcon size={19} /> : <MoonIcon size={19} />}
               {!collapsed && <span>{isDark ? '浅色主题' : '深色主题'}</span>}
@@ -110,8 +129,11 @@ export default function AppShell() {
       {isPhone && (
         <header className="phone-header">
           <div className="phone-brand">
-            <span className="brand-mark small">EB</span>
-            <span className="brand-title">EnglishBooks</span>
+            <img src="/logo-mark.svg" alt="趣听绘本 LittleRead" className="brand-logo small" />
+            <div className="brand-text">
+              <span className="brand-title">趣听绘本</span>
+              <span className="brand-sub">LittleRead</span>
+            </div>
           </div>
           <div className="phone-actions">
             {isAdmin && (

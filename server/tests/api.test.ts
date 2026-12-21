@@ -91,7 +91,7 @@ describe('EnglishBooks Phase 2 API Integration Suite', () => {
     assert.equal(reg.data.error.code, 'INVITE_CODE_REQUIRED');
 
     const badReg = await api('POST', '/api/auth/register', {
-      body: { inviteCode: 'NO-SUCH-CODE', username: 'hacker', password: 'password123' },
+      body: { inviteCode: 'NO-SUCH-CODE', username: 'hacker', displayName: '测试', email: 'hacker@example.com', password: 'password123' },
     });
     assert.equal(badReg.status, 403);
     assert.equal(badReg.data.error.code, 'INVITE_INVALID');
@@ -164,6 +164,28 @@ describe('EnglishBooks Phase 2 API Integration Suite', () => {
     assert.equal(dStem.data.found, true);
     assert.ok(['pilot', 'pilots'].includes(dStem.data.matchedWord));
     assert.ok(dStem.data.entry.zh.length > 0);
+
+    // Search scopes: text (EN & ZH), number, title, all
+    const sTextEn = await api('GET', '/api/books?q=fancy%20stick&scope=text', { token: memberToken });
+    assert.equal(sTextEn.status, 200);
+    assert.equal(sTextEn.data.scope, 'text');
+    const bk005 = sTextEn.data.items.find((x: any) => x.id === 'bird-kip-005');
+    assert.ok(bk005, 'should find bird-kip-005 by English dialogue');
+    assert.equal(bk005.matchedLine?.pageNo, 6);
+    assert.ok(bk005.matchedLine?.text.toLowerCase().includes('fancy stick'));
+
+    const sTextZh = await api('GET', `/api/books?q=${encodeURIComponent('下雪停课')}&scope=text`, { token: memberToken });
+    assert.equal(sTextZh.status, 200);
+    assert.ok(sTextZh.data.items.some((x: any) => x.id === 'sam-lucky-004' && x.matchedLine?.pageNo === 4));
+
+    const sTitleMiss = await api('GET', '/api/books?q=fancy%20stick&scope=title', { token: memberToken });
+    assert.equal(sTitleMiss.status, 200);
+    assert.equal(sTitleMiss.data.total, 0);
+
+    const sNum = await api('GET', '/api/books?q=5&scope=number', { token: memberToken });
+    assert.equal(sNum.status, 200);
+    assert.equal(sNum.data.total, 6);
+    assert.ok(sNum.data.items.every((x: any) => Number(x.number) === 5));
   });
 
   it('supports preferences, progress, favorites, notebooks, SM-2 review, and stats', async () => {
@@ -252,7 +274,7 @@ describe('EnglishBooks Phase 2 API Integration Suite', () => {
     assert.ok(logs.data.logs.length >= 4);
     assert.ok(logs.data.logs[0].ipAddress.length > 0);
 
-    // Invite-code registration + IP tracking + exhaustion & revoke lifecycle
+    // Invite-code registration + required nickname/email + IP tracking + exhaustion & revoke lifecycle
     const invCreate = await api('POST', '/api/admin/invites', {
       token: adminToken,
       body: { note: 'QA 邀请', maxUses: 1, expiresInDays: 7 },
@@ -260,25 +282,57 @@ describe('EnglishBooks Phase 2 API Integration Suite', () => {
     assert.equal(invCreate.status, 201);
     const invCode = invCreate.data.invite.code;
 
+    const regNoNick = await api('POST', '/api/auth/register', {
+      body: { inviteCode: invCode, username: 'invited_qa', email: 'qa@example.com', password: 'InvitedPass123!' },
+    });
+    assert.equal(regNoNick.status, 400);
+    assert.equal(regNoNick.data.error.code, 'DISPLAY_NAME_REQUIRED');
+
+    const regBadEmail = await api('POST', '/api/auth/register', {
+      body: { inviteCode: invCode, username: 'invited_qa', displayName: '受邀用户', email: 'not-an-email', password: 'InvitedPass123!' },
+    });
+    assert.equal(regBadEmail.status, 400);
+    assert.equal(regBadEmail.data.error.code, 'INVALID_EMAIL');
+
     const regOk = await api('POST', '/api/auth/register', {
-      body: { inviteCode: invCode, username: 'invited_qa', displayName: '受邀用户', password: 'InvitedPass123!', deviceId: 'dev_inv_1', deviceType: 'phone' },
+      body: {
+        inviteCode: invCode,
+        username: 'invited_qa',
+        displayName: '受邀用户',
+        email: 'QA@Example.com',
+        password: 'InvitedPass123!',
+        deviceId: 'dev_inv_1',
+        deviceType: 'phone',
+      },
     });
     assert.equal(regOk.status, 201);
     assert.ok(regOk.data.token);
     assert.equal(regOk.data.user.role, 'member');
+    assert.equal(regOk.data.user.email, 'qa@example.com');
 
     const regExhaust = await api('POST', '/api/auth/register', {
-      body: { inviteCode: invCode, username: 'invited_qa2', password: 'InvitedPass123!' },
+      body: { inviteCode: invCode, username: 'invited_qa2', displayName: '测试2', email: 'qa2@example.com', password: 'InvitedPass123!' },
     });
     assert.equal(regExhaust.status, 403);
     assert.equal(regExhaust.data.error.code, 'INVITE_EXHAUSTED');
 
-    const usersAfter = await api('GET', '/api/admin/users?q=invited_qa', { token: adminToken });
+    const usersAfter = await api('GET', '/api/admin/users?q=qa@example.com', { token: adminToken });
     assert.equal(usersAfter.status, 200);
     assert.equal(usersAfter.data.users.length, 1);
+    assert.equal(usersAfter.data.users[0].email, 'qa@example.com');
     assert.equal(usersAfter.data.users[0].inviteCode, invCode);
     assert.equal(usersAfter.data.users[0].registeredIp, '127.0.0.1');
     assert.equal(usersAfter.data.users[0].lastLoginIp, '127.0.0.1');
+
+    // Admin updates user email & displayName
+    const invitedId = usersAfter.data.users[0].id;
+    const patchEmail = await api('PATCH', `/api/admin/users/${invitedId}`, {
+      token: adminToken,
+      body: { displayName: '受邀用户新昵称', email: 'updated_qa@example.com' },
+    });
+    assert.equal(patchEmail.status, 200);
+    assert.equal(patchEmail.data.user.email, 'updated_qa@example.com');
+    assert.equal(patchEmail.data.user.displayName, '受邀用户新昵称');
 
     const inv2 = await api('POST', '/api/admin/invites', {
       token: adminToken,
@@ -287,7 +341,7 @@ describe('EnglishBooks Phase 2 API Integration Suite', () => {
     assert.equal(inv2.status, 201);
     assert.equal((await api('DELETE', `/api/admin/invites/${inv2.data.invite.id}`, { token: adminToken })).status, 200);
     const regRevoked = await api('POST', '/api/auth/register', {
-      body: { inviteCode: inv2.data.invite.code, username: 'invited_qa3', password: 'InvitedPass123!' },
+      body: { inviteCode: inv2.data.invite.code, username: 'invited_qa3', displayName: '测试3', email: 'qa3@example.com', password: 'InvitedPass123!' },
     });
     assert.equal(regRevoked.status, 403);
     assert.equal(regRevoked.data.error.code, 'INVITE_INVALID');

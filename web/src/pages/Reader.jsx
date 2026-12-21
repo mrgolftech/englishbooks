@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../api/client';
 import {
   ArrowLeftIcon,
@@ -7,11 +7,13 @@ import {
   BookOpenIcon,
   HeartIcon,
   MaximizeIcon,
+  MicIcon,
   MinimizeIcon,
   PauseIcon,
   PlayIcon,
   ReplayIcon,
   SlidersIcon,
+  VolumeIcon,
 } from '../components/Icons';
 import BookStage from '../components/reader/BookStage';
 import ReaderSettingsModal from '../components/reader/ReaderSettingsModal';
@@ -21,12 +23,15 @@ import { useAuth } from '../context/AuthContext';
 import { useBookAudioPlayer } from '../hooks/useBookAudioPlayer';
 import { useViewport } from '../hooks/useViewport';
 import { buildReaderSlides, buildSpreads, findSpreadIndexForPage, formatSec } from '../utils/readerModel';
+import { getSavedShelfBackUrl, markShelfPendingRestore } from '../utils/shelfPosition';
 import './Reader.css';
 
 export default function Reader() {
   const { bookId } = useParams();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
+  const backTarget = location.state?.backTo || getSavedShelfBackUrl() || '/';
   const { preferences, updatePreferences } = useAuth();
   const vp = useViewport();
 
@@ -208,6 +213,22 @@ export default function Reader() {
     navigateToSpread(safeSpreadIndex + 1);
   }, [navigateToSpread, safeSpreadIndex]);
 
+  const handleWordLookup = useCallback(
+    (query) => {
+      if (query) player.pause();
+      setLookupQuery(query);
+    },
+    [player]
+  );
+
+  const toggleStudyPanel = useCallback(() => {
+    setStudyOpen((prev) => {
+      const next = !prev;
+      if (next) player.pause();
+      return next;
+    });
+  }, [player]);
+
   // Keyboard shortcuts for desktop/tablet with keyboard
   useEffect(() => {
     const onKey = (e) => {
@@ -221,13 +242,13 @@ export default function Reader() {
       else if (e.key === '1') updatePreferences({ captionMode: 'bilingual' });
       else if (e.key === '2') updatePreferences({ captionMode: 'en' });
       else if (e.key === '3') updatePreferences({ captionMode: 'off' });
-      else if (e.key === 's' || e.key === 'S') setStudyOpen((v) => !v);
+      else if (e.key === 's' || e.key === 'S') toggleStudyPanel();
       else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFullscreen(); }
       else if (e.key === 'Escape' && isFullscreen) { toggleFullscreen(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lookupQuery, settingsOpen, goPrev, goNext, player, updatePreferences, toggleFullscreen, isFullscreen]);
+  }, [lookupQuery, settingsOpen, goPrev, goNext, player, updatePreferences, toggleStudyPanel, toggleFullscreen, isFullscreen]);
 
   const toggleFavorite = async () => {
     if (!detail?.book) return;
@@ -254,15 +275,24 @@ export default function Reader() {
     return (
       <div className="reader-shell" style={{ alignItems: 'center', justifyContent: 'center', gap: 12 }}>
         <p style={{ color: 'var(--danger)' }}>{error || '绘本不存在'}</p>
-        <Link to="/" className="r-icon-btn active">返回绘本馆</Link>
+        <Link to={backTarget} onClick={markShelfPendingRestore} className="r-icon-btn active">
+          返回绘本馆
+        </Link>
       </div>
     );
   }
 
   const book = detail.book;
+  const canToggleTrack = Boolean(book.dubAudioPath && book.animAudioPath);
+  const handleToggleTrack = () => {
+    if (!canToggleTrack) return;
+    const nextTrack = track === 'anim' ? 'dub' : 'anim';
+    setTrack(nextTrack);
+    updatePreferences({ defaultTrack: nextTrack });
+  };
   const unalignedNotice =
     !player.hasTiming && currentSpread.some((s) => s.kind === 'story')
-      ? `当前「${track === 'anim' ? '动画原声' : '纯旁白'}」暂未逐页对齐，支持整册连续播放（自动翻页已暂停）`
+      ? `当前「${track === 'anim' ? '原声' : '旁白'}」暂未逐页对齐，支持整册连续播放（自动翻页已暂停）`
       : '';
   const bannerNotice = player.notice || unalignedNotice;
   const isPhoneLandscape = vp.isPhoneLandscape;
@@ -292,7 +322,7 @@ export default function Reader() {
       ) : (
         <header className="reader-topbar">
           <div className="reader-top-left">
-            <Link to="/" className="r-icon-btn" aria-label="返回书架">
+            <Link to={backTarget} onClick={markShelfPendingRestore} className="r-icon-btn" aria-label="返回书架">
               <ArrowLeftIcon size={18} />
               {!vp.isPhone && <span>书架</span>}
             </Link>
@@ -308,7 +338,7 @@ export default function Reader() {
             {book.printedCoverPath && safeSpreadIndex === 0 && (
               <button
                 type="button"
-                className={`r-icon-btn ${preferences.coverStyle === 'printed' ? 'active' : ''}`}
+                className={`r-icon-btn r-text-btn ${preferences.coverStyle === 'printed' ? 'active' : ''}`}
                 onClick={() =>
                   updatePreferences({
                     coverStyle: preferences.coverStyle === 'printed' ? 'flat' : 'printed',
@@ -329,7 +359,7 @@ export default function Reader() {
             <button
               type="button"
               className={`r-icon-btn ${studyOpen ? 'active' : ''}`}
-              onClick={() => setStudyOpen((v) => !v)}
+              onClick={toggleStudyPanel}
               aria-label="词句精讲"
             >
               <BookOpenIcon size={18} />
@@ -370,7 +400,7 @@ export default function Reader() {
           captionMode={preferences.captionMode}
           activePageNo={player.activePageNo}
           contextPatches={detail.contextPatches}
-          onWordClick={setLookupQuery}
+          onWordClick={handleWordLookup}
           isPhoneLandscape={isPhoneLandscape}
         />
 
@@ -380,7 +410,7 @@ export default function Reader() {
           open={studyOpen}
           docked={vp.isDesktop}
           onClose={() => setStudyOpen(false)}
-          onWordClick={setLookupQuery}
+          onWordClick={handleWordLookup}
         />
       </div>
 
@@ -401,23 +431,23 @@ export default function Reader() {
         </div>
 
         <div className="reader-actions-row">
-          <div className="ctrl-group">
+          <div className="ctrl-group ctrl-main-row">
             <button
               type="button"
-              className="r-icon-btn"
+              className="dock-btn dock-icon-btn"
               onClick={goPrev}
               disabled={safeSpreadIndex <= 0}
-              aria-label="上一跨"
+              aria-label="上一页"
             >
               <ArrowLeftIcon size={18} />
             </button>
-            <button type="button" className="play-main-btn" onClick={player.togglePlay}>
-              {player.isPlaying ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
+            <button type="button" className="dock-btn play-main-btn" onClick={player.togglePlay}>
+              {player.isPlaying ? <PauseIcon size={17} /> : <PlayIcon size={17} />}
               <span>{player.isPlaying ? '暂停' : '朗读'}</span>
             </button>
             <button
               type="button"
-              className="r-icon-btn"
+              className="dock-btn dock-icon-btn"
               onClick={player.replayCurrent}
               aria-label="重听本页"
               title="重听本页 (R)"
@@ -426,51 +456,38 @@ export default function Reader() {
             </button>
             <button
               type="button"
-              className="r-icon-btn"
+              className="dock-btn dock-icon-btn"
               onClick={goNext}
               disabled={safeSpreadIndex >= spreads.length - 1}
-              aria-label="下一跨"
+              aria-label="下一页"
             >
               <ArrowRightIcon size={18} />
             </button>
+            <button
+              type="button"
+              className={`dock-btn track-toggle-btn ${track === 'anim' ? 'is-anim' : 'is-dub'}`}
+              disabled={!canToggleTrack}
+              onClick={handleToggleTrack}
+              aria-label={`当前${track === 'anim' ? '原声' : '旁白'}，点击切换为${track === 'anim' ? '旁白' : '原声'}`}
+              title={canToggleTrack ? `当前${track === 'anim' ? '原声' : '旁白'}，点击切换` : '仅支持当前音轨'}
+            >
+              {track === 'anim' ? <VolumeIcon size={15} /> : <MicIcon size={15} />}
+              <span>{track === 'anim' ? '原声' : '旁白'}</span>
+            </button>
           </div>
 
-          <div className="ctrl-group">
-            <div className="track-switch" role="group" aria-label="音轨切换">
+          {book.nextBook && !vp.isPhone && (
+            <div className="ctrl-group">
               <button
                 type="button"
-                className={`track-btn ${track === 'dub' ? 'active' : ''}`}
-                disabled={!book.dubAudioPath}
-                onClick={() => {
-                  setTrack('dub');
-                  updatePreferences({ defaultTrack: 'dub' });
-                }}
-              >
-                纯旁白
-              </button>
-              <button
-                type="button"
-                className={`track-btn ${track === 'anim' ? 'active' : ''}`}
-                disabled={!book.animAudioPath}
-                onClick={() => {
-                  setTrack('anim');
-                  updatePreferences({ defaultTrack: 'anim' });
-                }}
-              >
-                动画原声
-              </button>
-            </div>
-            {book.nextBook && !vp.isPhone && (
-              <button
-                type="button"
-                className="r-icon-btn"
-                onClick={() => navigate(`/read/${book.nextBook.id}`)}
+                className="dock-btn dock-next-btn"
+                onClick={() => navigate(`/read/${book.nextBook.id}`, { state: { backTo: backTarget } })}
                 title={`下一册：${book.nextBook.title}`}
               >
                 <span>下一册</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </footer>
 

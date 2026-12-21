@@ -33,24 +33,24 @@ export default function AdminInvitesPanel({ invites, onCreate, onRevoke, onCopy 
 
   return (
     <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
-        <label className="field" style={{ flex: '1 1 180px' }}>
+      <form onSubmit={handleSubmit} className="invite-create-form">
+        <label className="field invite-note-field">
           <span>备注（给谁用）</span>
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="如：亲友/同事" />
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="如：亲友 / 同事" />
         </label>
-        <label className="field" style={{ width: 105 }}>
+        <label className="field">
           <span>可用次数</span>
           <input type="number" min={1} max={100} value={maxUses} onChange={(e) => setMaxUses(e.target.value)} required />
         </label>
-        <label className="field" style={{ width: 120 }}>
+        <label className="field">
           <span>有效天数（留空不限）</span>
           <input type="number" min={1} max={365} value={expiresInDays} onChange={(e) => setExpiresInDays(e.target.value)} placeholder="永不过期" />
         </label>
-        <label className="field" style={{ width: 160 }}>
-          <span>自定义码（留空自动）</span>
+        <label className="field invite-note-field">
+          <span>自定义邀请码（选填，留空自动生成）</span>
           <input value={customCode} onChange={(e) => setCustomCode(e.target.value.toUpperCase())} placeholder="EB-XXXX-XXXX" />
         </label>
-        <button type="submit" className="btn-primary" disabled={busy} style={{ minHeight: 46 }}>
+        <button type="submit" className="btn-primary invite-submit-btn" disabled={busy}>
           {busy ? '生成中...' : '+ 生成邀请码'}
         </button>
       </form>

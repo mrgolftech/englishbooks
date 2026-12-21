@@ -97,7 +97,10 @@ export default function BookStage({
           const isActive = activePageNo === slide.pageNo;
           const showCaption = captionMode !== 'off' && slide.kind === 'story';
           return (
-            <div key={slide.key} className={`page-pane ${isActive ? 'is-reading' : ''}`}>
+            <div
+              key={slide.key}
+              className={`page-pane ${showCaption ? 'has-caption' : ''} ${isActive ? 'is-reading' : ''}`}
+            >
               <div className="page-art-wrap">
                 <img
                   src={mediaUrl(slide.imagePath)}

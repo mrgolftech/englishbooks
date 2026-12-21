@@ -8,6 +8,7 @@ import { enforceActiveDeviceLimit, resolveEffectiveMaxDevices } from '../utils/d
 import { AppError, asyncHandler } from '../utils/errors';
 import { getClientIp } from '../utils/ip';
 import { escapeLike, parsePositiveIntId } from '../utils/sql';
+import { normalizeAndValidateEmail } from '../utils/validation';
 import { attachAdminInviteRoutes } from './adminInvites';
 
 function parseOptionalMaxDevices(raw: unknown): number | null | undefined {
@@ -75,10 +76,10 @@ export function createAdminRouter(mediaDir: string): Router {
 
       if (q) {
         where.push(
-          `(u.username LIKE ? ESCAPE '\\' OR u.display_name LIKE ? ESCAPE '\\' OR u.last_login_ip LIKE ? ESCAPE '\\' OR u.registered_ip LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM devices d2 WHERE d2.user_id = u.id AND d2.ip_address LIKE ? ESCAPE '\\'))`
+          `(u.username LIKE ? ESCAPE '\\' OR u.display_name LIKE ? ESCAPE '\\' OR u.email LIKE ? ESCAPE '\\' OR u.last_login_ip LIKE ? ESCAPE '\\' OR u.registered_ip LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM devices d2 WHERE d2.user_id = u.id AND d2.ip_address LIKE ? ESCAPE '\\'))`
         );
         const like = `%${escapeLike(q)}%`;
-        params.push(like, like, like, like, like);
+        params.push(like, like, like, like, like, like);
       }
       if (status === 'active' || status === 'disabled') {
         where.push('u.status = ?');
@@ -92,7 +93,7 @@ export function createAdminRouter(mediaDir: string): Router {
       const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
       const rows = req.db
         .prepare(
-          `SELECT u.id, u.username, u.display_name, u.role, u.status, u.must_change_password,
+          `SELECT u.id, u.username, u.display_name, u.email, u.role, u.status, u.must_change_password,
                   u.max_devices, u.registered_ip, u.last_login_ip, u.last_login_at, u.created_at,
                   ic.code AS invite_code,
                   (SELECT COUNT(*) FROM devices d WHERE d.user_id = u.id AND d.revoked_at IS NULL) AS active_devices,
@@ -112,6 +113,7 @@ export function createAdminRouter(mediaDir: string): Router {
             id: u.id,
             username: u.username,
             displayName: u.display_name,
+            email: u.email || '',
             role: u.role,
             status: u.status,
             mustChangePassword: u.must_change_password === 1,
@@ -138,6 +140,7 @@ export function createAdminRouter(mediaDir: string): Router {
       const username = String(req.body?.username || '').trim();
       const password = String(req.body?.password || '');
       const displayName = String(req.body?.displayName || username).trim().slice(0, 40);
+      const email = normalizeAndValidateEmail(req.body?.email, false);
       const role = req.body?.role === 'admin' ? 'admin' : 'member';
       const mustChangePassword = req.body?.mustChangePassword ? 1 : 0;
       const maxDevices = parseOptionalMaxDevices(req.body?.maxDevices) ?? null;
@@ -151,6 +154,9 @@ export function createAdminRouter(mediaDir: string): Router {
       if (req.db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) {
         throw new AppError(409, 'USERNAME_EXISTS', '该用户名已存在');
       }
+      if (email && req.db.prepare('SELECT 1 FROM users WHERE lower(email) = lower(?)').get(email)) {
+        throw new AppError(409, 'EMAIL_EXISTS', '该邮箱已被其他账号使用');
+      }
 
       const hash = bcrypt.hashSync(password, 10);
       let newUserId = 0;
@@ -158,14 +164,14 @@ export function createAdminRouter(mediaDir: string): Router {
       req.db.transaction(() => {
         const info = req.db
           .prepare(
-            `INSERT INTO users (username, password_hash, display_name, role, status, must_change_password, max_devices, created_by)
-             VALUES (?, ?, ?, ?, 'active', ?, ?, ?)`
+            `INSERT INTO users (username, password_hash, display_name, email, role, status, must_change_password, max_devices, created_by)
+             VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`
           )
-          .run(username, hash, displayName, role, mustChangePassword, maxDevices, req.authUser!.id);
+          .run(username, hash, displayName, email, role, mustChangePassword, maxDevices, req.authUser!.id);
         newUserId = Number(info.lastInsertRowid);
         req.db.prepare('INSERT OR IGNORE INTO user_preferences (user_id) VALUES (?)').run(newUserId);
         req.db.prepare("INSERT INTO notebooks (user_id, name, is_default) VALUES (?, '默认生词本', 1)").run(newUserId);
-        writeAudit(req.db, req.authUser!.id, 'create_user', newUserId, { username, role, maxDevices }, getClientIp(req));
+        writeAudit(req.db, req.authUser!.id, 'create_user', newUserId, { username, displayName, email, role, maxDevices }, getClientIp(req));
       })();
 
       res.status(201).json({
@@ -173,6 +179,7 @@ export function createAdminRouter(mediaDir: string): Router {
           id: newUserId,
           username,
           displayName,
+          email,
           role,
           status: 'active',
           mustChangePassword: mustChangePassword === 1,
@@ -194,6 +201,13 @@ export function createAdminRouter(mediaDir: string): Router {
         typeof req.body?.displayName === 'string' && req.body.displayName.trim()
           ? req.body.displayName.trim().slice(0, 40)
           : target.display_name;
+      const hasEmailField = req.body && Object.prototype.hasOwnProperty.call(req.body, 'email');
+      const nextEmail = hasEmailField
+        ? normalizeAndValidateEmail(req.body.email, false)
+        : target.email || '';
+      if (nextEmail && req.db.prepare('SELECT 1 FROM users WHERE lower(email) = lower(?) AND id != ?').get(nextEmail, targetId)) {
+        throw new AppError(409, 'EMAIL_EXISTS', '该邮箱已被其他账号使用');
+      }
       const nextRole =
         req.body?.role === 'admin' || req.body?.role === 'member' ? req.body.role : target.role;
       const nextStatus =
@@ -221,10 +235,10 @@ export function createAdminRouter(mediaDir: string): Router {
         req.db
           .prepare(
             `UPDATE users
-             SET display_name = ?, role = ?, status = ?, max_devices = ?, token_version = token_version + ?, updated_at = datetime('now')
+             SET display_name = ?, email = ?, role = ?, status = ?, max_devices = ?, token_version = token_version + ?, updated_at = datetime('now')
              WHERE id = ?`
           )
-          .run(nextDisplayName, nextRole, nextStatus, nextMaxDevices, bumpTv, targetId);
+          .run(nextDisplayName, nextEmail, nextRole, nextStatus, nextMaxDevices, bumpTv, targetId);
         if (nextStatus === 'disabled') {
           req.db
             .prepare("UPDATE devices SET revoked_at = datetime('now'), session_nonce = '' WHERE user_id = ? AND revoked_at IS NULL")
@@ -236,6 +250,7 @@ export function createAdminRouter(mediaDir: string): Router {
           role: nextRole,
           status: nextStatus,
           displayName: nextDisplayName,
+          email: nextEmail,
           maxDevices: nextMaxDevices,
           evictedDevices,
         }, getClientIp(req));
@@ -246,6 +261,7 @@ export function createAdminRouter(mediaDir: string): Router {
           id: targetId,
           username: target.username,
           displayName: nextDisplayName,
+          email: nextEmail,
           role: nextRole,
           status: nextStatus,
           maxDevices: nextMaxDevices,

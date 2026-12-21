@@ -12,6 +12,7 @@ import { enforceActiveDeviceLimit, resolveEffectiveMaxDevices } from '../utils/d
 import { AppError, asyncHandler } from '../utils/errors';
 import { getClientIp } from '../utils/ip';
 import { signAuthToken } from '../utils/jwt';
+import { normalizeAndValidateEmail } from '../utils/validation';
 
 const DUMMY_BCRYPT_HASH = bcrypt.hashSync('englishbooks-dummy-timing-shield', 10);
 
@@ -34,7 +35,7 @@ export function createAuthRouter(disableRateLimit = false): Router {
       const inviteCode = String(req.body?.inviteCode || '').trim().toUpperCase();
       const username = String(req.body?.username || '').trim();
       const password = String(req.body?.password || '');
-      const displayName = String(req.body?.displayName || username).trim().slice(0, 40);
+      const displayName = String(req.body?.displayName || '').trim().slice(0, 40);
 
       if (!inviteCode) {
         throw new AppError(400, 'INVITE_CODE_REQUIRED', '请输入有效的邀请码');
@@ -42,6 +43,10 @@ export function createAuthRouter(disableRateLimit = false): Router {
       if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)) {
         throw new AppError(400, 'INVALID_USERNAME', '用户名需为 3-32 位字母、数字、下划线或点');
       }
+      if (!displayName) {
+        throw new AppError(400, 'DISPLAY_NAME_REQUIRED', '请输入显示昵称');
+      }
+      const email = normalizeAndValidateEmail(req.body?.email, true);
       if (password.length < 6 || password.length > 72) {
         throw new AppError(400, 'WEAK_PASSWORD', '密码长度需为 6 至 72 位');
       }
@@ -61,6 +66,9 @@ export function createAuthRouter(disableRateLimit = false): Router {
       }
       if (req.db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) {
         throw new AppError(409, 'USERNAME_EXISTS', '该用户名已被注册');
+      }
+      if (req.db.prepare('SELECT 1 FROM users WHERE lower(email) = lower(?)').get(email)) {
+        throw new AppError(409, 'EMAIL_EXISTS', '该邮箱已被其他账号使用');
       }
 
       const deviceId =
@@ -90,10 +98,10 @@ export function createAuthRouter(disableRateLimit = false): Router {
         }
         const info = req.db
           .prepare(
-            `INSERT INTO users (username, password_hash, display_name, role, status, invite_code_id, registered_ip, last_login_ip, last_login_at, created_by)
-             VALUES (?, ?, ?, 'member', 'active', ?, ?, ?, datetime('now'), ?)`
+            `INSERT INTO users (username, password_hash, display_name, email, role, status, invite_code_id, registered_ip, last_login_ip, last_login_at, created_by)
+             VALUES (?, ?, ?, ?, 'member', 'active', ?, ?, ?, datetime('now'), ?)`
           )
-          .run(username, hash, displayName, invite.id, ip, ip, invite.created_by || null);
+          .run(username, hash, displayName, email, invite.id, ip, ip, invite.created_by || null);
         newUserId = Number(info.lastInsertRowid);
         req.db.prepare('INSERT OR IGNORE INTO user_preferences (user_id) VALUES (?)').run(newUserId);
         req.db.prepare("INSERT INTO notebooks (user_id, name, is_default) VALUES (?, '默认生词本', 1)").run(newUserId);
@@ -112,7 +120,7 @@ export function createAuthRouter(disableRateLimit = false): Router {
             'invite_register',
             newUserId,
             ip,
-            JSON.stringify({ username, inviteCode: invite.code, note: invite.note })
+            JSON.stringify({ username, displayName, email, inviteCode: invite.code, note: invite.note })
           );
       })();
 
@@ -122,7 +130,7 @@ export function createAuthRouter(disableRateLimit = false): Router {
         deviceId,
         maxDevices: effectiveMaxDevices,
         evictedDevices: 0,
-        user: { id: newUserId, username, displayName, role: 'member', mustChangePassword: false },
+        user: { id: newUserId, username, displayName, email, role: 'member', mustChangePassword: false },
       });
     })
   );
@@ -140,7 +148,7 @@ export function createAuthRouter(disableRateLimit = false): Router {
 
       const user = req.db
         .prepare(
-          `SELECT id, username, password_hash, display_name, role, status, token_version, must_change_password, max_devices
+          `SELECT id, username, password_hash, display_name, email, role, status, token_version, must_change_password, max_devices
            FROM users WHERE username = ?`
         )
         .get(username) as any;
@@ -207,6 +215,7 @@ export function createAuthRouter(disableRateLimit = false): Router {
           id: user.id,
           username: user.username,
           displayName: user.display_name,
+          email: user.email || '',
           role: user.role,
           mustChangePassword: user.must_change_password === 1,
         },
@@ -243,6 +252,7 @@ export function createAuthRouter(disableRateLimit = false): Router {
           id: auth.id,
           username: auth.username,
           displayName: auth.displayName,
+          email: auth.email || '',
           role: auth.role,
           mustChangePassword: auth.mustChangePassword,
           deviceId: auth.deviceId,
@@ -271,10 +281,17 @@ export function createAuthRouter(disableRateLimit = false): Router {
       if (!displayName) {
         throw new AppError(400, 'INVALID_INPUT', '昵称不能为空');
       }
+      const hasEmailField = req.body && Object.prototype.hasOwnProperty.call(req.body, 'email');
+      const nextEmail = hasEmailField
+        ? normalizeAndValidateEmail(req.body.email, false)
+        : req.authUser!.email || '';
+      if (nextEmail && req.db.prepare('SELECT 1 FROM users WHERE lower(email) = lower(?) AND id != ?').get(nextEmail, req.authUser!.id)) {
+        throw new AppError(409, 'EMAIL_EXISTS', '该邮箱已被其他账号使用');
+      }
       req.db
-        .prepare("UPDATE users SET display_name = ?, updated_at = datetime('now') WHERE id = ?")
-        .run(displayName, req.authUser!.id);
-      res.json({ ok: true, displayName });
+        .prepare("UPDATE users SET display_name = ?, email = ?, updated_at = datetime('now') WHERE id = ?")
+        .run(displayName, nextEmail, req.authUser!.id);
+      res.json({ ok: true, displayName, email: nextEmail });
     })
   );
 

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 96" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="8" y1="8" x2="84" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E55E24" />
+      <stop offset="55%" stop-color="#EE7A24" />
+      <stop offset="100%" stop-color="#F6A619" />
+    </linearGradient>
+    <linearGradient id="pageL" x1="16" y1="45" x2="48" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FFF3E4" />
+    </linearGradient>
+    <linearGradient id="pageR" x1="48" y1="45" x2="80" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF8F0" />
+      <stop offset="100%" stop-color="#FFE7CC" />
+    </linearGradient>
+  </defs>
+
+  <!-- Icon mark (76x76 at x=10, y=10) -->
+  <g transform="translate(10,10) scale(0.59375)">
+    <rect width="128" height="128" rx="30" fill="url(#bgGrad)" />
+    <path d="M77 95 L87 95 L87 111 L82 107.2 L77 111 Z" fill="#1F8A70" />
+    <path d="M22 64 C22 61.5 24 59.8 26.5 60.2 C40.5 62.2 53.5 65.5 64 73.5 L64 103 C53 95.5 40 93 25.5 96 C23.4 96.4 22 94.8 22 92.7 Z" fill="url(#pageL)" />
+    <path d="M106 64 C106 61.5 104 59.8 101.5 60.2 C87.5 62.2 74.5 65.5 64 73.5 L64 103 C75 95.5 88 93 102.5 96 C104.6 96.4 106 94.8 106 92.7 Z" fill="url(#pageR)" />
+    <path d="M64 73.5 L64 103" stroke="#E29A63" stroke-opacity="0.55" stroke-width="2" stroke-linecap="round" />
+    <path d="M51 54 C55 48.5 60 46 64 46 C68 46 73 48.5 77 54" stroke="#FFFDF7" stroke-width="4.5" stroke-linecap="round" />
+    <path d="M41 44 C47.5 36 55.5 32 64 32 C72.5 32 80.5 36 87 44" stroke="#FFFDF7" stroke-opacity="0.88" stroke-width="4.5" stroke-linecap="round" />
+    <g transform="translate(17, 15)">
+      <path d="M16 21.5 V6.2 C16 5.1 16.8 4.2 17.9 4.0 L26.2 2.4 C27.2 2.2 28.2 3.0 28.2 4.1 V9.4 C28.2 10.3 27.6 11.0 26.7 11.2 L19.6 12.6 V22.2 C19.6 25.2 16.4 27.5 12.6 27.2 C9.4 27.0 7.1 24.9 7.3 22.3 C7.5 19.8 10.2 18.0 13.4 18.2 C14.4 18.3 15.3 18.6 16 19.1 Z" fill="#FFFDF7" />
+    </g>
+    <path d="M97 17 L99.9 25.6 L108.5 28.5 L99.9 31.4 L97 40 L94.1 31.4 L85.5 28.5 L94.1 25.6 Z" fill="#FFE68A" />
+  </g>
+
+  <!-- Brand Wordmark -->
+  <text x="104" y="51" font-family="'PingFang SC','Microsoft YaHei',-apple-system,sans-serif" font-weight="800" font-size="34" letter-spacing="1.5" fill="#1E232C">趣听绘本</text>
+  <text x="105" y="75" font-family="-apple-system,'Segoe UI',Roboto,sans-serif" font-weight="700" font-size="16" letter-spacing="1.2" fill="#E56A2C">LittleRead</text>
+  <circle cx="198" cy="70" r="2.2" fill="#1F8A70" />
+  <text x="207" y="75" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-weight="600" font-size="13" fill="#5C6573">英语有声绘本馆</text>
+</svg>

@@ -5,6 +5,7 @@ import { CloseIcon } from '../Icons';
 export function CreateUserModal({ open, onClose, onCreated }) {
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('member');
   const [maxDevices, setMaxDevices] = useState('');
@@ -24,6 +25,7 @@ export function CreateUserModal({ open, onClose, onCreated }) {
         body: {
           username: username.trim(),
           displayName: displayName.trim() || username.trim(),
+          email: email.trim(),
           password,
           role,
           maxDevices: maxDevices.trim() === '' ? null : Number(maxDevices.trim()),
@@ -32,6 +34,7 @@ export function CreateUserModal({ open, onClose, onCreated }) {
       });
       setUsername('');
       setDisplayName('');
+      setEmail('');
       setPassword('');
       setMaxDevices('');
       onCreated();
@@ -58,6 +61,10 @@ export function CreateUserModal({ open, onClose, onCreated }) {
           <label className="field">
             <span>显示昵称</span>
             <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="如：小宝" />
+          </label>
+          <label className="field">
+            <span>邮箱（选填）</span>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="如：parent@example.com" />
           </label>
           <label className="field">
             <span>初始密码（至少 6 位）</span>
@@ -231,6 +238,90 @@ export function UserDevicesModal({ user, devices, onKick, onSaveLimit, onClose }
         <button type="button" className="btn-danger" onClick={() => onKick(user.id, 'all')}>
           强制下线该用户全部设备
         </button>
+      </div>
+    </div>
+  );
+}
+
+export function EditUserModal({ user, onClose, onSaved }) {
+  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('member');
+  const [maxDevices, setMaxDevices] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setDisplayName(user?.displayName || '');
+    setEmail(user?.email || '');
+    setRole(user?.role || 'member');
+    setMaxDevices(
+      user?.maxDevices === null || user?.maxDevices === undefined ? '' : String(user.maxDevices)
+    );
+    setErr('');
+  }, [user?.id, user?.displayName, user?.email, user?.role, user?.maxDevices]);
+
+  if (!user) return null;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!displayName.trim()) {
+      setErr('显示昵称不能为空');
+      return;
+    }
+    setErr('');
+    setBusy(true);
+    try {
+      const trimmedMax = maxDevices.trim();
+      const res = await apiFetch(`/api/admin/users/${user.id}`, {
+        method: 'PATCH',
+        body: {
+          displayName: displayName.trim(),
+          email: email.trim(),
+          role,
+          maxDevices: trimmedMax === '' ? null : Number(trimmedMax),
+        },
+      });
+      const extra = res.evictedDevices > 0 ? `（并自动下线 ${res.evictedDevices} 台超限旧设备）` : '';
+      onSaved(`已更新账号 ${user.username} 的资料${extra}`);
+      onClose();
+    } catch (ex) {
+      setErr(ex?.message || '保存失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="lookup-backdrop" onClick={onClose} role="presentation">
+      <div className="lookup-modal" role="dialog" aria-modal="true" aria-label="编辑用户资料" onClick={(e) => e.stopPropagation()}>
+        <div className="lookup-head">
+          <h3>编辑账号：{user.username}</h3>
+          <button type="button" className="lookup-close-btn" onClick={onClose} aria-label="关闭"><CloseIcon size={18} /></button>
+        </div>
+        <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <label className="field">
+            <span>显示昵称</span>
+            <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} required placeholder="请输入显示昵称" />
+          </label>
+          <label className="field">
+            <span>邮箱（留空则清空）</span>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="如：parent@example.com" />
+          </label>
+          <label className="field">
+            <span>账号角色</span>
+            <select value={role} onChange={(e) => setRole(e.target.value)}>
+              <option value="member">家庭成员（普通用户）</option>
+              <option value="admin">管理员</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>同时在线设备上限（留空默认 3 台，填 0 不限）</span>
+            <input type="number" min={0} max={50} value={maxDevices} onChange={(e) => setMaxDevices(e.target.value)} placeholder="默认 3 台" />
+          </label>
+          {err && <div className="banner-err">{err}</div>}
+          <button type="submit" className="btn-primary" disabled={busy}>{busy ? '保存中...' : '保存修改'}</button>
+        </form>
       </div>
     </div>
   );

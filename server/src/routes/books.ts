@@ -3,6 +3,21 @@ import { requireAuth } from '../middleware/auth';
 import { AppError, asyncHandler } from '../utils/errors';
 import { escapeLike } from '../utils/sql';
 
+const VALID_SCOPES = new Set(['all', 'title', 'number', 'text']);
+
+function buildSnippet(textEn: string, textZh: string, q: string): string {
+  const cleanEn = String(textEn || '').replace(/\s+/g, ' ').trim();
+  const cleanZh = String(textZh || '').replace(/\s+/g, ' ').trim();
+  const needle = q.toLowerCase();
+  const raw = cleanEn.toLowerCase().includes(needle) ? cleanEn : cleanZh || cleanEn;
+  if (raw.length <= 84) return raw;
+  const idx = raw.toLowerCase().indexOf(needle);
+  if (idx < 0) return `${raw.slice(0, 80)}…`;
+  const start = Math.max(0, idx - 26);
+  const end = Math.min(raw.length, idx + q.length + 46);
+  return `${start > 0 ? '…' : ''}${raw.slice(start, end)}${end < raw.length ? '…' : ''}`;
+}
+
 export function createBooksRouter(): Router {
   const router = Router();
 
@@ -47,6 +62,8 @@ export function createBooksRouter(): Router {
       const userId = req.authUser!.id;
       const series = typeof req.query.series === 'string' ? req.query.series.trim() : '';
       const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+      const rawScope = typeof req.query.scope === 'string' ? req.query.scope.trim().toLowerCase() : 'all';
+      const scope = VALID_SCOPES.has(rawScope) ? rawScope : 'all';
       const status = typeof req.query.status === 'string' ? req.query.status.trim() : 'all';
       const page = Math.max(1, Number(req.query.page || 1) || 1);
       const limit = Math.min(100, Math.max(1, Number(req.query.limit || 24) || 24));
@@ -54,15 +71,52 @@ export function createBooksRouter(): Router {
 
       const where: string[] = [];
       const params: unknown[] = [userId, userId];
+      const orderParams: unknown[] = [];
+      let orderPrefix = '';
+      const like = q ? `%${escapeLike(q)}%` : '';
 
       if (series && series !== 'all') {
         where.push('b.series_slug = ?');
         params.push(series);
       }
       if (q) {
-        where.push("(b.title LIKE ? ESCAPE '\\' OR b.mission LIKE ? ESCAPE '\\' OR b.number LIKE ? ESCAPE '\\' OR b.id LIKE ? ESCAPE '\\')");
-        const like = `%${escapeLike(q)}%`;
-        params.push(like, like, like, like);
+        const numRaw = q.replace(/^#+/, '').trim();
+        const isDigits = /^\d+$/.test(numRaw);
+        const numInt = isDigits ? Number(numRaw) : -1;
+
+        if (scope === 'title') {
+          where.push("(b.title LIKE ? ESCAPE '\\' OR b.mission LIKE ? ESCAPE '\\')");
+          params.push(like, like);
+        } else if (scope === 'number') {
+          if (isDigits) {
+            where.push('CAST(b.number AS INTEGER) = ?');
+            params.push(numInt);
+          } else {
+            where.push("(b.number LIKE ? ESCAPE '\\' OR b.id LIKE ? ESCAPE '\\')");
+            params.push(like, like);
+          }
+        } else if (scope === 'text') {
+          where.push(
+            "EXISTS (SELECT 1 FROM book_pages bp WHERE bp.book_id = b.id AND (bp.text_en LIKE ? ESCAPE '\\' OR bp.text_zh LIKE ? ESCAPE '\\'))"
+          );
+          params.push(like, like);
+        } else if (isDigits) {
+          where.push(
+            "(b.title LIKE ? ESCAPE '\\' OR b.mission LIKE ? ESCAPE '\\' OR CAST(b.number AS INTEGER) = ? OR b.id LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM book_pages bp WHERE bp.book_id = b.id AND (bp.text_en LIKE ? ESCAPE '\\' OR bp.text_zh LIKE ? ESCAPE '\\')))"
+          );
+          params.push(like, like, numInt, like, like, like);
+          orderPrefix =
+            "CASE WHEN (b.title LIKE ? ESCAPE '\\' OR b.mission LIKE ? ESCAPE '\\' OR CAST(b.number AS INTEGER) = ?) THEN 0 ELSE 1 END ASC, ";
+          orderParams.push(like, like, numInt);
+        } else {
+          where.push(
+            "(b.title LIKE ? ESCAPE '\\' OR b.mission LIKE ? ESCAPE '\\' OR b.number LIKE ? ESCAPE '\\' OR b.id LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM book_pages bp WHERE bp.book_id = b.id AND (bp.text_en LIKE ? ESCAPE '\\' OR bp.text_zh LIKE ? ESCAPE '\\')))"
+          );
+          params.push(like, like, like, like, like, like);
+          orderPrefix =
+            "CASE WHEN (b.title LIKE ? ESCAPE '\\' OR b.mission LIKE ? ESCAPE '\\' OR b.number LIKE ? ESCAPE '\\') THEN 0 ELSE 1 END ASC, ";
+          orderParams.push(like, like, like);
+        }
       }
       if (status === 'unread') where.push('rp.book_id IS NULL');
       else if (status === 'reading') where.push('rp.book_id IS NOT NULL AND rp.completed = 0');
@@ -87,12 +141,45 @@ export function createBooksRouter(): Router {
                   rp.last_page, rp.last_track, rp.completed, rp.last_read_at,
                   CASE WHEN f.book_id IS NOT NULL THEN 1 ELSE 0 END AS is_favorite
            ${baseFrom}
-           ORDER BY s.sort_order ASC, b.sort_order ASC
+           ORDER BY ${orderPrefix}s.sort_order ASC, b.sort_order ASC
            LIMIT ? OFFSET ?`
         )
-        .all(...params, limit, offset) as any[];
+        .all(...params, ...orderParams, limit, offset) as any[];
+
+      const matchMap = new Map<string, { pageNo: number; text: string; matchCount: number }>();
+      if (q && (scope === 'all' || scope === 'text') && items.length > 0) {
+        const ids = items.map((b) => b.id);
+        const placeholders = ids.map(() => '?').join(',');
+        const hits = req.db
+          .prepare(
+            `SELECT book_id, page_no, text_en, text_zh
+             FROM book_pages
+             WHERE book_id IN (${placeholders})
+               AND (text_en LIKE ? ESCAPE '\\' OR text_zh LIKE ? ESCAPE '\\')
+             ORDER BY book_id ASC, page_no ASC`
+          )
+          .all(...ids, like, like) as Array<{
+            book_id: string;
+            page_no: number;
+            text_en: string;
+            text_zh: string;
+          }>;
+        for (const h of hits) {
+          const existing = matchMap.get(h.book_id);
+          if (!existing) {
+            matchMap.set(h.book_id, {
+              pageNo: h.page_no,
+              text: buildSnippet(h.text_en, h.text_zh, q),
+              matchCount: 1,
+            });
+          } else {
+            existing.matchCount += 1;
+          }
+        }
+      }
 
       res.json({
+        scope,
         page,
         limit,
         total,
@@ -112,6 +199,7 @@ export function createBooksRouter(): Router {
           hasAnimTiming: b.has_anim_timing === 1,
           hasLearning: b.has_learning === 1,
           isFavorite: b.is_favorite === 1,
+          matchedLine: matchMap.get(b.id) || null,
           progress:
             b.last_read_at !== null
               ? {

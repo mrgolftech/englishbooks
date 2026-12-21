@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../api/client';
 import BookCard from '../components/BookCard';
-import { SearchIcon } from '../components/Icons';
+import { CloseIcon, SearchIcon } from '../components/Icons';
+import { consumeShelfPosition, saveShelfPosition } from '../utils/shelfPosition';
 import './Bookshelf.css';
+
+const SCOPE_OPTIONS = [
+  { value: 'all', label: '全部', placeholder: '搜索书名、编号或中英文台词...' },
+  { value: 'title', label: '书名', placeholder: '输入绘本标题或主题...' },
+  { value: 'number', label: '编号', placeholder: '输入编号，如 5 或 005...' },
+  { value: 'text', label: '台词', placeholder: '输入中英文台词，如 vroom / 下雪...' },
+];
 
 const STATUS_OPTIONS = [
   { value: 'all', label: '全部状态' },
@@ -14,18 +22,39 @@ const STATUS_OPTIONS = [
 ];
 
 export default function Bookshelf() {
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const series = searchParams.get('series') || 'all';
   const status = searchParams.get('status') || 'all';
+  const rawScope = searchParams.get('scope') || 'all';
+  const scope = SCOPE_OPTIONS.some((o) => o.value === rawScope) ? rawScope : 'all';
   const q = searchParams.get('q') || '';
   const page = Math.max(1, Number(searchParams.get('page') || 1) || 1);
+  const currentScopeMeta = SCOPE_OPTIONS.find((o) => o.value === scope) || SCOPE_OPTIONS[0];
 
   const [searchInput, setSearchInput] = useState(q);
   const [seriesList, setSeriesList] = useState([]);
   const [recentList, setRecentList] = useState([]);
+  const [metaLoaded, setMetaLoaded] = useState(false);
   const [booksData, setBooksData] = useState({ items: [], total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const backToUrl = `/${location.search}`;
+  const handleBeforeOpenBook = useCallback(
+    (bookOrId) => {
+      const id = typeof bookOrId === 'string' ? bookOrId : bookOrId?.id || '';
+      const bar = document.querySelector('.series-bar');
+      saveShelfPosition({
+        pathname: '/',
+        search: location.search,
+        scrollY: window.scrollY,
+        seriesScrollLeft: bar ? bar.scrollLeft : 0,
+        bookId: id,
+      });
+    },
+    [location.search]
+  );
 
   useEffect(() => {
     setSearchInput(q);
@@ -60,7 +89,10 @@ export default function Bookshelf() {
         setSeriesList(sRes.series || []);
         setRecentList(rRes.items || []);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setMetaLoaded(true);
+      });
     return () => {
       active = false;
     };
@@ -70,7 +102,7 @@ export default function Bookshelf() {
     let active = true;
     setLoading(true);
     setError('');
-    const qs = new URLSearchParams({ series, status, q, page: String(page), limit: '24' });
+    const qs = new URLSearchParams({ series, status, scope, q, page: String(page), limit: '24' });
     apiFetch(`/api/books?${qs.toString()}`)
       .then((res) => {
         if (!active) return;
@@ -89,7 +121,32 @@ export default function Bookshelf() {
     return () => {
       active = false;
     };
-  }, [series, status, q, page]);
+  }, [series, status, scope, q, page]);
+
+  useEffect(() => {
+    if (loading || !metaLoaded) return;
+    const saved = consumeShelfPosition('/', location.search);
+    if (!saved) return;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        if (saved.seriesScrollLeft > 0) {
+          const bar = document.querySelector('.series-bar');
+          if (bar) bar.scrollLeft = saved.seriesScrollLeft;
+        }
+        if (saved.scrollY > 0) {
+          window.scrollTo({ top: saved.scrollY, behavior: 'instant' });
+        } else if (saved.bookId) {
+          const el = document.querySelector(`[data-book-id="${CSS.escape(saved.bookId)}"]`);
+          el?.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [loading, metaLoaded, location.search]);
 
   const handleToggleFavorite = async (book) => {
     const nextFav = !book.isFavorite;
@@ -125,7 +182,13 @@ export default function Bookshelf() {
           </div>
           <div className="recent-strip">
             {recentList.map((item) => (
-              <Link key={item.bookId} to={`/read/${item.bookId}`} className="recent-card">
+              <Link
+                key={item.bookId}
+                to={`/read/${item.bookId}`}
+                state={{ backTo: backToUrl }}
+                onClick={() => handleBeforeOpenBook(item.bookId)}
+                className="recent-card"
+              >
                 <img src={mediaUrl(item.coverPath)} alt={item.title} className="recent-cover" />
                 <div className="recent-info">
                   <span className="recent-series">{item.seriesTitle}</span>
@@ -164,14 +227,40 @@ export default function Bookshelf() {
 
       <section className="filter-bar">
         <div className="search-box">
-          <SearchIcon size={18} />
+          <select
+            className="search-scope-select"
+            value={scope}
+            onChange={(e) => updateQuery({ scope: e.target.value, page: 1 })}
+            aria-label="搜索范围"
+          >
+            {SCOPE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <span className="search-sep" aria-hidden="true" />
+          <SearchIcon size={17} />
           <input
             type="search"
-            placeholder="搜索绘本标题、主题或编号..."
+            placeholder={currentScopeMeta.placeholder}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             aria-label="搜索绘本"
           />
+          {searchInput && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              onClick={() => {
+                setSearchInput('');
+                updateQuery({ q: '', page: 1 });
+              }}
+              aria-label="清空搜索"
+            >
+              <CloseIcon size={15} />
+            </button>
+          )}
         </div>
         <div className="status-pills" role="group" aria-label="阅读状态筛选">
           {STATUS_OPTIONS.map((opt) => (
@@ -205,7 +294,14 @@ export default function Bookshelf() {
       ) : (
         <div className="books-grid">
           {booksData.items.map((book) => (
-            <BookCard key={book.id} book={book} onToggleFavorite={handleToggleFavorite} />
+            <BookCard
+              key={book.id}
+              book={book}
+              searchQuery={q}
+              onToggleFavorite={handleToggleFavorite}
+              linkState={{ backTo: backToUrl }}
+              onBeforeOpen={handleBeforeOpenBook}
+            />
           ))}
         </div>
       )}

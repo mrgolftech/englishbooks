@@ -3,7 +3,21 @@ import { mediaUrl } from '../api/client';
 import { HeartIcon } from './Icons';
 import './BookCard.css';
 
-export default function BookCard({ book, onToggleFavorite }) {
+function renderHighlight(text, query) {
+  const q = String(query || '').trim();
+  if (!q || !text) return text;
+  const idx = text.toLowerCase().indexOf(q.toLowerCase());
+  if (idx < 0) return text;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className="match-hl">{text.slice(idx, idx + q.length)}</mark>
+      {text.slice(idx + q.length)}
+    </>
+  );
+}
+
+export default function BookCard({ book, searchQuery = '', onToggleFavorite, linkState, onBeforeOpen }) {
   const totalPages = Math.max(1, book.pageCount || 1);
   const lastPage = book.progress?.lastPage || 0;
   const pct = book.progress?.completed
@@ -13,8 +27,13 @@ export default function BookCard({ book, onToggleFavorite }) {
       : 0;
 
   return (
-    <article className="book-card">
-      <Link to={`/read/${book.id}`} className="book-cover-link">
+    <article className="book-card" data-book-id={book.id}>
+      <Link
+        to={`/read/${book.id}`}
+        state={linkState}
+        onClick={() => onBeforeOpen?.(book)}
+        className="book-cover-link"
+      >
         <div className="book-cover-box">
           <img
             src={mediaUrl(book.coverPath)}
@@ -40,7 +59,12 @@ export default function BookCard({ book, onToggleFavorite }) {
         <HeartIcon size={17} filled={book.isFavorite} />
       </button>
 
-      <Link to={`/read/${book.id}`} className="book-body">
+      <Link
+        to={`/read/${book.id}`}
+        state={linkState}
+        onClick={() => onBeforeOpen?.(book)}
+        className="book-body"
+      >
         <div className="book-series-tag">{book.seriesTitle}</div>
         <h3 className="book-title" title={book.title}>
           {book.title}
@@ -61,6 +85,24 @@ export default function BookCard({ book, onToggleFavorite }) {
           </div>
         )}
       </Link>
+
+      {book.matchedLine && (
+        <Link
+          to={`/read/${book.id}?page=${book.matchedLine.pageNo}`}
+          state={linkState}
+          onClick={() => onBeforeOpen?.(book)}
+          className="book-match-box"
+          title={`直达第 ${book.matchedLine.pageNo} 页`}
+        >
+          <div className="book-match-head">
+            <span className="match-page-tag">第 {book.matchedLine.pageNo} 页命中</span>
+            {book.matchedLine.matchCount > 1 && (
+              <span className="match-count">共 {book.matchedLine.matchCount} 页</span>
+            )}
+          </div>
+          <p className="book-match-text">{renderHighlight(book.matchedLine.text, searchQuery)}</p>
+        </Link>
+      )}
     </article>
   );
 }

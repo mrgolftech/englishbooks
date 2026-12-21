@@ -1,11 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import BookCard from '../components/BookCard';
+import { consumeShelfPosition, saveShelfPosition } from '../utils/shelfPosition';
 
 export default function Favorites() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const handleBeforeOpenBook = useCallback((book) => {
+    saveShelfPosition({
+      pathname: '/favorites',
+      search: '',
+      scrollY: window.scrollY,
+      bookId: book?.id || '',
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -27,6 +37,22 @@ export default function Favorites() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (loading) return;
+    const saved = consumeShelfPosition('/favorites', '');
+    if (!saved) return;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        if (saved.scrollY > 0) window.scrollTo({ top: saved.scrollY, behavior: 'instant' });
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [loading]);
 
   const handleToggle = async (book) => {
     setItems((prev) => prev.filter((x) => x.id !== book.id));
@@ -54,7 +80,13 @@ export default function Favorites() {
       ) : (
         <div className="books-grid">
           {items.map((book) => (
-            <BookCard key={book.id} book={book} onToggleFavorite={handleToggle} />
+            <BookCard
+              key={book.id}
+              book={book}
+              onToggleFavorite={handleToggle}
+              linkState={{ backTo: '/favorites' }}
+              onBeforeOpen={handleBeforeOpenBook}
+            />
           ))}
         </div>
       )}

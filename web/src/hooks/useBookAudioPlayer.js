@@ -30,6 +30,7 @@ export function useBookAudioPlayer({
 }) {
   const audioRef = useRef(null);
   const pendingSeekRef = useRef(null);
+  const initialSyncedKeyRef = useRef('');
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -89,6 +90,7 @@ export function useBookAudioPlayer({
   useEffect(() => {
     const el = audioRef.current;
     pendingSeekRef.current = null;
+    initialSyncedKeyRef.current = '';
     if (!el) return;
     el.pause();
     setIsPlaying(false);
@@ -157,6 +159,12 @@ export function useBookAudioPlayer({
     },
     [audioSrc, playbackRate, applySeek]
   );
+
+  const pause = useCallback(() => {
+    const el = audioRef.current;
+    if (el && !el.paused) el.pause();
+    setIsPlaying(false);
+  }, []);
 
   const togglePlay = useCallback(() => {
     const el = audioRef.current;
@@ -242,25 +250,62 @@ export function useBookAudioPlayer({
     [applySeek, hasTiming, timeline, spreadIndex, onSyncSpread]
   );
 
+  const getSpreadStartSec = useCallback(
+    (targetSpreadIdx) => {
+      if (!hasTiming || !timeline.length) return null;
+      const exact = timeline.find((x) => x.spreadIndex === targetSpreadIdx);
+      if (exact) return { sec: exact.start, pageNo: exact.pageNo, exact: true };
+      if (targetSpreadIdx <= 0) return { sec: 0, pageNo: null, exact: false };
+      let prev = null;
+      for (const item of timeline) {
+        if (item.spreadIndex < targetSpreadIdx) prev = item;
+        else break;
+      }
+      if (prev && typeof prev.end === 'number') {
+        return { sec: prev.end, pageNo: null, exact: false };
+      }
+      const next = timeline.find((x) => x.spreadIndex > targetSpreadIdx);
+      return { sec: next ? next.start : 0, pageNo: null, exact: false };
+    },
+    [hasTiming, timeline]
+  );
+
+  // Sync initial scrubber position when opening a book directly at a story page or switching track
+  useEffect(() => {
+    if (!audioSrc || !hasTiming || !timeline.length) return;
+    const syncKey = `${book?.id || ''}|${track}`;
+    if (initialSyncedKeyRef.current === syncKey) return;
+    initialSyncedKeyRef.current = syncKey;
+    const target = getSpreadStartSec(spreadIndex);
+    const el = audioRef.current;
+    if (target && el) {
+      applySeek(el, target.sec);
+    }
+  }, [audioSrc, book?.id, track, hasTiming, timeline.length, spreadIndex, getSpreadStartSec, applySeek]);
+
   const syncAudioOnManualTurn = useCallback(
     (targetSpreadIdx) => {
+      const el = audioRef.current;
+      const target = getSpreadStartSec(targetSpreadIdx);
       if (!isPlaying) {
         setActivePageNo(null);
+        if (target && el) {
+          applySeek(el, target.sec);
+        }
         return;
       }
-      if (!hasTiming || !timeline.length) return;
-      const entry = timeline.find((x) => x.spreadIndex === targetSpreadIdx);
-      if (entry) {
-        setActivePageNo(entry.pageNo);
-        seekAndPlay(entry.start);
+      if (!target) return;
+      if (target.exact) {
+        setActivePageNo(target.pageNo);
+        seekAndPlay(target.sec);
       } else {
-        const el = audioRef.current;
         if (el) el.pause();
         setIsPlaying(false);
         setActivePageNo(null);
+        if (el) applySeek(el, target.sec);
       }
     },
-    [isPlaying, hasTiming, timeline, seekAndPlay]
+    [isPlaying, getSpreadStartSec, applySeek, seekAndPlay]
   );
 
   const handleTimeUpdate = useCallback(() => {
@@ -310,6 +355,7 @@ export function useBookAudioPlayer({
     setDuration,
     setIsPlaying,
     setNotice,
+    pause,
     togglePlay,
     replayCurrent,
     seekTo,

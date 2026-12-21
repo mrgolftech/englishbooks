@@ -84,7 +84,11 @@ export function createApp(options: CreateAppOptions): express.Express {
       express.static(webDistDir, {
         maxAge: '1h',
         setHeaders: (res, filePath) => {
-          if (filePath.endsWith('index.html')) {
+          if (
+            filePath.endsWith('index.html') ||
+            filePath.endsWith('sw.js') ||
+            filePath.endsWith('site.webmanifest')
+          ) {
             res.setHeader('Cache-Control', 'no-cache');
           }
         },

@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { apiFetch } from '../api/client';
+import { DownloadIcon } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 
 export default function Settings() {
   const { user, isAdmin, preferences, updatePreferences, refreshMe, setToken, logout } = useAuth();
+  const pwa = usePwaInstall();
   const location = useLocation();
   const forcePwd = Boolean(user?.mustChangePassword || location.state?.mustChangePassword);
 
   const [displayName, setDisplayName] = useState(user?.displayName || '');
-  const [profileMsg, setProfileMsg] = useState('');
+  const [email, setEmail] = useState(user?.email || '');
+  const [profileMsg, setProfileMsg] = useState({ type: '', text: '' });
+  const [pwaMsg, setPwaMsg] = useState('');
   const [curPwd, setCurPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [pwdMsg, setPwdMsg] = useState({ type: '', text: '' });
@@ -24,7 +29,8 @@ export default function Settings() {
 
   useEffect(() => {
     setDisplayName(user?.displayName || '');
-  }, [user?.displayName]);
+    setEmail(user?.email || '');
+  }, [user?.displayName, user?.email]);
 
   useEffect(() => {
     loadDevices().catch(() => {});
@@ -32,10 +38,23 @@ export default function Settings() {
 
   const saveProfile = async (e) => {
     e.preventDefault();
-    setProfileMsg('');
-    await apiFetch('/api/auth/profile', { method: 'PUT', body: { displayName } });
-    await refreshMe();
-    setProfileMsg('昵称已保存');
+    setProfileMsg({ type: '', text: '' });
+    try {
+      await apiFetch('/api/auth/profile', {
+        method: 'PUT',
+        body: { displayName: displayName.trim(), email: email.trim() },
+      });
+      await refreshMe();
+      setProfileMsg({ type: 'ok', text: '个人资料已保存' });
+    } catch (err) {
+      setProfileMsg({ type: 'err', text: err?.message || '保存资料失败' });
+    }
+  };
+
+  const handleInstallPwa = async () => {
+    setPwaMsg('');
+    const ok = await pwa.promptInstall();
+    if (ok) setPwaMsg('已发起桌面应用安装，请在系统弹窗确认。');
   };
 
   const changePassword = async (e) => {
@@ -84,7 +103,16 @@ export default function Settings() {
           <h2 style={{ margin: 0, fontSize: 16 }}>个人资料与外观</h2>
           <label className="field">
             <span>显示昵称</span>
-            <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+            <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} required />
+          </label>
+          <label className="field">
+            <span>邮箱</span>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="如：parent@example.com"
+            />
           </label>
           <div className="rset-group">
             <span className="rset-label">主题模式</span>
@@ -101,7 +129,9 @@ export default function Settings() {
               ))}
             </div>
           </div>
-          {profileMsg && <div className="banner-ok">{profileMsg}</div>}
+          {profileMsg.text && (
+            <div className={profileMsg.type === 'ok' ? 'banner-ok' : 'banner-err'}>{profileMsg.text}</div>
+          )}
           <button type="submit" className="btn-primary">保存资料</button>
         </form>
 
@@ -119,6 +149,38 @@ export default function Settings() {
           <button type="submit" className="btn-primary">更新密码</button>
         </form>
       </div>
+
+      <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <img src="/logo-mark.svg" alt="趣听绘本" style={{ width: 38, height: 38, borderRadius: 10 }} />
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16 }}>桌面应用（PWA）</h2>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                将「趣听绘本」添加到手机或电脑桌面，像原生 App 一样全屏快速打开
+              </div>
+            </div>
+          </div>
+          {pwa.isInstalled ? (
+            <span className="badge-ok">已以桌面应用模式运行</span>
+          ) : pwa.canPrompt ? (
+            <button type="button" className="btn-primary" onClick={handleInstallPwa}>
+              <DownloadIcon size={16} />
+              <span>一键安装到桌面</span>
+            </button>
+          ) : null}
+        </div>
+        {!pwa.isInstalled && !pwa.canPrompt && (
+          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            {pwa.isIos
+              ? 'iPhone / iPad：点击 Safari 底部「分享」按钮，向下滑动选择「添加到主屏幕」，即可在桌面生成「趣听绘本」图标。'
+              : !pwa.isSecureContext
+                ? '当前为局域网 HTTP 访问，浏览器仅在 HTTPS 域名（如线上站点）或 localhost 下开放一键安装；你仍可通过浏览器菜单「添加到主屏幕」创建快捷方式。'
+                : '可点击浏览器地址栏右侧「安装」图标，或在手机浏览器菜单中选择「添加到主屏幕 / 安装应用」。'}
+          </div>
+        )}
+        {pwaMsg && <div className="banner-ok">{pwaMsg}</div>}
+      </section>
 
       <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>

@@ -7,6 +7,7 @@ interface DbUserRow {
   id: number;
   username: string;
   display_name: string;
+  email: string;
   role: 'admin' | 'member';
   status: 'active' | 'disabled';
   token_version: number;
@@ -44,7 +45,7 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
 
   const user = req.db
     .prepare(
-      `SELECT id, username, display_name, role, status, token_version, must_change_password
+      `SELECT id, username, display_name, email, role, status, token_version, must_change_password
        FROM users WHERE id = ?`
     )
     .get(payload.sub) as DbUserRow | undefined;
@@ -83,6 +84,7 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
     id: user.id,
     username: user.username,
     displayName: user.display_name,
+    email: user.email || '',
     role: user.role,
     tokenVersion: user.token_version,
     deviceId: payload.did,

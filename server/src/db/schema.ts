@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS users (
   username TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_hash TEXT NOT NULL,
   display_name TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
   token_version INTEGER NOT NULL DEFAULT 1,
@@ -252,6 +253,10 @@ export function applySchema(db: Database.Database): void {
   if (!userCols.some((c) => c.name === 'last_login_ip')) {
     db.exec("ALTER TABLE users ADD COLUMN last_login_ip TEXT NOT NULL DEFAULT ''");
   }
+  if (!userCols.some((c) => c.name === 'email')) {
+    db.exec("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''");
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)');
   const auditCols = db.pragma('table_info(admin_audit_logs)') as Array<{ name: string }>;
   if (!auditCols.some((c) => c.name === 'ip_address')) {
     db.exec("ALTER TABLE admin_audit_logs ADD COLUMN ip_address TEXT NOT NULL DEFAULT ''");
