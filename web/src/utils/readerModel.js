@@ -1,15 +1,14 @@
-export function buildReaderSlides(book, pages = [], coverStyle = 'flat') {
+export function buildReaderSlides(book, pages = []) {
   if (!book) return [];
   const slides = [];
-  const usePrinted = coverStyle === 'printed' && Boolean(book.printedCoverPath);
-  const coverImage = usePrinted ? book.printedCoverPath : book.coverPath;
+  const coverImage = book.coverPath;
 
   if (coverImage) {
     slides.push({
       key: 'cover',
       kind: 'cover',
       pageNo: 0,
-      label: usePrinted ? '印刷封面' : '封面',
+      label: '封面',
       imagePath: coverImage,
       textEn: book.title,
       textZh: book.mission && book.mission !== book.seriesTitle ? book.mission : book.seriesTitle,

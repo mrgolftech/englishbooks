@@ -103,8 +103,8 @@ export default function Reader() {
   }, [vp.isPhone, vp.isDesktop, vp.isTablet, vp.isLandscape, preferences.layoutMode]);
 
   const slides = useMemo(
-    () => buildReaderSlides(detail?.book, detail?.pages, preferences.coverStyle),
-    [detail, preferences.coverStyle]
+    () => buildReaderSlides(detail?.book, detail?.pages),
+    [detail]
   );
   const spreads = useMemo(() => buildSpreads(slides, isSpread), [slides, isSpread]);
   const safeSpreadIndex = Math.min(spreadIndex, Math.max(0, spreads.length - 1));
@@ -126,7 +126,7 @@ export default function Reader() {
         setTrack(initTrack);
         const queryPage = Number(searchParams.get('page') || 0);
         const targetPage = queryPage > 0 ? queryPage : res.progress?.lastPage || 0;
-        const initSlides = buildReaderSlides(res.book, res.pages, preferences.coverStyle);
+        const initSlides = buildReaderSlides(res.book, res.pages);
         const initSpreads = buildSpreads(initSlides, isSpread);
         setSpreadIndex(findSpreadIndexForPage(initSpreads, targetPage));
       })
@@ -335,19 +335,6 @@ export default function Reader() {
           </div>
 
           <div className="reader-top-right">
-            {book.printedCoverPath && safeSpreadIndex === 0 && (
-              <button
-                type="button"
-                className={`r-icon-btn r-text-btn ${preferences.coverStyle === 'printed' ? 'active' : ''}`}
-                onClick={() =>
-                  updatePreferences({
-                    coverStyle: preferences.coverStyle === 'printed' ? 'flat' : 'printed',
-                  })
-                }
-              >
-                <span>{preferences.coverStyle === 'printed' ? '印刷封面' : '平铺封面'}</span>
-              </button>
-            )}
             <button
               type="button"
               className={`r-icon-btn ${isFavorite ? 'is-fav' : ''}`}
@@ -499,7 +486,6 @@ export default function Reader() {
 
       <ReaderSettingsModal
         open={settingsOpen}
-        book={book}
         preferences={preferences}
         onUpdate={updatePreferences}
         onClose={() => setSettingsOpen(false)}

@@ -19,7 +19,6 @@ function formatRate(val) {
 
 export default function ReaderSettingsModal({
   open,
-  book,
   preferences,
   onUpdate,
   onClose,
@@ -174,26 +173,6 @@ export default function ReaderSettingsModal({
           </button>
         </div>
 
-        {book?.printedCoverPath && (
-          <div className="rset-group">
-            <span className="rset-label">Space Patrol 封面样式</span>
-            <div className="rset-pills">
-              {[
-                ['flat', '平铺封面'],
-                ['printed', '17:12 印刷封面'],
-              ].map(([val, text]) => (
-                <button
-                  key={val}
-                  type="button"
-                  className={`rset-btn ${preferences.coverStyle === val ? 'active' : ''}`}
-                  onClick={() => onUpdate({ coverStyle: val })}
-                >
-                  {text}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

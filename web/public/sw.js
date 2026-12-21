@@ -1,4 +1,4 @@
-const CACHE_NAME = 'littleread-shell-v1';
+const CACHE_NAME = 'littleread-shell-v3';
 const SHELL_ASSETS = [
   '/',
   '/site.webmanifest',
@@ -6,6 +6,8 @@ const SHELL_ASSETS = [
   '/logo-mark.svg',
   '/icon-192.png',
   '/icon-512.png',
+  '/icon-maskable-192.png',
+  '/icon-maskable-512.png',
   '/apple-touch-icon.png',
 ];
 
@@ -36,7 +38,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/media/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/media/') || url.pathname === '/site.webmanifest') return;
 
   if (req.mode === 'navigate') {
     event.respondWith(
