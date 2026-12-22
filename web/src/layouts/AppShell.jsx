@@ -59,13 +59,25 @@ export default function AppShell() {
       {!isPhone && (
         <aside className="shell-sidebar" aria-label="主导航">
           <div className="sidebar-brand">
-            <img src="/logo-mark.svg" alt="趣听绘本 LittleRead" className="brand-logo" />
-            {!collapsed && (
-              <div className="brand-text">
-                <span className="brand-title">趣听绘本</span>
-                <span className="brand-sub">LittleRead</span>
-              </div>
-            )}
+            <div className="brand-identity">
+              <img src="/logo-mark.svg" alt="趣听绘本 LittleRead" className="brand-logo" />
+              {!collapsed && (
+                <div className="brand-text">
+                  <span className="brand-title">趣听绘本</span>
+                  <span className="brand-sub">LittleRead</span>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              className="sidebar-toggle-btn"
+              onClick={() => setCollapsed((v) => !v)}
+              title={collapsed ? '展开侧边栏' : '收起侧边栏'}
+              aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
+              aria-expanded={!collapsed}
+            >
+              <CollapseIcon size={18} />
+            </button>
           </div>
 
           <nav className="sidebar-nav">
@@ -101,15 +113,6 @@ export default function AppShell() {
             <button type="button" className="icon-btn" onClick={toggleTheme} title="切换明暗主题">
               {isDark ? <SunIcon size={19} /> : <MoonIcon size={19} />}
               {!collapsed && <span>{isDark ? '浅色主题' : '深色主题'}</span>}
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setCollapsed((v) => !v)}
-              title={collapsed ? '展开侧边栏' : '收起侧边栏'}
-            >
-              <CollapseIcon size={19} />
-              {!collapsed && <span>收起侧栏</span>}
             </button>
             <div className="sidebar-user">
               {!collapsed && (

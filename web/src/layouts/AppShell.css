@@ -26,17 +26,55 @@
   padding: 16px 10px;
 }
 
-.sidebar-brand,
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px 4px 6px;
+}
+
+.brand-identity,
 .phone-brand {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+.phone-brand {
   padding: 4px 6px;
 }
 
 .shell-collapsed .sidebar-brand {
+  flex-direction: column;
   justify-content: center;
-  padding: 4px 0;
+  gap: 10px;
+  padding: 4px 0 0;
+}
+
+.sidebar-toggle-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+}
+
+.sidebar-toggle-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.shell-collapsed .sidebar-toggle-btn {
+  width: 38px;
+  height: 34px;
 }
 
 .brand-logo {
