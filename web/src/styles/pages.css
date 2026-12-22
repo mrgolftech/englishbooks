@@ -306,8 +306,8 @@
 .series-pill {
   flex: 0 0 auto;
   min-height: 40px;
-  padding: 0 14px;
-  border-radius: var(--radius-pill);
+  padding: 0 13px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg-surface);
   color: var(--text-secondary);
@@ -317,13 +317,19 @@
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.series-pill:not(.active):hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
 }
 
 .series-pill em {
   font-style: normal;
   font-size: 11px;
   padding: 1px 6px;
-  border-radius: var(--radius-pill);
+  border-radius: 6px;
   background: var(--bg-subtle);
   color: var(--text-muted);
 }

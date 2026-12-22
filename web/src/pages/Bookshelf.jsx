@@ -83,7 +83,7 @@ export default function Bookshelf() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([apiFetch('/api/series'), apiFetch('/api/user/recent?limit=6')])
+    Promise.all([apiFetch('/api/series'), apiFetch('/api/user/recent?limit=3')])
       .then(([sRes, rRes]) => {
         if (!active) return;
         setSeriesList(sRes.series || []);
