@@ -14,6 +14,19 @@ const ACTION_LABELS = {
   invite_register: '邀请码注册',
 };
 
+function UserActions({ user, onEdit, onDevices, onReset, onToggle }) {
+  return (
+    <>
+      <button type="button" className="btn-secondary btn-sm" onClick={() => onEdit(user)}>编辑</button>
+      <button type="button" className="btn-secondary btn-sm" onClick={() => onDevices(user)}>设备</button>
+      <button type="button" className="btn-secondary btn-sm" onClick={() => onReset(user)}>重置密码</button>
+      <button type="button" className={user.status === 'active' ? 'btn-danger btn-sm' : 'btn-primary btn-sm'} onClick={() => onToggle(user)}>
+        {user.status === 'active' ? '停用' : '启用'}
+      </button>
+    </>
+  );
+}
+
 export default function Admin() {
   const { isPhone } = useViewport();
   const [tab, setTab] = useState('users');
@@ -22,6 +35,7 @@ export default function Admin() {
   const [invites, setInvites] = useState([]);
   const [logs, setLogs] = useState([]);
   const [health, setHealth] = useState(null);
+  const [loadedTabs, setLoadedTabs] = useState({ invites: false, audit: false, health: false });
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [feedback, setFeedback] = useState({ type: '', text: '' });
@@ -31,30 +45,65 @@ export default function Admin() {
   const [deviceTarget, setDeviceTarget] = useState(null);
   const [deviceList, setDeviceList] = useState([]);
 
-  const loadAll = useCallback(async () => {
+  const loadOverview = useCallback(async () => {
+    const res = await apiFetch('/api/admin/overview');
+    setOverview(res.overview);
+  }, []);
+
+  const loadUsers = useCallback(async () => {
     const qs = new URLSearchParams();
     if (q.trim()) qs.set('q', q.trim());
     if (statusFilter !== 'all') qs.set('status', statusFilter);
-    const [ov, us, inv, lg, hl] = await Promise.all([
-      apiFetch('/api/admin/overview'),
-      apiFetch(`/api/admin/users?${qs.toString()}`),
-      apiFetch('/api/admin/invites'),
-      apiFetch('/api/admin/audit-logs?limit=50'),
-      apiFetch('/api/admin/content-health'),
-    ]);
-    setOverview(ov.overview);
-    setUsers(us.users || []);
-    setInvites(inv.invites || []);
-    setLogs(lg.logs || []);
-    setHealth(hl.health);
+    const res = await apiFetch(`/api/admin/users?${qs.toString()}`);
+    setUsers(res.users || []);
   }, [q, statusFilter]);
+
+  const loadInvites = useCallback(async () => {
+    const res = await apiFetch('/api/admin/invites');
+    setInvites(res.invites || []);
+    setLoadedTabs((p) => ({ ...p, invites: true }));
+  }, []);
+
+  const loadAudit = useCallback(async () => {
+    const res = await apiFetch('/api/admin/audit-logs?limit=50');
+    setLogs(res.logs || []);
+    setLoadedTabs((p) => ({ ...p, audit: true }));
+  }, []);
+
+  const loadHealth = useCallback(async () => {
+    const res = await apiFetch('/api/admin/content-health');
+    setHealth(res.health);
+    setLoadedTabs((p) => ({ ...p, health: true }));
+  }, []);
+
+  const refreshUsersAndOverview = useCallback(async () => {
+    const tasks = [loadOverview(), loadUsers()];
+    if (loadedTabs.audit) tasks.push(loadAudit());
+    await Promise.all(tasks);
+  }, [loadOverview, loadUsers, loadAudit, loadedTabs.audit]);
+
+  useEffect(() => {
+    loadOverview().catch((e) => setFeedback({ type: 'err', text: e?.message || '加载后台数据失败' }));
+  }, [loadOverview]);
+
+  useEffect(() => {
+    loadUsers().catch((e) => setFeedback({ type: 'err', text: e?.message || '加载用户列表失败' }));
+  }, [loadUsers]);
+
+  useEffect(() => {
+    if (tab === 'invites' && !loadedTabs.invites) loadInvites().catch(() => {});
+    if (tab === 'audit' && !loadedTabs.audit) loadAudit().catch(() => {});
+    if (tab === 'health' && !loadedTabs.health) loadHealth().catch(() => {});
+  }, [tab, loadedTabs, loadInvites, loadAudit, loadHealth]);
 
   const handleCreateInvite = async (payload) => {
     setFeedback({ type: '', text: '' });
     try {
       const res = await apiFetch('/api/admin/invites', { method: 'POST', body: payload });
       setFeedback({ type: 'ok', text: `已生成邀请码：${res.invite.code}` });
-      await loadAll();
+      const tasks = [loadOverview(), loadInvites()];
+      if (loadedTabs.audit) tasks.push(loadAudit());
+      await Promise.all(tasks);
     } catch (e) {
       setFeedback({ type: 'err', text: e?.message || '生成邀请码失败' });
       throw e;
@@ -66,7 +115,9 @@ export default function Admin() {
     try {
       await apiFetch(`/api/admin/invites/${id}`, { method: 'DELETE' });
       setFeedback({ type: 'ok', text: `已作废邀请码：${code}` });
-      await loadAll();
+      const tasks = [loadOverview(), loadInvites()];
+      if (loadedTabs.audit) tasks.push(loadAudit());
+      await Promise.all(tasks);
     } catch (e) {
       setFeedback({ type: 'err', text: e?.message || '作废失败' });
     }
@@ -81,17 +132,13 @@ export default function Admin() {
     }
   };
 
-  useEffect(() => {
-    loadAll().catch((e) => setFeedback({ type: 'err', text: e?.message || '加载后台数据失败' }));
-  }, [loadAll]);
-
   const toggleStatus = async (u) => {
     setFeedback({ type: '', text: '' });
     const nextStatus = u.status === 'active' ? 'disabled' : 'active';
     try {
       await apiFetch(`/api/admin/users/${u.id}`, { method: 'PATCH', body: { status: nextStatus } });
       setFeedback({ type: 'ok', text: `已${nextStatus === 'disabled' ? '停用' : '启用'}账号 ${u.username}` });
-      await loadAll();
+      await refreshUsersAndOverview();
     } catch (e) {
       setFeedback({ type: 'err', text: e?.message || '操作失败' });
     }
@@ -108,113 +155,57 @@ export default function Admin() {
     const res = await apiFetch(`/api/admin/users/${userId}/devices`);
     setDeviceList(res.devices || []);
     setFeedback({ type: 'ok', text: deviceId === 'all' ? '已强制下线该用户全部设备' : '已踢出指定设备' });
-    loadAll();
+    refreshUsersAndOverview();
   };
 
   const handleSaveDeviceLimit = async (userId, maxDevices) => {
-    const res = await apiFetch(`/api/admin/users/${userId}`, {
-      method: 'PATCH',
-      body: { maxDevices },
-    });
+    const res = await apiFetch(`/api/admin/users/${userId}`, { method: 'PATCH', body: { maxDevices } });
     const devRes = await apiFetch(`/api/admin/users/${userId}/devices`);
     setDeviceList(devRes.devices || []);
     setDeviceTarget((prev) => (prev && prev.id === userId ? { ...prev, ...res.user } : prev));
     const extra = res.evictedDevices > 0 ? `，并自动下线 ${res.evictedDevices} 台超限旧设备` : '';
     setFeedback({ type: 'ok', text: `设备上限已更新${extra}` });
-    loadAll();
+    refreshUsersAndOverview();
   };
 
   return (
     <div className="page-wrap">
       <header className="page-head">
-        <div>
-          <h1>管理员后台</h1>
-          <p>受控账号开通、设备安全下线、审计追踪与媒体健康巡检</p>
-        </div>
-        <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>
-          + 新建账号
-        </button>
+        <div><h1>管理员后台</h1><p>受控账号开通、设备安全下线、审计追踪与媒体健康巡检</p></div>
+        <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>+ 新建账号</button>
       </header>
-
-      {feedback.text && (
-        <div className={feedback.type === 'ok' ? 'banner-ok' : 'banner-err'}>{feedback.text}</div>
-      )}
-
+      {feedback.text && <div className={feedback.type === 'ok' ? 'banner-ok' : 'banner-err'}>{feedback.text}</div>}
       <section className="stat-grid">
-        <div className="stat-card">
-          <span className="stat-label">账号总数</span>
-          <strong className="stat-value">{overview?.totalUsers ?? '-'}</strong>
-          <span className="stat-sub">活跃 {overview?.activeUsers ?? 0} · 停用 {overview?.disabledUsers ?? 0}</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-label">在线设备</span>
-          <strong className="stat-value">{overview?.activeDevices ?? '-'}</strong>
-          <span className="stat-sub">多 IP 账号 {overview?.multiIpUsers ?? 0} · 有效邀请码 {overview?.activeInvites ?? 0}</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-label">馆藏绘本</span>
-          <strong className="stat-value">{overview?.totalBooks ?? '-'}</strong>
-          <span className="stat-sub">共 {overview?.totalSeries ?? 0} 套系列</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-label">学习活跃</span>
-          <strong className="stat-value">{overview?.totalReadingRecords ?? '-'}</strong>
-          <span className="stat-sub">累计生词 {overview?.totalVocabItems ?? 0} 条</span>
-        </div>
+        <div className="stat-card"><span className="stat-label">账号总数</span><strong className="stat-value">{overview?.totalUsers ?? '-'}</strong><span className="stat-sub">活跃 {overview?.activeUsers ?? 0} · 停用 {overview?.disabledUsers ?? 0}</span></div>
+        <div className="stat-card"><span className="stat-label">在线设备</span><strong className="stat-value">{overview?.activeDevices ?? '-'}</strong><span className="stat-sub">多 IP 账号 {overview?.multiIpUsers ?? 0} · 有效邀请码 {overview?.activeInvites ?? 0}</span></div>
+        <div className="stat-card"><span className="stat-label">馆藏绘本</span><strong className="stat-value">{overview?.totalBooks ?? '-'}</strong><span className="stat-sub">共 {overview?.totalSeries ?? 0} 套系列</span></div>
+        <div className="stat-card"><span className="stat-label">学习活跃</span><strong className="stat-value">{overview?.totalReadingRecords ?? '-'}</strong><span className="stat-sub">累计生词 {overview?.totalVocabItems ?? 0} 条</span></div>
       </section>
-
       <div className="admin-tabs">
-        {[
-          ['users', `用户管理 (${users.length})`],
-          ['invites', `邀请码 (${invites.length})`],
-          ['audit', `审计日志 (${logs.length})`],
-          ['health', '内容与媒体健康'],
-        ].map(([k, label]) => (
-          <button key={k} type="button" className={`status-btn ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>
-            {label}
-          </button>
+        {[['users', `用户管理 (${users.length})`], ['invites', loadedTabs.invites ? `邀请码 (${invites.length})` : '邀请码'], ['audit', loadedTabs.audit ? `审计日志 (${logs.length})` : '审计日志'], ['health', '内容与媒体健康']].map(([k, label]) => (
+          <button key={k} type="button" className={`status-btn ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
-
       {tab === 'users' && (
         <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="filter-bar">
-            <input
-              type="search"
-              placeholder="按用户名、昵称、邮箱或 IP 搜索..."
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              style={{ flex: '1 1 220px', minHeight: 40, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-strong)', background: 'var(--bg-page)' }}
-            />
+            <input type="search" placeholder="按用户名、昵称、邮箱或 IP 搜索..." value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 220px', minHeight: 40, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-strong)', background: 'var(--bg-page)' }} />
             <div className="status-pills">
               {[['all', '全部'], ['active', '启用中'], ['disabled', '已停用']].map(([v, l]) => (
-                <button key={v} type="button" className={`status-btn ${statusFilter === v ? 'active' : ''}`} onClick={() => setStatusFilter(v)}>
-                  {l}
-                </button>
+                <button key={v} type="button" className={`status-btn ${statusFilter === v ? 'active' : ''}`} onClick={() => setStatusFilter(v)}>{l}</button>
               ))}
             </div>
           </div>
-
           {isPhone ? (
             <div className="admin-mobile-cards">
               {users.map((u) => (
                 <div key={u.id} className="admin-user-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <strong>{u.displayName}</strong> <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>@{u.username}</span>
-                    </div>
-                    <span className={u.status === 'active' ? 'badge-ok' : 'badge-warn'}>
-                      {u.status === 'active' ? '启用' : '停用'}
-                    </span>
+                    <div><strong>{u.displayName}</strong> <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>@{u.username}</span></div>
+                    <span className={u.status === 'active' ? 'badge-ok' : 'badge-warn'}>{u.status === 'active' ? '启用' : '停用'}</span>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    角色：{u.role === 'admin' ? '管理员' : '成员'} · 设备：{u.activeDevices}/{u.effectiveMaxDevices || '不限'} · 已读：{u.booksRead} 册
-                  </div>
-                  {u.email && (
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
-                      邮箱：{u.email}
-                    </div>
-                  )}
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>角色：{u.role === 'admin' ? '管理员' : '成员'} · 设备：{u.activeDevices}/{u.effectiveMaxDevices || '不限'} · 已读：{u.booksRead} 册</div>
+                  {u.email && <div style={{ fontSize: 12, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>邮箱：{u.email}</div>}
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                     <span>最近 IP：<code>{u.lastLoginIp || '-'}</code></span>
                     {u.registeredIp && u.registeredIp !== u.lastLoginIp && <span>注册 IP：<code>{u.registeredIp}</code></span>}
@@ -222,12 +213,7 @@ export default function Admin() {
                     {u.activeIpCount >= 2 && <span className="badge-warn" title={u.activeIps.join(', ')}>多 IP ({u.activeIpCount})</span>}
                   </div>
                   <div className="admin-card-actions">
-                    <button type="button" className="btn-secondary btn-sm" onClick={() => setEditTarget(u)}>编辑</button>
-                    <button type="button" className="btn-secondary btn-sm" onClick={() => openDevices(u)}>设备</button>
-                    <button type="button" className="btn-secondary btn-sm" onClick={() => setResetTarget(u)}>重置密码</button>
-                    <button type="button" className={u.status === 'active' ? 'btn-danger btn-sm' : 'btn-primary btn-sm'} onClick={() => toggleStatus(u)}>
-                      {u.status === 'active' ? '停用' : '启用'}
-                    </button>
+                    <UserActions user={u} onEdit={setEditTarget} onDevices={openDevices} onReset={setResetTarget} onToggle={toggleStatus} />
                   </div>
                 </div>
               ))}
@@ -235,18 +221,7 @@ export default function Admin() {
           ) : (
             <div className="admin-table-wrap">
               <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>账号</th>
-                    <th>角色</th>
-                    <th>状态</th>
-                    <th>设备数</th>
-                    <th>来源 / IP 追踪</th>
-                    <th>已读</th>
-                    <th>最近登录</th>
-                    <th>操作</th>
-                  </tr>
-                </thead>
+                <thead><tr><th>账号</th><th>角色</th><th>状态</th><th>设备数</th><th>来源 / IP 追踪</th><th>已读</th><th>最近登录</th><th>操作</th></tr></thead>
                 <tbody>
                   {users.map((u) => (
                     <tr key={u.id}>
@@ -261,28 +236,13 @@ export default function Admin() {
                       <td style={{ fontSize: 12 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <code>{u.lastLoginIp || '-'}</code>
-                          {u.activeIpCount >= 2 && (
-                            <span className="badge-warn" title={`活跃 IP：${u.activeIps.join(', ')}`}>
-                              多 IP ({u.activeIpCount})
-                            </span>
-                          )}
+                          {u.activeIpCount >= 2 && <span className="badge-warn" title={`活跃 IP：${u.activeIps.join(', ')}`}>多 IP ({u.activeIpCount})</span>}
                         </div>
-                        {u.registeredIp && u.registeredIp !== u.lastLoginIp && (
-                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>注册：{u.registeredIp}</div>
-                        )}
+                        {u.registeredIp && u.registeredIp !== u.lastLoginIp && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>注册：{u.registeredIp}</div>}
                       </td>
                       <td>{u.booksRead}</td>
                       <td style={{ color: 'var(--text-muted)' }}>{u.lastLoginAt || '从未登录'}</td>
-                      <td>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <button type="button" className="btn-secondary btn-sm" onClick={() => setEditTarget(u)}>编辑</button>
-                          <button type="button" className="btn-secondary btn-sm" onClick={() => openDevices(u)}>设备</button>
-                          <button type="button" className="btn-secondary btn-sm" onClick={() => setResetTarget(u)}>重置密码</button>
-                          <button type="button" className={u.status === 'active' ? 'btn-danger btn-sm' : 'btn-primary btn-sm'} onClick={() => toggleStatus(u)}>
-                            {u.status === 'active' ? '停用' : '启用'}
-                          </button>
-                        </div>
-                      </td>
+                      <td><div style={{ display: 'flex', gap: 6 }}><UserActions user={u} onEdit={setEditTarget} onDevices={openDevices} onReset={setResetTarget} onToggle={toggleStatus} /></div></td>
                     </tr>
                   ))}
                 </tbody>
@@ -291,16 +251,7 @@ export default function Admin() {
           )}
         </section>
       )}
-
-      {tab === 'invites' && (
-        <AdminInvitesPanel
-          invites={invites}
-          onCreate={handleCreateInvite}
-          onRevoke={handleRevokeInvite}
-          onCopy={handleCopyText}
-        />
-      )}
-
+      {tab === 'invites' && <AdminInvitesPanel invites={invites} onCreate={handleCreateInvite} onRevoke={handleRevokeInvite} onCopy={handleCopyText} />}
       {tab === 'audit' && (
         <section className="panel-card">
           <div className="admin-table-wrap">
@@ -322,30 +273,18 @@ export default function Admin() {
           </div>
         </section>
       )}
-
       {tab === 'health' && health && (
         <section className="stat-grid">
           <div className="stat-card"><span className="stat-label">系列 / 绘本</span><strong className="stat-value">{health.seriesCount} / {health.booksCount}</strong></div>
           <div className="stat-card"><span className="stat-label">总页数</span><strong className="stat-value">{health.pagesCount}</strong></div>
           <div className="stat-card"><span className="stat-label">离线词典 / 补丁</span><strong className="stat-value">{health.dictCount} / {health.patchesCount}</strong></div>
-          <div className="stat-card">
-            <span className="stat-label">媒体归档巡检</span>
-            <strong className="stat-value">{health.mediaDirExists && health.sampleMissingFiles === 0 ? '健康' : '异常'}</strong>
-            <span className="stat-sub">抽检缺失文件：{health.sampleMissingFiles}</span>
-          </div>
+          <div className="stat-card"><span className="stat-label">媒体归档巡检</span><strong className="stat-value">{health.mediaDirExists && health.sampleMissingFiles === 0 ? '健康' : '异常'}</strong><span className="stat-sub">抽检缺失文件：{health.sampleMissingFiles}</span></div>
         </section>
       )}
-
-      <CreateUserModal open={createOpen} onClose={() => setCreateOpen(false)} onCreated={() => { setFeedback({ type: 'ok', text: '账号创建成功' }); loadAll(); }} />
-      <EditUserModal user={editTarget} onClose={() => setEditTarget(null)} onSaved={(t) => { setFeedback({ type: 'ok', text: t }); loadAll(); }} />
-      <ResetPasswordModal user={resetTarget} onClose={() => setResetTarget(null)} onDone={(t) => { setFeedback({ type: 'ok', text: t }); loadAll(); }} />
-      <UserDevicesModal
-        user={deviceTarget}
-        devices={deviceList}
-        onKick={handleKickDevice}
-        onSaveLimit={handleSaveDeviceLimit}
-        onClose={() => setDeviceTarget(null)}
-      />
+      <CreateUserModal open={createOpen} onClose={() => setCreateOpen(false)} onCreated={() => { setFeedback({ type: 'ok', text: '账号创建成功' }); refreshUsersAndOverview(); }} />
+      <EditUserModal user={editTarget} onClose={() => setEditTarget(null)} onSaved={(t) => { setFeedback({ type: 'ok', text: t }); refreshUsersAndOverview(); }} />
+      <ResetPasswordModal user={resetTarget} onClose={() => setResetTarget(null)} onDone={(t) => { setFeedback({ type: 'ok', text: t }); refreshUsersAndOverview(); }} />
+      <UserDevicesModal user={deviceTarget} devices={deviceList} onKick={handleKickDevice} onSaveLimit={handleSaveDeviceLimit} onClose={() => setDeviceTarget(null)} />
     </div>
   );
 }

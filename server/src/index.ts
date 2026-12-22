@@ -1,12 +1,13 @@
+import { createApp } from './app';
 import { config, isWeakJwtSecret } from './config';
 import { closeDb, getDb } from './db/connection';
 import { ensureInitialAdmin } from './db/seed';
-import { createApp } from './app';
+import { flushDeviceTouches } from './middleware/auth';
 
 if (config.nodeEnv === 'production' && isWeakJwtSecret(config.jwtSecret)) {
   console.error(
     '[security] FATAL: Refusing to start in production with a default or weak JWT_SECRET (< 32 chars). ' +
-      "Generate a strong secret with: node -e \"console.log(require('crypto').randomBytes(48).toString('hex'))\""
+      `Generate a strong secret with: node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
   );
   process.exit(1);
 }
@@ -28,6 +29,7 @@ const server = app.listen(config.port, config.host, () => {
 function shutdown(signal: string) {
   console.log(`[server] Received ${signal}, shutting down...`);
   server.close(() => {
+    flushDeviceTouches(db);
     closeDb();
     process.exit(0);
   });

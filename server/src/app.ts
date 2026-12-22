@@ -5,6 +5,7 @@ import express from 'express';
 import morgan from 'morgan';
 import type Database from 'better-sqlite3';
 import { config } from './config';
+import { getCatalog } from './db/catalogCache';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createApiLimiter, securityHeaders } from './middleware/security';
 import { createAdminRouter } from './routes/admin';
@@ -28,6 +29,7 @@ export function createApp(options: CreateAppOptions): express.Express {
   const app = express();
   const mediaDir = options.mediaDir || config.mediaDir;
   const webDistDir = options.webDistDir || config.webDistDir;
+  const catalog = getCatalog(options.db);
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -38,23 +40,15 @@ export function createApp(options: CreateAppOptions): express.Express {
       credentials: true,
     })
   );
-  if (!options.silentLogs) {
-    app.use(morgan('dev'));
-  }
+  if (!options.silentLogs) app.use(morgan('dev'));
   app.use(express.json({ limit: '1mb' }));
-
   app.use((req, _res, next) => {
     req.db = options.db;
     next();
   });
 
-  app.get('/api/health', (req, res) => {
-    const books = (req.db.prepare('SELECT COUNT(*) AS c FROM books').get() as { c: number }).c;
-    res.json({
-      ok: true,
-      books,
-      mediaReady: fs.existsSync(mediaDir),
-    });
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, books: catalog.counts.booksCount, mediaReady: fs.existsSync(mediaDir) });
   });
 
   app.use('/api', createApiLimiter(Boolean(options.disableRateLimit)));
@@ -65,7 +59,6 @@ export function createApp(options: CreateAppOptions): express.Express {
   app.use('/api/user', createLearningRouter());
   app.use('/api/admin', createAdminRouter(mediaDir));
   app.use('/media', createMediaRouter(mediaDir));
-
   app.use('/api/*', notFoundHandler);
   app.use('/media/*', notFoundHandler);
 
@@ -73,22 +66,12 @@ export function createApp(options: CreateAppOptions): express.Express {
     options.serveWebDist ?? (config.nodeEnv === 'production' && fs.existsSync(path.join(webDistDir, 'index.html')));
 
   if (shouldServeSpa && fs.existsSync(path.join(webDistDir, 'index.html'))) {
-    app.use(
-      '/assets',
-      express.static(path.join(webDistDir, 'assets'), {
-        maxAge: '1y',
-        immutable: true,
-      })
-    );
+    app.use('/assets', express.static(path.join(webDistDir, 'assets'), { maxAge: '1y', immutable: true }));
     app.use(
       express.static(webDistDir, {
         maxAge: '1h',
         setHeaders: (res, filePath) => {
-          if (
-            filePath.endsWith('index.html') ||
-            filePath.endsWith('sw.js') ||
-            filePath.endsWith('site.webmanifest')
-          ) {
+          if (filePath.endsWith('index.html') || filePath.endsWith('sw.js') || filePath.endsWith('site.webmanifest')) {
             res.setHeader('Cache-Control', 'no-cache');
           }
         },

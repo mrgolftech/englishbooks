@@ -1,30 +1,30 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AppShell from './layouts/AppShell';
-import Admin from './pages/Admin';
-import Bookshelf from './pages/Bookshelf';
-import Favorites from './pages/Favorites';
-import Login from './pages/Login';
-import Notebooks from './pages/Notebooks';
-import Reader from './pages/Reader';
-import Register from './pages/Register';
-import Review from './pages/Review';
-import Settings from './pages/Settings';
-import Stats from './pages/Stats';
+
+const Admin = lazy(() => import('./pages/Admin'));
+const Bookshelf = lazy(() => import('./pages/Bookshelf'));
+const Favorites = lazy(() => import('./pages/Favorites'));
+const Login = lazy(() => import('./pages/Login'));
+const Notebooks = lazy(() => import('./pages/Notebooks'));
+const Reader = lazy(() => import('./pages/Reader'));
+const Register = lazy(() => import('./pages/Register'));
+const Review = lazy(() => import('./pages/Review'));
+const Settings = lazy(() => import('./pages/Settings'));
+const Stats = lazy(() => import('./pages/Stats'));
+
+const LOADER_STYLE = { minHeight: '100dvh', display: 'grid', placeItems: 'center', color: 'var(--text-secondary)' };
+
+function PageLoader({ text = '正在加载...' }) {
+  return <div style={LOADER_STYLE}>{text}</div>;
+}
 
 function RequireAuth({ children }) {
   const { token, user, loading } = useAuth();
   const location = useLocation();
-  if (loading) {
-    return (
-      <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', color: 'var(--text-secondary)' }}>
-        正在加载绘本馆...
-      </div>
-    );
-  }
-  if (!token || !user) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
-  }
+  if (loading) return <PageLoader text="正在加载绘本馆..." />;
+  if (!token || !user) return <Navigate to="/login" replace state={{ from: location }} />;
   if (user.mustChangePassword && location.pathname !== '/settings') {
     return <Navigate to="/settings" replace state={{ mustChangePassword: true }} />;
   }
@@ -33,69 +33,34 @@ function RequireAuth({ children }) {
 
 function RequireAdmin({ children }) {
   const { isAdmin } = useAuth();
-  if (!isAdmin) return <Navigate to="/" replace />;
-  return children;
+  return isAdmin ? children : <Navigate to="/" replace />;
 }
 
 function PublicOnly({ children }) {
   const { token, user, loading } = useAuth();
   if (loading) return null;
-  if (token && user) return <Navigate to="/" replace />;
-  return children;
+  return token && user ? <Navigate to="/" replace /> : children;
 }
 
 function AppRoutes() {
   return (
-    <Routes>
-      <Route
-        path="/login"
-        element={
-          <PublicOnly>
-            <Login />
-          </PublicOnly>
-        }
-      />
-      <Route
-        path="/register"
-        element={
-          <PublicOnly>
-            <Register />
-          </PublicOnly>
-        }
-      />
-      <Route
-        path="/read/:bookId"
-        element={
-          <RequireAuth>
-            <Reader />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/"
-        element={
-          <RequireAuth>
-            <AppShell />
-          </RequireAuth>
-        }
-      >
-        <Route index element={<Bookshelf />} />
-        <Route path="favorites" element={<Favorites />} />
-        <Route path="notebooks" element={<Notebooks />} />
-        <Route path="review" element={<Review />} />
-        <Route path="stats" element={<Stats />} />
-        <Route path="settings" element={<Settings />} />
-        <Route
-          path="admin"
-          element={
-            <RequireAdmin>
-              <Admin />
-            </RequireAdmin>
-          }
-        />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
+        <Route path="/register" element={<PublicOnly><Register /></PublicOnly>} />
+        <Route path="/read/:bookId" element={<RequireAuth><Reader /></RequireAuth>} />
+        <Route path="/" element={<RequireAuth><AppShell /></RequireAuth>}>
+          <Route index element={<Bookshelf />} />
+          <Route path="favorites" element={<Favorites />} />
+          <Route path="notebooks" element={<Notebooks />} />
+          <Route path="review" element={<Review />} />
+          <Route path="stats" element={<Stats />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 }
 

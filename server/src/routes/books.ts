@@ -1,7 +1,8 @@
 import { Router } from 'express';
+import { getCatalog, type CachedBook } from '../db/catalogCache';
+import { stmt } from '../db/stmtCache';
 import { requireAuth } from '../middleware/auth';
 import { AppError, asyncHandler } from '../utils/errors';
-import { escapeLike } from '../utils/sql';
 
 const VALID_SCOPES = new Set(['all', 'title', 'number', 'text']);
 
@@ -18,6 +19,18 @@ function buildSnippet(textEn: string, textZh: string, q: string): string {
   return `${start > 0 ? '…' : ''}${raw.slice(start, end)}${end < raw.length ? '…' : ''}`;
 }
 
+function findBookLineMatch(book: CachedBook, q: string, qL: string): { pageNo: number; text: string; matchCount: number } | null {
+  if (!book.allTextL.includes(qL)) return null;
+  let first: { pageNo: number; text: string; matchCount: number } | null = null;
+  for (const p of book.pages) {
+    if (p.textEnL.includes(qL) || p.textZhL.includes(qL)) {
+      if (!first) first = { pageNo: p.pageNo, text: buildSnippet(p.textEn, p.textZh, q), matchCount: 1 };
+      else first.matchCount += 1;
+    }
+  }
+  return first;
+}
+
 export function createBooksRouter(): Router {
   const router = Router();
 
@@ -25,31 +38,25 @@ export function createBooksRouter(): Router {
     '/series',
     requireAuth,
     asyncHandler((req, res) => {
-      const userId = req.authUser!.id;
-      const rows = req.db
-        .prepare(
-          `SELECT s.slug, s.title, s.description, s.level_tag, s.sort_order, s.book_count, s.cover_path,
-                  COUNT(rp.book_id) AS read_count,
-                  COALESCE(SUM(CASE WHEN rp.completed = 1 THEN 1 ELSE 0 END), 0) AS completed_count
-           FROM series s
-           LEFT JOIN books b ON b.series_slug = s.slug
-           LEFT JOIN reading_progress rp ON rp.book_id = b.id AND rp.user_id = ?
-           GROUP BY s.slug
-           ORDER BY s.sort_order ASC`
-        )
-        .all(userId) as any[];
+      const catalog = getCatalog(req.db);
+      const rows = stmt(req.db, 'SELECT book_id, completed FROM reading_progress WHERE user_id = ?').all(
+        req.authUser!.id
+      ) as Array<{ book_id: string; completed: number }>;
+
+      const readMap = new Map<string, number>();
+      const doneMap = new Map<string, number>();
+      for (const r of rows) {
+        const b = catalog.bookById.get(r.book_id);
+        if (!b) continue;
+        readMap.set(b.seriesSlug, (readMap.get(b.seriesSlug) || 0) + 1);
+        if (r.completed === 1) doneMap.set(b.seriesSlug, (doneMap.get(b.seriesSlug) || 0) + 1);
+      }
 
       res.json({
-        series: rows.map((r) => ({
-          slug: r.slug,
-          title: r.title,
-          description: r.description,
-          levelTag: r.level_tag,
-          sortOrder: r.sort_order,
-          bookCount: r.book_count,
-          coverPath: r.cover_path,
-          readCount: r.read_count,
-          completedCount: r.completed_count,
+        series: catalog.series.map((s) => ({
+          ...s,
+          readCount: readMap.get(s.slug) || 0,
+          completedCount: doneMap.get(s.slug) || 0,
         })),
       });
     })
@@ -59,6 +66,7 @@ export function createBooksRouter(): Router {
     '/books',
     requireAuth,
     asyncHandler((req, res) => {
+      const catalog = getCatalog(req.db);
       const userId = req.authUser!.id;
       const series = typeof req.query.series === 'string' ? req.query.series.trim() : '';
       const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
@@ -67,116 +75,65 @@ export function createBooksRouter(): Router {
       const status = typeof req.query.status === 'string' ? req.query.status.trim() : 'all';
       const page = Math.max(1, Number(req.query.page || 1) || 1);
       const limit = Math.min(100, Math.max(1, Number(req.query.limit || 24) || 24));
-      const offset = (page - 1) * limit;
 
-      const where: string[] = [];
-      const params: unknown[] = [userId, userId];
-      const orderParams: unknown[] = [];
-      let orderPrefix = '';
-      const like = q ? `%${escapeLike(q)}%` : '';
+      const progRows = stmt(
+        req.db,
+        'SELECT book_id, last_page, last_track, completed, last_read_at FROM reading_progress WHERE user_id = ?'
+      ).all(userId) as Array<{ book_id: string; last_page: number; last_track: string; completed: number; last_read_at: string }>;
+      const progMap = new Map(progRows.map((r) => [r.book_id, r]));
 
-      if (series && series !== 'all') {
-        where.push('b.series_slug = ?');
-        params.push(series);
-      }
-      if (q) {
-        const numRaw = q.replace(/^#+/, '').trim();
-        const isDigits = /^\d+$/.test(numRaw);
-        const numInt = isDigits ? Number(numRaw) : -1;
+      const favRows = stmt(req.db, 'SELECT book_id FROM favorites WHERE user_id = ?').all(userId) as Array<{ book_id: string }>;
+      const favSet = new Set(favRows.map((r) => r.book_id));
+
+      const qL = q.toLowerCase();
+      const numRaw = q.replace(/^#+/, '').trim();
+      const isDigits = /^\d+$/.test(numRaw);
+      const numInt = isDigits ? Number(numRaw) : -1;
+
+      const primary: Array<{ book: CachedBook; matchedLine: { pageNo: number; text: string; matchCount: number } | null | undefined }> = [];
+      const secondary: typeof primary = [];
+
+      for (const b of catalog.books) {
+        if (series && series !== 'all' && b.seriesSlug !== series) continue;
+        const prog = progMap.get(b.id);
+        const isFav = favSet.has(b.id);
+        if (status === 'unread' && prog) continue;
+        if (status === 'reading' && (!prog || prog.completed === 1)) continue;
+        if (status === 'completed' && (!prog || prog.completed !== 1)) continue;
+        if (status === 'favorite' && !isFav) continue;
+
+        if (!q) {
+          primary.push({ book: b, matchedLine: null });
+          continue;
+        }
 
         if (scope === 'title') {
-          where.push("(b.title LIKE ? ESCAPE '\\' OR b.mission LIKE ? ESCAPE '\\')");
-          params.push(like, like);
+          if (b.titleL.includes(qL) || b.missionL.includes(qL)) primary.push({ book: b, matchedLine: null });
         } else if (scope === 'number') {
-          if (isDigits) {
-            where.push('CAST(b.number AS INTEGER) = ?');
-            params.push(numInt);
-          } else {
-            where.push("(b.number LIKE ? ESCAPE '\\' OR b.id LIKE ? ESCAPE '\\')");
-            params.push(like, like);
-          }
+          const hit = isDigits ? b.numberInt === numInt : b.numberL.includes(qL) || b.idL.includes(qL);
+          if (hit) primary.push({ book: b, matchedLine: null });
         } else if (scope === 'text') {
-          where.push(
-            "EXISTS (SELECT 1 FROM book_pages bp WHERE bp.book_id = b.id AND (bp.text_en LIKE ? ESCAPE '\\' OR bp.text_zh LIKE ? ESCAPE '\\'))"
-          );
-          params.push(like, like);
-        } else if (isDigits) {
-          where.push(
-            "(b.title LIKE ? ESCAPE '\\' OR b.mission LIKE ? ESCAPE '\\' OR CAST(b.number AS INTEGER) = ? OR b.id LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM book_pages bp WHERE bp.book_id = b.id AND (bp.text_en LIKE ? ESCAPE '\\' OR bp.text_zh LIKE ? ESCAPE '\\')))"
-          );
-          params.push(like, like, numInt, like, like, like);
-          orderPrefix =
-            "CASE WHEN (b.title LIKE ? ESCAPE '\\' OR b.mission LIKE ? ESCAPE '\\' OR CAST(b.number AS INTEGER) = ?) THEN 0 ELSE 1 END ASC, ";
-          orderParams.push(like, like, numInt);
+          const line = findBookLineMatch(b, q, qL);
+          if (line) primary.push({ book: b, matchedLine: line });
         } else {
-          where.push(
-            "(b.title LIKE ? ESCAPE '\\' OR b.mission LIKE ? ESCAPE '\\' OR b.number LIKE ? ESCAPE '\\' OR b.id LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM book_pages bp WHERE bp.book_id = b.id AND (bp.text_en LIKE ? ESCAPE '\\' OR bp.text_zh LIKE ? ESCAPE '\\')))"
-          );
-          params.push(like, like, like, like, like, like);
-          orderPrefix =
-            "CASE WHEN (b.title LIKE ? ESCAPE '\\' OR b.mission LIKE ? ESCAPE '\\' OR b.number LIKE ? ESCAPE '\\') THEN 0 ELSE 1 END ASC, ";
-          orderParams.push(like, like, like);
-        }
-      }
-      if (status === 'unread') where.push('rp.book_id IS NULL');
-      else if (status === 'reading') where.push('rp.book_id IS NOT NULL AND rp.completed = 0');
-      else if (status === 'completed') where.push('rp.completed = 1');
-      else if (status === 'favorite') where.push('f.book_id IS NOT NULL');
-
-      const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-      const baseFrom = `
-        FROM books b
-        JOIN series s ON s.slug = b.series_slug
-        LEFT JOIN reading_progress rp ON rp.book_id = b.id AND rp.user_id = ?
-        LEFT JOIN favorites f ON f.book_id = b.id AND f.user_id = ?
-        ${whereSql}
-      `;
-
-      const total = (req.db.prepare(`SELECT COUNT(*) AS c ${baseFrom}`).get(...params) as any).c;
-      const items = req.db
-        .prepare(
-          `SELECT b.id, b.series_slug, s.title AS series_title, b.number, b.sort_order,
-                  b.title, b.mission, b.cover_path, b.printed_cover_path, b.cover_layout,
-                  b.page_count, b.has_dub_timing, b.has_anim_timing, b.has_learning,
-                  rp.last_page, rp.last_track, rp.completed, rp.last_read_at,
-                  CASE WHEN f.book_id IS NOT NULL THEN 1 ELSE 0 END AS is_favorite
-           ${baseFrom}
-           ORDER BY ${orderPrefix}s.sort_order ASC, b.sort_order ASC
-           LIMIT ? OFFSET ?`
-        )
-        .all(...params, ...orderParams, limit, offset) as any[];
-
-      const matchMap = new Map<string, { pageNo: number; text: string; matchCount: number }>();
-      if (q && (scope === 'all' || scope === 'text') && items.length > 0) {
-        const ids = items.map((b) => b.id);
-        const placeholders = ids.map(() => '?').join(',');
-        const hits = req.db
-          .prepare(
-            `SELECT book_id, page_no, text_en, text_zh
-             FROM book_pages
-             WHERE book_id IN (${placeholders})
-               AND (text_en LIKE ? ESCAPE '\\' OR text_zh LIKE ? ESCAPE '\\')
-             ORDER BY book_id ASC, page_no ASC`
-          )
-          .all(...ids, like, like) as Array<{
-            book_id: string;
-            page_no: number;
-            text_en: string;
-            text_zh: string;
-          }>;
-        for (const h of hits) {
-          const existing = matchMap.get(h.book_id);
-          if (!existing) {
-            matchMap.set(h.book_id, {
-              pageNo: h.page_no,
-              text: buildSnippet(h.text_en, h.text_zh, q),
-              matchCount: 1,
-            });
+          const numHit = isDigits ? b.numberInt === numInt : b.numberL.includes(qL);
+          const priorityHit = b.titleL.includes(qL) || b.missionL.includes(qL) || numHit;
+          const metaHit = priorityHit || b.idL.includes(qL);
+          if (priorityHit) {
+            primary.push({ book: b, matchedLine: undefined });
+          } else if (metaHit) {
+            secondary.push({ book: b, matchedLine: undefined });
           } else {
-            existing.matchCount += 1;
+            const line = findBookLineMatch(b, q, qL);
+            if (line) secondary.push({ book: b, matchedLine: line });
           }
         }
       }
+
+      const matched = secondary.length ? primary.concat(secondary) : primary;
+      const total = matched.length;
+      const offset = (page - 1) * limit;
+      const slice = matched.slice(offset, offset + limit);
 
       res.json({
         scope,
@@ -184,32 +141,35 @@ export function createBooksRouter(): Router {
         limit,
         total,
         totalPages: Math.ceil(total / limit),
-        items: items.map((b) => ({
-          id: b.id,
-          seriesSlug: b.series_slug,
-          seriesTitle: b.series_title,
-          number: b.number,
-          title: b.title,
-          mission: b.mission,
-          coverPath: b.cover_path,
-          printedCoverPath: b.printed_cover_path,
-          coverLayout: b.cover_layout,
-          pageCount: b.page_count,
-          hasDubTiming: b.has_dub_timing === 1,
-          hasAnimTiming: b.has_anim_timing === 1,
-          hasLearning: b.has_learning === 1,
-          isFavorite: b.is_favorite === 1,
-          matchedLine: matchMap.get(b.id) || null,
-          progress:
-            b.last_read_at !== null
+        items: slice.map(({ book: b, matchedLine }) => {
+          const prog = progMap.get(b.id);
+          const resolvedLine = matchedLine === undefined ? findBookLineMatch(b, q, qL) : matchedLine;
+          return {
+            id: b.id,
+            seriesSlug: b.seriesSlug,
+            seriesTitle: b.seriesTitle,
+            number: b.number,
+            title: b.title,
+            mission: b.mission,
+            coverPath: b.coverPath,
+            printedCoverPath: b.printedCoverPath,
+            coverLayout: b.coverLayout,
+            pageCount: b.pageCount,
+            hasDubTiming: b.hasDubTiming,
+            hasAnimTiming: b.hasAnimTiming,
+            hasLearning: b.hasLearning,
+            isFavorite: favSet.has(b.id),
+            matchedLine: resolvedLine,
+            progress: prog
               ? {
-                  lastPage: b.last_page,
-                  lastTrack: b.last_track,
-                  completed: b.completed === 1,
-                  lastReadAt: b.last_read_at,
+                  lastPage: prog.last_page,
+                  lastTrack: prog.last_track,
+                  completed: prog.completed === 1,
+                  lastReadAt: prog.last_read_at,
                 }
               : null,
-        })),
+          };
+        }),
       });
     })
   );
@@ -220,87 +180,43 @@ export function createBooksRouter(): Router {
     asyncHandler((req, res) => {
       const userId = req.authUser!.id;
       const bookId = String(req.params.id || '').trim();
-      const b = req.db
-        .prepare(
-          `SELECT b.*, s.title AS series_title
-           FROM books b JOIN series s ON s.slug = b.series_slug
-           WHERE b.id = ?`
-        )
-        .get(bookId) as any;
+      const b = getCatalog(req.db).bookById.get(bookId);
+      if (!b) throw new AppError(404, 'BOOK_NOT_FOUND', '绘本不存在');
 
-      if (!b) {
-        throw new AppError(404, 'BOOK_NOT_FOUND', '绘本不存在');
-      }
-
-      const pages = req.db
-        .prepare('SELECT * FROM book_pages WHERE book_id = ? ORDER BY page_no ASC')
-        .all(bookId) as any[];
-      const captions = req.db
-        .prepare('SELECT seq, start_sec, end_sec, text FROM book_anim_captions WHERE book_id = ? ORDER BY seq ASC')
-        .all(bookId) as any[];
-      const patches = req.db
-        .prepare('SELECT page_no, word, phrase, zh FROM dict_context_patches WHERE book_id = ?')
-        .all(bookId) as any[];
-      const progress = req.db
-        .prepare('SELECT * FROM reading_progress WHERE user_id = ? AND book_id = ?')
-        .get(userId, bookId) as any;
-      const fav = req.db
-        .prepare('SELECT 1 FROM favorites WHERE user_id = ? AND book_id = ?')
-        .get(userId, bookId);
-      const prevBook = req.db
-        .prepare('SELECT id, title FROM books WHERE series_slug = ? AND sort_order < ? ORDER BY sort_order DESC LIMIT 1')
-        .get(b.series_slug, b.sort_order) as { id: string; title: string } | undefined;
-      const nextBook = req.db
-        .prepare('SELECT id, title FROM books WHERE series_slug = ? AND sort_order > ? ORDER BY sort_order ASC LIMIT 1')
-        .get(b.series_slug, b.sort_order) as { id: string; title: string } | undefined;
-
-      const patchMap: Record<string, Record<string, { phrase: string; zh: string }>> = {};
-      for (const p of patches) {
-        const pk = String(p.page_no);
-        if (!patchMap[pk]) patchMap[pk] = {};
-        patchMap[pk][p.word] = { phrase: p.phrase, zh: p.zh };
-      }
+      const progress = stmt(req.db, 'SELECT * FROM reading_progress WHERE user_id = ? AND book_id = ?').get(
+        userId,
+        bookId
+      ) as any;
+      const fav = stmt(req.db, 'SELECT 1 FROM favorites WHERE user_id = ? AND book_id = ?').get(userId, bookId);
 
       res.json({
         book: {
           id: b.id,
-          seriesSlug: b.series_slug,
-          seriesTitle: b.series_title,
+          seriesSlug: b.seriesSlug,
+          seriesTitle: b.seriesTitle,
           number: b.number,
           title: b.title,
           mission: b.mission,
-          coverPath: b.cover_path,
-          printedCoverPath: b.printed_cover_path,
-          frontPath: b.front_path,
-          backPath: b.back_path,
-          coverLayout: b.cover_layout,
-          dubAudioPath: b.dub_audio_path,
-          dubAudioSource: b.dub_audio_source,
-          animAudioPath: b.anim_audio_path,
-          animSrtPath: b.anim_srt_path,
-          pageCount: b.page_count,
-          hasDubTiming: b.has_dub_timing === 1,
-          hasAnimTiming: b.has_anim_timing === 1,
-          hasLearning: b.has_learning === 1,
+          coverPath: b.coverPath,
+          printedCoverPath: b.printedCoverPath,
+          frontPath: b.frontPath,
+          backPath: b.backPath,
+          coverLayout: b.coverLayout,
+          dubAudioPath: b.dubAudioPath,
+          dubAudioSource: b.dubAudioSource,
+          animAudioPath: b.animAudioPath,
+          animSrtPath: b.animSrtPath,
+          pageCount: b.pageCount,
+          hasDubTiming: b.hasDubTiming,
+          hasAnimTiming: b.hasAnimTiming,
+          hasLearning: b.hasLearning,
           isFavorite: Boolean(fav),
-          prevBook: prevBook || null,
-          nextBook: nextBook || null,
+          prevBook: b.prevBook,
+          nextBook: b.nextBook,
         },
-        pages: pages.map((p) => ({
-          pageNo: p.page_no,
-          imagePath: p.image_path,
-          textEn: p.text_en,
-          textZh: p.text_zh,
-          dubStart: p.dub_start,
-          dubEnd: p.dub_end,
-          animStart: p.anim_start,
-          animEnd: p.anim_end,
-          isSilent: p.is_silent === 1,
-          vocab: JSON.parse(p.vocab_json || '[]'),
-          sentence: JSON.parse(p.sentence_json || 'null'),
-        })),
-        animCaptions: captions.map((c) => [c.start_sec, c.end_sec, c.text]),
-        contextPatches: patchMap,
+        pages: b.pages.map((p) => p.publicJson),
+        animCaptions: b.animCaptions,
+        contextPatches: b.contextPatches,
         progress: progress
           ? {
               lastPage: progress.last_page,
