@@ -7,6 +7,7 @@ const Admin = lazy(() => import('./pages/Admin'));
 const Bookshelf = lazy(() => import('./pages/Bookshelf'));
 const Favorites = lazy(() => import('./pages/Favorites'));
 const Login = lazy(() => import('./pages/Login'));
+const Me = lazy(() => import('./pages/Me'));
 const Notebooks = lazy(() => import('./pages/Notebooks'));
 const Reader = lazy(() => import('./pages/Reader'));
 const Register = lazy(() => import('./pages/Register'));
@@ -55,6 +56,7 @@ function AppRoutes() {
           <Route path="notebooks" element={<Notebooks />} />
           <Route path="review" element={<Review />} />
           <Route path="stats" element={<Stats />} />
+          <Route path="me" element={<Me />} />
           <Route path="settings" element={<Settings />} />
           <Route path="admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
         </Route>

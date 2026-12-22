@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeftIcon,
   BookmarkIcon,
   BookOpenIcon,
   ChartIcon,
@@ -13,16 +14,26 @@ import {
   ShieldIcon,
   SparklesIcon,
   SunIcon,
+  UserIcon,
 } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { useViewport } from '../hooks/useViewport';
 import './AppShell.css';
 
+const PHONE_SUBPAGE_TITLES = {
+  '/favorites': '我的收藏',
+  '/stats': '学习统计',
+  '/settings': '个人设置与设备',
+  '/admin': '管理后台',
+};
+
 export default function AppShell() {
   const { user, isAdmin, preferences, updatePreferences, logout, evictionNotice, dismissEvictionNotice } = useAuth();
   const pwa = usePwaInstall();
   const { isPhone, isTablet } = useViewport();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(isTablet);
 
   useEffect(() => {
@@ -47,11 +58,15 @@ export default function AppShell() {
     navItems.push({ to: '/admin', label: '管理后台', icon: ShieldIcon });
   }
 
+  const subpageTitle = PHONE_SUBPAGE_TITLES[location.pathname];
+  const isMeSection = location.pathname === '/me' || Boolean(subpageTitle);
+  const canPhoneBack = Boolean(subpageTitle && !user?.mustChangePassword);
+
   const mobileTabs = [
     { to: '/', label: '书架', icon: BookOpenIcon, end: true },
     { to: '/notebooks', label: '生词', icon: BookmarkIcon },
     { to: '/review', label: '复习', icon: SparklesIcon },
-    { to: '/settings', label: '我的', icon: SettingsIcon },
+    { to: '/me', label: '我', icon: UserIcon, activeOverride: isMeSection },
   ];
 
   return (
@@ -130,27 +145,45 @@ export default function AppShell() {
       )}
 
       {isPhone && (
-        <header className="phone-header">
-          <div className="phone-brand">
-            <img src="/logo-mark.svg" alt="趣听绘本 LittleRead" className="brand-logo small" />
-            <div className="brand-text">
-              <span className="brand-title">趣听绘本</span>
-              <span className="brand-sub">LittleRead</span>
-            </div>
-          </div>
-          <div className="phone-actions">
-            {isAdmin && (
-              <NavLink to="/admin" className="phone-icon-btn" title="管理后台">
-                <ShieldIcon size={20} />
-              </NavLink>
-            )}
-            <NavLink to="/favorites" className="phone-icon-btn" title="我的收藏">
-              <HeartIcon size={20} />
-            </NavLink>
-            <button type="button" className="phone-icon-btn" onClick={toggleTheme} title="切换主题">
-              {isDark ? <SunIcon size={20} /> : <MoonIcon size={20} />}
-            </button>
-          </div>
+        <header className={`phone-header ${subpageTitle ? 'phone-header-subpage' : ''}`}>
+          {subpageTitle ? (
+            <>
+              <div className="phone-header-left">
+                {canPhoneBack && (
+                  <button
+                    type="button"
+                    className="phone-back-btn"
+                    onClick={() => navigate('/me')}
+                    aria-label="返回"
+                  >
+                    <ArrowLeftIcon size={20} />
+                    <span>返回</span>
+                  </button>
+                )}
+              </div>
+              <span className="phone-subpage-title">{subpageTitle}</span>
+              <div className="phone-actions">
+                <button type="button" className="phone-icon-btn" onClick={toggleTheme} title="切换主题">
+                  {isDark ? <SunIcon size={20} /> : <MoonIcon size={20} />}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="phone-brand">
+                <img src="/logo-mark.svg" alt="趣听绘本 LittleRead" className="brand-logo small" />
+                <div className="brand-text">
+                  <span className="brand-title">趣听绘本</span>
+                  <span className="brand-sub">LittleRead</span>
+                </div>
+              </div>
+              <div className="phone-actions">
+                <button type="button" className="phone-icon-btn" onClick={toggleTheme} title="切换主题">
+                  {isDark ? <SunIcon size={20} /> : <MoonIcon size={20} />}
+                </button>
+              </div>
+            </>
+          )}
         </header>
       )}
 
@@ -185,7 +218,9 @@ export default function AppShell() {
                 key={item.to}
                 to={item.to}
                 end={item.end}
-                className={({ isActive }) => `tab-link ${isActive ? 'active' : ''}`}
+                className={({ isActive }) =>
+                  `tab-link ${item.activeOverride ?? isActive ? 'active' : ''}`
+                }
               >
                 <Icon size={21} />
                 <span>{item.label}</span>
