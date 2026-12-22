@@ -151,7 +151,7 @@ describe('EnglishBooks Phase 2 API Integration Suite', () => {
 
     const sp055 = await api('GET', '/api/books/space-patrol-055', { token: memberToken });
     assert.equal(sp055.status, 200);
-    assert.equal(sp055.data.book.hasLearning, false);
+    assert.equal(sp055.data.book.hasLearning, true);
     assert.ok(sp055.data.book.printedCoverPath.endsWith('p001.webp'));
 
     const dPatch = await api('GET', '/api/dict/having?bookId=bird-kip-002&pageNo=3', { token: memberToken });

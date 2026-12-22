@@ -57,7 +57,7 @@ export function detectDeviceName() {
   return 'Web 浏览器';
 }
 
-const MEDIA_CACHE_VERSION = '20261221';
+const MEDIA_CACHE_VERSION = '20261222';
 const MEDIA_BASE_URL = String(import.meta.env.VITE_MEDIA_BASE_URL || '').replace(/\/+$/, '');
 
 export function mediaUrl(relPath) {

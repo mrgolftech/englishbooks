@@ -68,6 +68,7 @@ const SOURCE_SCRIPTS = [
   'word-audio/manifest.js',
   'space-patrol/collection.js',
   'space-patrol/extra-055-096.js',
+  'space-patrol/extra-055-096-dict.js',
 ];
 
 export function normalizeMediaRelPath(input?: string | null): string {
@@ -93,6 +94,31 @@ export function loadSourceData(sourceDir: string): LoadedSourceData {
     ...(w.LITTLEFOX_SPACE_PATROL_EXTRA || []),
   ];
 
+  const readerPath = path.join(sourceDir, 'reader.js');
+  if (!fs.existsSync(readerPath)) {
+    throw new Error(`Missing source script: ${readerPath}`);
+  }
+  const readerSource = fs.readFileSync(readerPath, 'utf8');
+  const auditMatch = readerSource.match(/^const studyAudit=(.+);\r?\n/m);
+  if (!auditMatch) {
+    throw new Error(`Missing studyAudit data in ${readerPath}`);
+  }
+  const studyAudit = JSON.parse(auditMatch[1]) as Record<
+    string,
+    Record<string, RawLearningPage>
+  >;
+  const learning: Record<string, Record<string, RawLearningPage>> = {
+    ...(w.SPACE_PATROL_LEARNING || {}),
+    ...(sp.learning || {}),
+  };
+  for (const [bookId, pages] of Object.entries(studyAudit)) {
+    const book = { ...(learning[bookId] || {}) };
+    for (const [pageNo, fields] of Object.entries(pages || {})) {
+      book[pageNo] = { ...(book[pageNo] || {}), ...fields };
+    }
+    learning[bookId] = book;
+  }
+
   return {
     sourceDir,
     episodes,
@@ -101,17 +127,17 @@ export function loadSourceData(sourceDir: string): LoadedSourceData {
       ...(sp.timing || {}),
       ...(w.LITTLEFOX_SPACE_PATROL_EXTRA_TIMING || {}),
     },
-    learning: {
-      ...(w.SPACE_PATROL_LEARNING || {}),
-      ...(sp.learning || {}),
-    },
+    learning,
     animTracks: w.LITTLEFOX_ANIMATION_TRACKS || {},
     dictMain: w.SPACE_PATROL_DICT || {},
-    dictSpacePatrol: sp.dictionary || {},
+    dictSpacePatrol: { ...(sp.dictionary || {}), ...(w.LITTLEFOX_SPACE_PATROL_EXTRA_DICT || {}) },
     wordRefEntries: w.LITTLEFOX_WORD_REFERENCE?.entries || {},
     wordRefPatches: w.LITTLEFOX_WORD_REFERENCE?.patches || {},
     offlineWords: w.LITTLEFOX_OFFLINE_WORDS || {},
-    spPronunciations: sp.pronunciations || {},
+    spPronunciations: {
+      ...(sp.pronunciations || {}),
+      ...(w.LITTLEFOX_SPACE_PATROL_EXTRA_PRON || {}),
+    },
     wordClips: w.LITTLEFOX_WORD_CLIPS || {},
     wordClipsGlobal: w.LITTLEFOX_WORD_CLIPS_GLOBAL || {},
   };

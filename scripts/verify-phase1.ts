@@ -33,7 +33,7 @@ function verifyPhase1(): void {
     return rel.includes('_qa/') || FORBIDDEN_EXTS.has(path.extname(f).toLowerCase());
   });
 
-  assert(expectedMedia.length === 10135, `Expected media manifest count = ${expectedMedia.length} (target 10135)`);
+  assert(expectedMedia.length === 10298, `Expected media manifest count = ${expectedMedia.length} (target 10298)`);
   assert(actualFiles.length === expectedMedia.length, `Archived media count = ${actualFiles.length} matches manifest`);
   assert(forbidden.length === 0, `Zero forbidden build/QA files in media/ (found ${forbidden.length})`);
 
