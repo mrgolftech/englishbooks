@@ -17,6 +17,7 @@ import {
   VolumeIcon,
 } from '../components/Icons';
 import BookStage from '../components/reader/BookStage';
+import KidsIntensiveReader from '../components/kids/KidsIntensiveReader';
 import ReaderSettingsModal from '../components/reader/ReaderSettingsModal';
 import StudyPanel from '../components/reader/StudyPanel';
 import WordLookupModal from '../components/reader/WordLookupModal';
@@ -48,6 +49,10 @@ export default function Reader() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const startTimeRef = useRef(Date.now());
   const nativeFsEnteredRef = useRef(false);
+
+  useEffect(() => {
+    if (vp.isKidsLandscape) setStudyOpen(false);
+  }, [vp.isKidsLandscape]);
 
   const toggleFullscreen = useCallback(async () => {
     const doc = document;
@@ -97,11 +102,11 @@ export default function Reader() {
   }, []);
 
   const isSpread = useMemo(() => {
-    if (vp.isPhone) return false;
+    if (vp.isPhone || vp.isKidsLandscape) return false;
     if (preferences.layoutMode === 'single') return false;
     if (preferences.layoutMode === 'spread') return true;
     return vp.isDesktop || (vp.isTablet && vp.isLandscape);
-  }, [vp.isPhone, vp.isDesktop, vp.isTablet, vp.isLandscape, preferences.layoutMode]);
+  }, [vp.isPhone, vp.isKidsLandscape, vp.isDesktop, vp.isTablet, vp.isLandscape, preferences.layoutMode]);
 
   const slides = useMemo(
     () => buildReaderSlides(detail?.book, detail?.pages),
@@ -297,6 +302,56 @@ export default function Reader() {
       : '';
   const bannerNotice = player.notice || unalignedNotice;
   const isPhoneLandscape = vp.isPhoneLandscape;
+
+  if (vp.isKidsLandscape) {
+    return (
+      <>
+        <audio
+          ref={player.audioRef}
+          src={player.audioSrc}
+          preload="metadata"
+          onLoadedMetadata={player.handleLoadedMetadata}
+          onTimeUpdate={player.handleTimeUpdate}
+          onEnded={() => player.setIsPlaying(false)}
+        />
+        <KidsIntensiveReader
+          book={book}
+          slides={slides}
+          slideIndex={safeSpreadIndex}
+          onSelectSlide={setSpreadIndex}
+          canPrev={safeSpreadIndex > 0}
+          canNext={safeSpreadIndex < spreads.length - 1}
+          onPrev={goPrev}
+          onNext={goNext}
+          backTarget={backTarget}
+          track={track}
+          canToggleTrack={canToggleTrack}
+          onToggleTrack={handleToggleTrack}
+          isFavorite={isFavorite}
+          onToggleFavorite={toggleFavorite}
+          onOpenStudy={toggleStudyPanel}
+          player={player}
+          preferences={preferences}
+          updatePreferences={updatePreferences}
+          contextPatches={detail.contextPatches}
+          onWordClick={handleWordLookup}
+        />
+        <StudyPanel
+          book={book}
+          spread={currentSpread}
+          open={studyOpen}
+          docked={false}
+          onClose={() => setStudyOpen(false)}
+          onWordClick={handleWordLookup}
+        />
+        <WordLookupModal
+          query={lookupQuery}
+          bookId={book.id}
+          onClose={() => setLookupQuery(null)}
+        />
+      </>
+    );
+  }
 
   return (
     <div className={`reader-shell ${isPhoneLandscape ? 'is-phone-landscape' : ''} ${isFullscreen ? 'is-immersive' : ''}`}>

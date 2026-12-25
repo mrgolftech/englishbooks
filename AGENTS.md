@@ -28,6 +28,8 @@
    - 强制改密态（`mustChangePassword = true`）下必须隐藏二级页返回按钮，禁止绕过改密守卫。
 3. **双端入口对齐红线**
    - 凡在 PC 侧栏新增页面路由，**必须同步在手机端 `/me`（或一级 Tab）补齐入口并在 `AppShell.jsx` 的 `PHONE_SUBPAGE_TITLES` 注册标题**，严禁出现“PC 有入口、手机无入口”。
+4. **手机端 & Pad 端横版 App UI 与原生套壳规划（唯一真源）**
+   - 手机/Pad 横版儿童 UI 视觉参考、设计约束及极简 Kotlin WebView 套壳防露馅铁律统一沉淀在 [appui/README.md](appui/README.md)（含 [APP_ARCHITECTURE_AND_SHELL_SPEC.md](appui/APP_ARCHITECTURE_AND_SHELL_SPEC.md)、[DESIGN_GUIDELINES_AND_CONSTRAINTS.md](appui/DESIGN_GUIDELINES_AND_CONSTRAINTS.md) 及 `appui/references/` 13 张参考图）。后续开发手机端/Pad 端横版界面或 `android/` 原生壳时必须先完整阅读并严格遵循。
 
 ## 4. 前端工程与性能约束
 1. **懒加载路由下的共享 CSS 归属**

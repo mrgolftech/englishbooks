@@ -4,10 +4,13 @@ import { apiFetch } from '../api/client';
 import { DownloadIcon } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { useViewport } from '../hooks/useViewport';
+import { setKidsUiOverride } from '../lib/native';
 
 export default function Settings() {
   const { user, isAdmin, preferences, updatePreferences, refreshMe, setToken, logout } = useAuth();
   const pwa = usePwaInstall();
+  const { isNativeApp, uiOverride } = useViewport();
   const location = useLocation();
   const forcePwd = Boolean(user?.mustChangePassword || location.state?.mustChangePassword);
 
@@ -129,6 +132,25 @@ export default function Settings() {
               ))}
             </div>
           </div>
+          <div className="rset-group">
+            <span className="rset-label">界面风格（手机/Pad 横屏自动启用儿童横版）</span>
+            <div className="rset-pills">
+              {[
+                ['auto', '自动适配'],
+                ['kids', '儿童横版'],
+                ['standard', '标准版'],
+              ].map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={`rset-btn ${uiOverride === v ? 'active' : ''}`}
+                  onClick={() => setKidsUiOverride(v)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           {profileMsg.text && (
             <div className={profileMsg.type === 'ok' ? 'banner-ok' : 'banner-err'}>{profileMsg.text}</div>
           )}
@@ -150,6 +172,7 @@ export default function Settings() {
         </form>
       </div>
 
+      {!isNativeApp && (
       <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -181,6 +204,7 @@ export default function Settings() {
         )}
         {pwaMsg && <div className="banner-ok">{pwaMsg}</div>}
       </section>
+      )}
 
       <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>

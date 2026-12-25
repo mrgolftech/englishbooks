@@ -21,9 +21,24 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <title>趣听绘本 · LittleRead</title>
+    <style>
+      .lr-boot{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#fff6cc;color:#1b2434;font-family:"PingFang SC","Microsoft YaHei",-apple-system,sans-serif}
+      html[data-theme="dark"] .lr-boot{background:#16161a;color:#eef3fb}
+      .lr-boot img{width:64px;height:64px;border-radius:16px}
+      .lr-boot-sub{font-size:13px;opacity:.72}
+    </style>
+    <script>
+      (function(){try{var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var t=document.documentElement.dataset.theme||(d?'dark':'light');document.documentElement.dataset.theme=t;if(window.LittleReadNative&&window.LittleReadNative.setThemeMode){window.LittleReadNative.setThemeMode('system',t==='dark')}}catch(e){}})();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="lr-boot">
+        <img src="/logo-mark.svg" alt="趣听绘本" />
+        <strong style="font-size:20px">趣听绘本 · LittleRead</strong>
+        <span class="lr-boot-sub">学龄前启蒙课程与有声绘本馆</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

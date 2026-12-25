@@ -11,6 +11,8 @@ import {
   PlayIcon,
   SearchIcon,
 } from '../components/Icons';
+import KidsCourseBook from '../components/kids/KidsCourseBook';
+import { useViewport } from '../hooks/useViewport';
 
 const STATUS_OPTS = [
   { value: 'all', label: '全部课时' },
@@ -21,6 +23,7 @@ const STATUS_OPTS = [
 
 export default function CourseBook() {
   const { mediaId } = useParams();
+  const { isKidsLandscape } = useViewport();
   const [searchParams, setSearchParams] = useSearchParams();
   const chapter = searchParams.get('chapter') || 'all';
   const status = searchParams.get('status') || 'all';
@@ -96,9 +99,24 @@ export default function CourseBook() {
   const { book, chapters } = data;
   const backUrl = book.collectionIsSingle
     ? `/courses?section=${book.sectionSlug}`
-    : `/courses/collection/${book.collectionSlug}`;
+    : isKidsLandscape
+      ? `/courses?section=${encodeURIComponent(book.sectionSlug)}&col=${encodeURIComponent(book.collectionSlug)}`
+      : `/courses/collection/${book.collectionSlug}`;
   const isSongBook = book.sectionSlug === 'songs';
   const pct = book.lessonCount > 0 ? Math.round((book.completedLessons / book.lessonCount) * 100) : 0;
+
+  if (isKidsLandscape) {
+    return (
+      <KidsCourseBook
+        book={book}
+        chapters={chapters}
+        lessons={filteredLessons}
+        activeChapter={chapter}
+        onSelectChapter={(val) => setParam('chapter', val)}
+        backUrl={backUrl}
+      />
+    );
+  }
 
   return (
     <div className="page-wrap">

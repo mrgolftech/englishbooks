@@ -16,15 +16,19 @@ import CourseExamStage from '../components/course/CourseExamStage';
 import CourseReaderStage from '../components/course/CourseReaderStage';
 import CourseVideoStage from '../components/course/CourseVideoStage';
 import CourseWordsPanel from '../components/course/CourseWordsPanel';
+import KidsCourseReader from '../components/kids/KidsCourseReader';
 import WordLookupModal from '../components/reader/WordLookupModal';
+import { useViewport } from '../hooks/useViewport';
 import './CourseLesson.css';
 
 export default function CourseLesson() {
   const { mediaId, lessonId } = useParams();
+  const { isKidsLandscape } = useViewport();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const autoPlayFlag = searchParams.get('autoplay') === '1';
   const radioFlag = searchParams.get('radio') === '1';
+  const requestedMode = searchParams.get('mode') || '';
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -45,7 +49,17 @@ export default function CourseLesson() {
         const l = res.lesson;
         const isSong = res.book?.sectionSlug === 'songs';
         const isDub = res.book?.sectionSlug === 'dubbing' || (l.hasBgAudio && (l.dubbingTimeline || []).length > 0);
-        if (isDub && l.hasVideo) {
+        if (requestedMode === 'words' && (l.words || []).length > 0) {
+          setMode('words');
+        } else if (requestedMode === 'exam' && l.hasExam) {
+          setMode('exam');
+        } else if (requestedMode === 'dub' && l.hasVideo && l.hasBgAudio) {
+          setMode('dub');
+        } else if (requestedMode === 'video' && (l.hasVideo || l.hasAudio)) {
+          setMode('video');
+        } else if (requestedMode === 'read' && l.hasPages) {
+          setMode('read');
+        } else if (isDub && l.hasVideo) {
           setMode('dub');
         } else if ((radioFlag || isSong) && (l.hasVideo || l.hasAudio)) {
           setMode('video');
@@ -66,7 +80,7 @@ export default function CourseLesson() {
     return () => {
       active = false;
     };
-  }, [lessonId, radioFlag]);
+  }, [lessonId, radioFlag, requestedMode]);
 
   const reportProgress = useCallback(
     (patch) => {
@@ -134,17 +148,44 @@ export default function CourseLesson() {
   const { book, lesson, progress, prevLesson, nextLesson } = data;
   const isSongSection = book.sectionSlug === 'songs';
 
+  if (isKidsLandscape && mode === 'read' && lesson.hasPages) {
+    return (
+      <>
+        <KidsCourseReader
+          book={book}
+          lesson={lesson}
+          initialPage={progress?.lastPage || 0}
+          availableModes={availableModes}
+          activeMode={mode}
+          onSelectMode={setMode}
+          prevLesson={prevLesson}
+          nextLesson={nextLesson}
+          onNavigateLesson={handleNavigateLesson}
+          onWordClick={(word, contextSentence) => setWordQuery({ word, contextSentence })}
+          onProgress={reportProgress}
+        />
+        <WordLookupModal
+          query={wordQuery}
+          bookId={lesson.linkedBookId || undefined}
+          courseMediaId={book.mediaId}
+          courseLessonId={lesson.lessonId}
+          onClose={() => setWordQuery(null)}
+        />
+      </>
+    );
+  }
+
   return (
-    <div className="cl-shell">
-      <header className="cl-topbar">
+    <div className={`cl-shell ${isKidsLandscape ? 'kids-root' : ''}`}>
+      <header className={isKidsLandscape ? 'kids-sub-header' : 'cl-topbar'}>
         <div className="cl-top-left">
-          <Link to={`/courses/${book.mediaId}`} className="btn-secondary btn-sm">
+          <Link to={`/courses/${book.mediaId}`} className={isKidsLandscape ? 'kids-back-btn' : 'btn-secondary btn-sm'}>
             <ArrowLeftIcon size={16} />
             <span>目录</span>
           </Link>
           <div className="cl-title-wrap">
             <span className="cl-title">{String(lesson.seq).padStart(2, '0')}. {lesson.title}</span>
-            <span className="cl-sub">{book.title}</span>
+            {!isKidsLandscape && <span className="cl-sub">{book.title}</span>}
           </div>
         </div>
 

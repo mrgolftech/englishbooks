@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import CourseImg from '../components/CourseImg';
 import { ArrowLeftIcon } from '../components/Icons';
+import { useViewport } from '../hooks/useViewport';
 
 export default function CourseCollection() {
   const { slug } = useParams();
+  const { isKidsLandscape } = useViewport();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -42,6 +44,15 @@ export default function CourseCollection() {
   }
 
   const { collection, books } = data;
+
+  if (isKidsLandscape) {
+    return (
+      <Navigate
+        to={`/courses?section=${encodeURIComponent(collection.sectionSlug)}&col=${encodeURIComponent(collection.slug)}`}
+        replace
+      />
+    );
+  }
 
   return (
     <div className="page-wrap">

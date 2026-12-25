@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>趣听绘本</title>
+  <style>
+    :root { --bg: #fff6cc; --card: #ffffff; --fg: #1b2434; --muted: #66758c; --accent: #1e78ff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #16161a; --card: #1f2432; --fg: #eef3fb; --muted: #98a6bd; --accent: #4d9aff; }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: var(--bg); color: var(--fg); font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif; overscroll-behavior: none; }
+    body { display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .card { display: flex; align-items: center; gap: 22px; background: var(--card); border-radius: 22px; padding: 24px 28px; box-shadow: 0 12px 32px rgba(24, 54, 108, 0.14); max-width: 520px; width: 100%; }
+    .mark { width: 68px; height: 68px; border-radius: 18px; background: linear-gradient(135deg, #ff9f43, #ff6b2b); display: grid; place-items: center; flex-shrink: 0; }
+    h1 { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+    p { font-size: 13.5px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+    button { height: 40px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
+    button:active { opacity: 0.85; transform: scale(0.98); }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="mark">
+      <svg width="38" height="38" viewBox="0 0 64 64" fill="none">
+        <path d="M12 22c0-3 2.5-5 5.5-5H29c2.5 0 3 1.8 3 3.5V48c-2-1.8-4.5-2.5-7.5-2.5H17.5c-3 0-5.5-2-5.5-5V22Z" fill="#fff"/>
+        <path d="M52 22c0-3-2.5-5-5.5-5H35c-2.5 0-3 1.8-3 3.5V48c2-1.8 4.5-2.5 7.5-2.5h7c3 0 5.5-2 5.5-5V22Z" fill="#fff" fill-opacity="0.9"/>
+      </svg>
+    </div>
+    <div>
+      <h1>暂时无法连接到服务器</h1>
+      <p>请检查手机或平板网络状态后，点击下方按钮重新进入趣听绘本</p>
+      <button type="button" onclick="window.LittleReadNative ? window.LittleReadNative.reloadApp() : location.reload()">重新连接</button>
+    </div>
+  </div>
+</body>
+</html>

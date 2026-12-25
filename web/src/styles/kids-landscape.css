@@ -1,0 +1,1683 @@
+/* Native WebView anti-giveaway selection & overscroll lock */
+html.is-native-app,
+html.is-native-app body {
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html.is-native-app input,
+html.is-native-app textarea,
+html.is-native-app [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+@media (pointer: coarse) {
+  img {
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* Kids Landscape Theme Tokens */
+.kids-root {
+  --kids-home-bg: linear-gradient(155deg, #fff7cc 0%, #fff2b2 55%, #ffeda0 100%);
+  --kids-page-bg: linear-gradient(165deg, #e9f3ff 0%, #f5f9ff 52%, #ffffff 100%);
+  --kids-surface: #ffffff;
+  --kids-surface-soft: rgba(255, 255, 255, 0.72);
+  --kids-panel-cream: rgba(255, 252, 236, 0.84);
+  --kids-border: rgba(30, 120, 255, 0.12);
+  --kids-shadow: 0 4px 16px rgba(32, 68, 128, 0.08);
+  --kids-blue: #1e78ff;
+  --kids-blue-soft: #eaf2ff;
+  --kids-blue-deep: #1558c0;
+  --kids-ribbon: linear-gradient(180deg, #5e9bff 0%, #3d82ff 100%);
+  --kids-ink: #1b2434;
+  --kids-muted: #66758c;
+  min-height: 100dvh;
+  width: 100%;
+  color: var(--kids-ink);
+  background: var(--kids-page-bg);
+}
+
+[data-theme="dark"] .kids-root {
+  --kids-home-bg: linear-gradient(155deg, #1b1914 0%, #16171d 55%, #12141a 100%);
+  --kids-page-bg: linear-gradient(165deg, #101622 0%, #141b28 60%, #11151f 100%);
+  --kids-surface: #1c2230;
+  --kids-surface-soft: rgba(28, 34, 48, 0.82);
+  --kids-panel-cream: rgba(30, 34, 46, 0.78);
+  --kids-border: rgba(120, 165, 255, 0.18);
+  --kids-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
+  --kids-blue: #4d9aff;
+  --kids-blue-soft: rgba(77, 154, 255, 0.18);
+  --kids-blue-deep: #7cb4ff;
+  --kids-ribbon: linear-gradient(180deg, #3c7be6 0%, #275ec2 100%);
+  --kids-ink: #eef3fb;
+  --kids-muted: #98a6bd;
+}
+
+.kids-shell-subpage {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+.kids-sub-header {
+  height: 50px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--kids-surface-soft);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--kids-border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.kids-sub-body {
+  flex: 1;
+  padding: 12px 18px 20px;
+  overflow-y: auto;
+}
+
+.kids-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--kids-border);
+  background: var(--kids-surface);
+  color: var(--kids-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* ===== 1. Kids Landscape Home (Warm Cream-Yellow Dashboard) ===== */
+.kids-home {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--kids-home-bg);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  overflow: hidden;
+}
+
+.kids-home-top {
+  flex: 0 0 auto;
+  height: 62px;
+  padding: 6px 18px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kids-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 16px 5px 6px;
+  border-radius: 999px;
+  background: var(--kids-surface);
+  box-shadow: var(--kids-shadow);
+}
+
+.kids-brand-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.kids-brand-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kids-brand-name {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.kids-brand-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--kids-blue);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.kids-top-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.kids-top-shortcuts::-webkit-scrollbar {
+  display: none;
+}
+
+.kids-shortcut-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 52px;
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  color: var(--kids-ink);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.kids-shortcut-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+}
+
+.kids-gallery {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  padding: 6px 18px 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.kids-gallery::-webkit-scrollbar {
+  display: none;
+}
+
+.kids-profile-col {
+  flex: 0 0 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scroll-snap-align: start;
+}
+
+.kids-profile-card {
+  flex: 1;
+  min-height: 0;
+  background: var(--kids-surface);
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: var(--kids-shadow);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.kids-profile-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kids-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffd17a 0%, #ff9352 100%);
+  color: #fff;
+  font-weight: 800;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.kids-profile-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--kids-blue-soft);
+  color: var(--kids-blue);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.kids-profile-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-top: 8px;
+  border-top: 1px dashed var(--kids-border);
+  text-align: center;
+}
+
+.kids-stat-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.kids-stat-val {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--kids-ink);
+}
+
+.kids-stat-lbl {
+  font-size: 10px;
+  color: var(--kids-muted);
+}
+
+.kids-quick-grid {
+  flex: 1;
+  min-height: 0;
+  background: var(--kids-surface);
+  border-radius: 18px;
+  padding: 10px;
+  box-shadow: var(--kids-shadow);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kids-quick-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 12px;
+  background: var(--kids-blue-soft);
+  color: var(--kids-ink);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px;
+  min-height: 44px;
+}
+
+/* Blue vertical ribbon section container */
+.kids-ribbon-box {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  background: var(--kids-panel-cream);
+  border-radius: 20px;
+  padding: 10px 12px 10px 30px;
+  box-shadow: var(--kids-shadow);
+  scroll-snap-align: start;
+}
+
+.kids-ribbon {
+  position: absolute;
+  left: -8px;
+  top: 10px;
+  width: 30px;
+  padding: 12px 4px 10px;
+  border-radius: 10px;
+  background: var(--kids-ribbon);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 1px;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(30, 120, 255, 0.28);
+  z-index: 2;
+}
+
+.kids-ribbon::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  right: 5px;
+  width: 7px;
+  height: 12px;
+  border: 2px solid #ffd56b;
+  border-radius: 6px;
+}
+
+.kids-home-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-auto-columns: 148px;
+  gap: 10px;
+}
+
+.kids-home-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--kids-surface);
+  box-shadow: 0 2px 8px rgba(24, 48, 92, 0.08);
+  min-height: 0;
+}
+
+.kids-home-card-media {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--kids-blue-soft);
+  overflow: hidden;
+}
+
+.kids-home-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kids-home-card-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(20, 28, 44, 0.72);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.kids-home-card-title {
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--kids-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-home-card.tall {
+  grid-row: 1 / span 2;
+}
+
+.kids-home-hero-art {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #fff;
+  padding: 8px;
+  text-align: center;
+}
+
+.kids-view-all-strip {
+  flex: 0 0 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 14px;
+  color: var(--kids-ink);
+  font-size: 12px;
+  font-weight: 700;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 2px;
+}
+
+.kids-view-all-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--kids-blue);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  writing-mode: horizontal-tb;
+}
+
+/* ===== 2. Category Shelf (Left Sidebar + Right 4-col Grid) ===== */
+.kids-shelf-page {
+  height: 100dvh;
+  display: flex;
+  background: var(--kids-page-bg);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  overflow: hidden;
+}
+
+.kids-shelf-left {
+  flex: 0 0 180px;
+  background: var(--kids-surface);
+  border-top-right-radius: 22px;
+  border-bottom-right-radius: 22px;
+  box-shadow: var(--kids-shadow);
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px 12px;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.kids-shelf-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--kids-ink);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.kids-shelf-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scrollbar-width: none;
+}
+
+.kids-shelf-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.kids-shelf-nav-item {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--kids-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-shelf-nav-item.active {
+  background: var(--kids-blue-soft);
+  color: var(--kids-blue);
+  font-weight: 800;
+}
+
+.kids-shelf-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 18px 14px;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.kids-shelf-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.kids-shelf-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-pill-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.kids-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--kids-border);
+  background: var(--kids-surface);
+  color: var(--kids-ink);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(30, 75, 145, 0.06);
+  white-space: nowrap;
+}
+
+.kids-pill-btn.active {
+  background: var(--kids-blue);
+  border-color: var(--kids-blue);
+  color: #fff;
+}
+
+.kids-pill-btn.icon-only {
+  width: 40px;
+  padding: 0;
+  justify-content: center;
+}
+
+.kids-shelf-grid-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.kids-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding-bottom: 12px;
+}
+
+.kids-book-tile {
+  display: flex;
+  flex-direction: column;
+  background: var(--kids-surface);
+  border-radius: 16px;
+  padding: 8px 8px 10px;
+  box-shadow: var(--kids-shadow);
+  gap: 8px;
+}
+
+.kids-book-cover-box {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--kids-blue-soft);
+}
+
+.kids-book-cover-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kids-corner-tag {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 2px 8px;
+  border-top-left-radius: 10px;
+  background: linear-gradient(135deg, #4f94ff 0%, #1e78ff 100%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.kids-book-tile-title {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ===== 3. Book Lessons Horizontal Cards + Unit Tabs ===== */
+.kids-book-page {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--kids-page-bg);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  overflow: hidden;
+}
+
+.kids-book-top {
+  flex: 0 0 auto;
+  height: 56px;
+  padding: 6px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kids-book-left-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kids-book-left-title h1 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-unit-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 18px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.kids-unit-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.kids-unit-pill {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1px solid var(--kids-border);
+  background: var(--kids-surface);
+  color: var(--kids-ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.kids-unit-pill.active {
+  background: var(--kids-blue);
+  border-color: var(--kids-blue);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(30, 120, 255, 0.28);
+}
+
+.kids-lesson-strip {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 18px 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.kids-lesson-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.kids-lesson-card {
+  position: relative;
+  flex: 0 0 256px;
+  height: min(100%, 300px);
+  background: var(--kids-surface);
+  border-radius: 20px;
+  padding: 10px 10px 12px;
+  box-shadow: var(--kids-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scroll-snap-align: start;
+}
+
+.kids-lesson-seq {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--kids-surface);
+  color: var(--kids-ink);
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  z-index: 2;
+}
+
+.kids-lesson-cover-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--kids-blue-soft);
+}
+
+.kids-lesson-cover-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kids-lesson-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-lesson-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.kids-act-btn {
+  position: relative;
+  min-height: 38px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--kids-blue-soft);
+  color: var(--kids-blue-deep);
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.kids-act-done {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: var(--kids-blue);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+/* ===== 4. Centered Search Modal ===== */
+.kids-modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 22, 36, 0.48);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.kids-search-modal {
+  width: min(460px, 100%);
+  max-height: calc(100dvh - 32px);
+  background: var(--kids-surface);
+  border-radius: 22px;
+  padding: 18px 20px;
+  box-shadow: 0 18px 48px rgba(10, 20, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: hidden;
+}
+
+.kids-modal-head {
+  position: relative;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.kids-modal-close {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--kids-muted);
+  display: grid;
+  place-items: center;
+}
+
+.kids-search-bar {
+  display: flex;
+  gap: 8px;
+}
+
+.kids-search-scope {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--kids-border);
+  background: var(--kids-blue-soft);
+  color: var(--kids-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.kids-search-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--kids-border);
+  background: var(--kids-blue-soft);
+  color: var(--kids-ink);
+  font-size: 14px;
+}
+
+.kids-modal-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kids-btn-cancel {
+  min-height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: var(--kids-blue-soft);
+  color: var(--kids-blue);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.kids-btn-confirm {
+  min-height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: var(--kids-blue);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.kids-search-results {
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kids-search-hit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--kids-blue-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-height: 450px) {
+  .kids-home-top { height: 52px; }
+  .kids-brand-logo { width: 32px; height: 32px; }
+  .kids-shortcut-ico { width: 26px; height: 26px; border-radius: 8px; }
+  .kids-profile-col { flex-basis: 204px; gap: 8px; }
+  .kids-home-grid { grid-auto-columns: 132px; gap: 8px; }
+  .kids-shelf-left { flex-basis: 156px; }
+  .kids-shelf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .kids-lesson-card { flex-basis: 236px; height: 100%; }
+}
+
+@media (min-width: 960px) and (min-height: 580px) {
+  .kids-gallery { align-items: center; }
+  .kids-profile-col { flex-basis: 268px; height: min(100%, 468px); }
+  .kids-ribbon-box { height: min(100%, 468px); padding: 14px 16px 14px 34px; }
+  .kids-home-grid { grid-auto-columns: 200px; gap: 14px; }
+  .kids-shelf-left { flex-basis: 212px; }
+  .kids-shelf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .kids-lesson-card { flex-basis: 292px; height: min(100%, 396px); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kids-home-card:hover,
+  .kids-book-tile:hover,
+  .kids-lesson-card:hover {
+    transform: translateY(-2px);
+    transition: transform 0.15s ease;
+  }
+  .kids-pill-btn:hover,
+  .kids-unit-pill:hover,
+  .kids-act-btn:hover {
+    filter: brightness(0.97);
+  }
+}
+
+/* ===== 5. Fullscreen Immersive Landscape Reader (Phase L2) ===== */
+.kids-reader-shell {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--kids-page-bg);
+  color: var(--kids-ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.kids-reader-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+.kids-reader-img-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, calc(100dvh * var(--img-ar, 1.3333)));
+  max-height: 100%;
+  aspect-ratio: var(--img-ar, auto);
+}
+
+.kids-reader-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.kids-flip-zone {
+  position: absolute;
+  top: 66px;
+  bottom: 66px;
+  width: 11%;
+  min-width: 44px;
+  max-width: 96px;
+  border: none;
+  background: transparent;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(30, 120, 255, 0.55);
+}
+
+.kids-flip-zone.prev { left: 0; }
+.kids-flip-zone.next { right: 0; }
+.kids-flip-zone:disabled { pointer-events: none; opacity: 0; }
+
+.kids-corner-tl,
+.kids-corner-tr,
+.kids-corner-bl,
+.kids-corner-br {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kids-corner-tl {
+  top: max(10px, env(safe-area-inset-top, 10px));
+  left: max(12px, env(safe-area-inset-left, 12px));
+}
+
+.kids-corner-tr {
+  top: max(10px, env(safe-area-inset-top, 10px));
+  right: max(12px, env(safe-area-inset-right, 12px));
+}
+
+.kids-corner-bl {
+  bottom: max(10px, env(safe-area-inset-bottom, 10px));
+  left: max(12px, env(safe-area-inset-left, 12px));
+}
+
+.kids-corner-br {
+  bottom: max(10px, env(safe-area-inset-bottom, 10px));
+  right: max(12px, env(safe-area-inset-right, 12px));
+}
+
+.kids-float-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--kids-border);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--kids-blue);
+  box-shadow: 0 4px 12px rgba(24, 54, 108, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+[data-theme="dark"] .kids-float-circle,
+[data-theme="dark"] .kids-float-tile,
+[data-theme="dark"] .kids-mode-group,
+[data-theme="dark"] .kids-hint-toggle {
+  background: rgba(28, 34, 48, 0.92);
+  border-color: rgba(120, 165, 255, 0.25);
+}
+
+.kids-mode-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(8px);
+}
+
+.kids-mode-tile {
+  min-width: 44px;
+  height: 44px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  background: var(--kids-surface);
+  color: var(--kids-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(18, 42, 84, 0.1);
+}
+
+.kids-mode-tile.active {
+  border-color: var(--kids-blue);
+  color: var(--kids-blue);
+}
+
+.kids-float-tile {
+  min-width: 46px;
+  height: 48px;
+  padding: 3px 7px;
+  border-radius: 12px;
+  border: 1px solid var(--kids-border);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--kids-blue);
+  box-shadow: 0 4px 12px rgba(24, 54, 108, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.kids-float-tile.primary {
+  background: linear-gradient(180deg, #3b95ff 0%, #1e78ff 100%);
+  border-color: transparent;
+  color: #fff;
+}
+
+.kids-page-indicator {
+  position: absolute;
+  bottom: max(8px, env(safe-area-inset-bottom, 8px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--kids-ink);
+  font-size: 12px;
+  font-weight: 800;
+  backdrop-filter: blur(6px);
+}
+
+[data-theme="dark"] .kids-page-indicator {
+  background: rgba(20, 26, 38, 0.78);
+}
+
+.kids-hint-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--kids-border);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--kids-blue);
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(24, 54, 108, 0.16);
+}
+
+.kids-hint-drawer {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right, 12px));
+  bottom: max(10px, env(safe-area-inset-bottom, 10px));
+  left: max(122px, env(safe-area-inset-left, 122px));
+  max-width: 720px;
+  margin-left: auto;
+  z-index: 25;
+  background: var(--kids-surface);
+  border: 1px solid var(--kids-border);
+  border-radius: 18px;
+  padding: 12px 16px 14px;
+  box-shadow: 0 10px 30px rgba(15, 34, 68, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kids-hint-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kids-hint-en {
+  font-family: var(--font-en);
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--kids-ink);
+  flex: 1;
+}
+
+.kids-hint-en.size-sm { font-size: 15px; }
+.kids-hint-en.size-md { font-size: 18px; }
+.kids-hint-en.size-lg { font-size: 22px; }
+
+.kids-hint-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kids-hint-zh {
+  font-size: 13px;
+  color: var(--kids-muted);
+  line-height: 1.4;
+}
+
+.kids-zh-btn {
+  flex-shrink: 0;
+  min-width: 38px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1.5px solid var(--kids-blue);
+  background: var(--kids-blue-soft);
+  color: var(--kids-blue);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.kids-zh-btn.active {
+  background: var(--kids-blue);
+  color: #fff;
+}
+
+/* ===== 6. Reader Settings Modal & TOC Drawer ===== */
+.kids-settings-modal {
+  width: min(560px, 94vw);
+  max-height: calc(100dvh - 20px);
+  overflow-y: auto;
+  background: var(--kids-surface);
+  border-radius: 22px;
+  padding: 16px 22px 18px;
+  box-shadow: 0 20px 54px rgba(10, 22, 46, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kids-mode-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.kids-mode-card {
+  position: relative;
+  border-radius: 12px;
+  border: 2px solid var(--kids-border);
+  background: var(--kids-blue-soft);
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+}
+
+.kids-mode-card.active {
+  border-color: var(--kids-blue);
+  box-shadow: 0 4px 12px rgba(30, 120, 255, 0.22);
+}
+
+.kids-mode-thumb {
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--kids-ink);
+  padding: 6px;
+}
+
+.kids-mode-card-lbl {
+  padding: 5px 6px;
+  background: rgba(20, 32, 56, 0.62);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.kids-mode-card.active .kids-mode-card-lbl {
+  background: var(--kids-blue);
+}
+
+.kids-mode-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--kids-blue);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+}
+
+.kids-set-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.kids-set-label {
+  flex: 0 0 76px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--kids-ink);
+}
+
+.kids-rate-track {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  align-items: center;
+}
+
+.kids-rate-step {
+  border: none;
+  background: transparent;
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--kids-muted);
+}
+
+.kids-rate-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--kids-border);
+  border: 2px solid transparent;
+}
+
+.kids-rate-step.active {
+  color: var(--kids-blue);
+}
+
+.kids-rate-step.active .kids-rate-dot {
+  width: 18px;
+  height: 18px;
+  background: var(--kids-blue);
+  border-color: var(--kids-surface);
+  box-shadow: 0 0 0 2px var(--kids-blue);
+}
+
+.kids-font-pills {
+  display: flex;
+  gap: 10px;
+}
+
+.kids-font-pill {
+  min-width: 72px;
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background: var(--kids-blue-soft);
+  color: var(--kids-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.kids-font-pill.active {
+  border-color: var(--kids-blue);
+  background: var(--kids-surface);
+  color: var(--kids-blue);
+}
+
+.kids-switch {
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  border: none;
+  background: var(--kids-border);
+  position: relative;
+  transition: background 0.15s ease;
+}
+
+.kids-switch.on {
+  background: var(--kids-blue);
+}
+
+.kids-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+
+.kids-switch.on::after {
+  transform: translateX(20px);
+}
+
+.kids-toc-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(300px, 78vw);
+  z-index: 65;
+  background: var(--kids-surface);
+  box-shadow: 12px 0 32px rgba(10, 22, 46, 0.25);
+  padding: 14px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kids-toc-grid {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-content: start;
+}
+
+.kids-toc-item {
+  border-radius: 10px;
+  border: 1.5px solid var(--kids-border);
+  background: var(--kids-blue-soft);
+  padding: 8px 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--kids-ink);
+}
+
+.kids-toc-item.active {
+  border-color: var(--kids-blue);
+  background: var(--kids-blue);
+  color: #fff;
+}
+
+@media (max-height: 430px) {
+  .kids-mode-thumb { height: 48px; }
+  .kids-settings-modal { gap: 10px; padding: 12px 18px 14px; }
+  .kids-hint-drawer { padding: 10px 14px; }
+}
+
+/* ===== 7. Phase L3: Word Picker, 2x2 Quiz & Voice Recorder ===== */
+.kids-vocab-page {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--kids-page-bg);
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  overflow: hidden;
+}
+
+.kids-vocab-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 14px;
+  padding: 4px 18px 14px;
+  overflow: hidden;
+}
+
+.kids-vocab-left {
+  flex: 0 0 168px;
+  background: var(--kids-surface);
+  border-radius: 18px;
+  padding: 10px 8px;
+  box-shadow: var(--kids-shadow);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kids-vocab-right {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 2px;
+}
+
+.kids-word-group {
+  background: var(--kids-surface);
+  border-radius: 18px;
+  padding: 12px 16px;
+  box-shadow: var(--kids-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kids-word-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kids-word-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kids-word-pill {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  background: var(--kids-blue-soft);
+  color: var(--kids-ink);
+  font-family: var(--font-en);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.kids-word-pill.selected {
+  border-color: var(--kids-blue);
+  background: rgba(30, 120, 255, 0.14);
+  color: var(--kids-blue);
+}
+
+.kids-quiz-stage {
+  flex: 1;
+  min-height: 0;
+  max-width: 780px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 4px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+}
+
+.kids-quiz-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.kids-quiz-pic {
+  width: 112px;
+  height: 112px;
+  border-radius: 18px;
+  object-fit: contain;
+  background: var(--kids-surface);
+  padding: 6px;
+  box-shadow: var(--kids-shadow);
+  flex-shrink: 0;
+}
+
+.kids-quiz-word-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kids-quiz-word {
+  margin: 0;
+  font-family: var(--font-en);
+  font-size: 32px;
+  font-weight: 800;
+}
+
+.kids-quiz-sample {
+  margin: 6px 0 0;
+  color: var(--kids-blue);
+  font-family: var(--font-en);
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kids-quiz-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kids-choice-btn {
+  min-height: 58px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  background: var(--kids-surface);
+  color: var(--kids-ink);
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: var(--kids-shadow);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.kids-choice-btn.correct {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.kids-choice-btn.wrong {
+  border-color: #dc2626;
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
+}
+
+.kids-rec-bar {
+  position: absolute;
+  bottom: max(54px, env(safe-area-inset-bottom, 54px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  background: var(--kids-surface);
+  border: 1px solid var(--kids-border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  box-shadow: 0 10px 28px rgba(15, 34, 68, 0.22);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 92vw;
+}

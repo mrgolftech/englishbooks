@@ -20,6 +20,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { useViewport } from '../hooks/useViewport';
+import KidsLandscapeShell from './KidsLandscapeShell';
 import './AppShell.css';
 
 const PHONE_SUBPAGE_TITLES = {
@@ -45,7 +46,7 @@ function resolvePhoneSubpage(pathname) {
 export default function AppShell() {
   const { user, isAdmin, preferences, updatePreferences, logout, evictionNotice, dismissEvictionNotice } = useAuth();
   const pwa = usePwaInstall();
-  const { isPhone, isTablet } = useViewport();
+  const { isPhone, isTablet, isKidsLandscape, isNativeApp } = useViewport();
   const location = useLocation();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(isTablet);
@@ -54,6 +55,10 @@ export default function AppShell() {
     if (isTablet) setCollapsed(true);
     else if (!isPhone) setCollapsed(false);
   }, [isTablet, isPhone]);
+
+  if (isKidsLandscape) {
+    return <KidsLandscapeShell />;
+  }
 
   const isDark = preferences.theme === 'dark';
   const toggleTheme = () => {
@@ -132,7 +137,7 @@ export default function AppShell() {
           </nav>
 
           <div className="sidebar-footer">
-            {pwa.canPrompt && (
+            {pwa.canPrompt && !isNativeApp && (
               <button
                 type="button"
                 className="icon-btn"

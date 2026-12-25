@@ -1,13 +1,15 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AppShell from './layouts/AppShell';
+import { notifyNativeAppReady } from './lib/native';
 
 const Admin = lazy(() => import('./pages/Admin'));
 const Bookshelf = lazy(() => import('./pages/Bookshelf'));
 const CourseBook = lazy(() => import('./pages/CourseBook'));
 const CourseCollection = lazy(() => import('./pages/CourseCollection'));
 const CourseLesson = lazy(() => import('./pages/CourseLesson'));
+const CourseWordsTrainer = lazy(() => import('./pages/CourseWordsTrainer'));
 const Courses = lazy(() => import('./pages/Courses'));
 const Favorites = lazy(() => import('./pages/Favorites'));
 const Login = lazy(() => import('./pages/Login'));
@@ -54,6 +56,7 @@ function AppRoutes() {
         <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
         <Route path="/register" element={<PublicOnly><Register /></PublicOnly>} />
         <Route path="/read/:bookId" element={<RequireAuth><Reader /></RequireAuth>} />
+        <Route path="/courses/:mediaId/words" element={<RequireAuth><CourseWordsTrainer /></RequireAuth>} />
         <Route path="/courses/:mediaId/lessons/:lessonId" element={<RequireAuth><CourseLesson /></RequireAuth>} />
         <Route path="/" element={<RequireAuth><AppShell /></RequireAuth>}>
           <Route index element={<Navigate to="/courses" replace />} />
@@ -76,6 +79,17 @@ function AppRoutes() {
 }
 
 export default function App() {
+  useEffect(() => {
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => notifyNativeAppReady());
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, []);
+
   return (
     <BrowserRouter>
       <AuthProvider>

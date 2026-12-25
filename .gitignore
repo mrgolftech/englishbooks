@@ -12,3 +12,7 @@ media/
 test/*.cjs
 .DS_Store
 Thumbs.db
+android/.gradle/
+android/build/
+android/app/build/
+release-apk/

@@ -105,6 +105,11 @@ describe('Phase C1 Courses API & Media Resolver Suite', () => {
     assert.equal(gk.status, 200);
     assert.equal(gk.data.lessons.length, 70);
 
+    const pwWords = await api('GET', '/api/courses/books/54722214/words', { token: adminToken });
+    assert.equal(pwWords.status, 200);
+    assert.ok(pwWords.data.lessons.length > 0);
+    assert.ok(pwWords.data.distractorPool.length >= 20);
+
     const firstLessonId = gk.data.lessons[0].lessonId;
     const detail = await api('GET', `/api/courses/lessons/${firstLessonId}`, { token: adminToken });
     assert.equal(detail.status, 200);

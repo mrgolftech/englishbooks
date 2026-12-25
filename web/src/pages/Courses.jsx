@@ -3,6 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../api/client';
 import CourseImg from '../components/CourseImg';
 import { CloseIcon, SearchIcon } from '../components/Icons';
+import KidsCategoryShelf from '../components/kids/KidsCategoryShelf';
+import KidsCoursesHome from '../components/kids/KidsCoursesHome';
+import { useViewport } from '../hooks/useViewport';
 
 const INTENSIVE_SECTION_SLUG = 'intensive-books';
 
@@ -27,8 +30,11 @@ const ROLE_OPTIONS = [
 ];
 
 export default function Courses() {
+  const { isKidsLandscape } = useViewport();
   const [searchParams, setSearchParams] = useSearchParams();
-  const section = searchParams.get('section') || 'all';
+  const rawSection = searchParams.get('section') || '';
+  const section = rawSection || 'all';
+  const colParam = searchParams.get('col') || '';
   const age = searchParams.get('age') || 'all';
   const role = searchParams.get('role') || 'all';
   const q = searchParams.get('q') || '';
@@ -36,6 +42,7 @@ export default function Courses() {
   const [searchInput, setSearchInput] = useState(q);
   const [overview, setOverview] = useState(null);
   const [intensiveSeries, setIntensiveSeries] = useState([]);
+  const [allKidsCollections, setAllKidsCollections] = useState([]);
   const [collections, setCollections] = useState([]);
   const [searchHits, setSearchHits] = useState([]);
   const [bookSearchHits, setBookSearchHits] = useState([]);
@@ -70,11 +77,13 @@ export default function Courses() {
     Promise.all([
       apiFetch('/api/courses/overview'),
       apiFetch('/api/series').catch(() => ({ series: [] })),
+      apiFetch('/api/courses/collections').catch(() => ({ items: [] })),
     ])
-      .then(([ovRes, seriesRes]) => {
+      .then(([ovRes, seriesRes, allColRes]) => {
         if (!active) return;
         setOverview(ovRes);
         setIntensiveSeries(seriesRes?.series || []);
+        setAllKidsCollections(allColRes?.items || []);
       })
       .catch((err) => {
         if (active) setError(err?.message || '加载课程概览失败');
@@ -200,6 +209,27 @@ export default function Courses() {
     { slug: 'phonics', label: '拼 · 解码', target: 5, mins: Math.round(todayLoop.phonicsSec / 60) },
     { slug: 'dubbing', label: '说 · 配音', target: 5, mins: Math.round(todayLoop.speakSec / 60) },
   ];
+
+  if (isKidsLandscape) {
+    if (rawSection && rawSection !== 'all') {
+      return (
+        <KidsCategoryShelf
+          sectionSlug={rawSection}
+          initialColSlug={colParam}
+          allCollections={allKidsCollections}
+          intensiveSeries={intensiveSeries}
+          onSelectCol={(slug) => updateQuery({ section: rawSection, col: slug })}
+        />
+      );
+    }
+    return (
+      <KidsCoursesHome
+        overview={overview}
+        intensiveSeries={intensiveSeries}
+        allCollections={allKidsCollections}
+      />
+    );
+  }
 
   return (
     <div className="page-wrap">

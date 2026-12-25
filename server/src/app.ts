@@ -80,6 +80,7 @@ export function createApp(options: CreateAppOptions): express.Express {
   app.use('/api/*', notFoundHandler);
   app.use('/media/*', notFoundHandler);
   app.use('/course-media/*', notFoundHandler);
+  app.use('/__littleread_offline__/*', notFoundHandler);
 
   const shouldServeSpa =
     options.serveWebDist ?? (config.nodeEnv === 'production' && fs.existsSync(path.join(webDistDir, 'index.html')));
@@ -90,7 +91,12 @@ export function createApp(options: CreateAppOptions): express.Express {
       express.static(webDistDir, {
         maxAge: '1h',
         setHeaders: (res, filePath) => {
-          if (filePath.endsWith('index.html') || filePath.endsWith('sw.js') || filePath.endsWith('site.webmanifest')) {
+          if (
+            filePath.endsWith('index.html') ||
+            filePath.endsWith('sw.js') ||
+            filePath.endsWith('site.webmanifest') ||
+            filePath.endsWith('app-shell-manifest.json')
+          ) {
             res.setHeader('Cache-Control', 'no-cache');
           }
         },

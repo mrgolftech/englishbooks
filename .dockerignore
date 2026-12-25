@@ -9,6 +9,8 @@ Thumbs.db
 media/
 data/
 docs/
+appui/
+android/
 test/
 process.md
 node_modules/

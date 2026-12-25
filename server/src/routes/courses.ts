@@ -417,6 +417,93 @@ export function createCoursesRouter(): Router {
   );
 
   router.get(
+    '/books/:mediaId/words',
+    asyncHandler((req, res) => {
+      const cdb = requireCoursesDb(req.coursesDb);
+      const mediaId = String(req.params.mediaId || '').trim();
+      const mode = getCourseMediaMode(req.db);
+      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+
+      const book = cdb
+        .prepare('SELECT media_id, title, section_slug, collection_slug FROM course_books WHERE media_id = ?')
+        .get(mediaId) as Record<string, any> | undefined;
+      if (!book) throw new AppError(404, 'COURSE_BOOK_NOT_FOUND', '课程书籍不存在');
+
+      const chapters = cdb
+        .prepare('SELECT chapter_id, seq, title, lesson_count FROM course_chapters WHERE media_id = ? ORDER BY seq')
+        .all(mediaId) as Array<Record<string, any>>;
+
+      const rows = cdb
+        .prepare(
+          `SELECT l.lesson_id, l.chapter_id, l.seq, l.title, p.words_json
+           FROM course_lessons l
+           JOIN course_lesson_payloads p ON p.lesson_id = l.lesson_id
+           WHERE l.media_id = ? AND l.word_count > 0
+           ORDER BY l.seq`
+        )
+        .all(mediaId) as Array<Record<string, any>>;
+
+      const seenChinese = new Map<string, string>();
+      const lessons = rows
+        .map((r) => {
+          const words = parseJsonArr<any>(r.words_json)
+            .filter((w) => w && w.word && w.chinese)
+            .map((w) => {
+              const zh = String(w.chinese || '').replace(/\r?\n+/g, '；').trim();
+              if (zh) seenChinese.set(String(w.word).toLowerCase(), zh);
+              return {
+                word: String(w.word).trim(),
+                phonetic: w.phonetic || '',
+                chinese: zh,
+                sample: w.sample || '',
+                sampleCn: w.sampleCn || '',
+                audio: resolveCourseMedia(w.audioLocal, w.audioCdn, mode, localOk),
+                sampleAudio: resolveCourseMedia(w.sampleAudioLocal, w.sampleAudioCdn, mode, localOk),
+                picture: resolveCourseMedia(w.pictureLocal, w.pictureCdn, mode, localOk),
+              };
+            });
+          return {
+            lessonId: r.lesson_id,
+            chapterId: r.chapter_id || '',
+            seq: r.seq,
+            title: r.title,
+            words,
+          };
+        })
+        .filter((l) => l.words.length > 0);
+
+      if (seenChinese.size < 20) {
+        const extra = cdb
+          .prepare("SELECT word, chinese FROM course_words_dict WHERE chinese != '' LIMIT 40")
+          .all() as Array<{ word: string; chinese: string }>;
+        for (const e of extra) {
+          const k = String(e.word || '').toLowerCase();
+          if (k && !seenChinese.has(k)) {
+            seenChinese.set(k, String(e.chinese || '').replace(/\r?\n+/g, '；').trim());
+          }
+        }
+      }
+
+      res.json({
+        book: {
+          mediaId: book.media_id,
+          title: book.title,
+          sectionSlug: book.section_slug,
+          collectionSlug: book.collection_slug,
+        },
+        chapters: chapters.map((c) => ({
+          chapterId: c.chapter_id,
+          seq: c.seq,
+          title: c.title,
+          lessonCount: c.lesson_count,
+        })),
+        lessons,
+        distractorPool: Array.from(seenChinese.entries()).map(([word, chinese]) => ({ word, chinese })),
+      });
+    })
+  );
+
+  router.get(
     '/lessons/:lessonId',
     asyncHandler((req, res) => {
       const cdb = requireCoursesDb(req.coursesDb);
