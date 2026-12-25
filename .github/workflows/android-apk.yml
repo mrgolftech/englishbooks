@@ -56,6 +56,13 @@ jobs:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
           APP_URL="${INPUT_URL:-${SECRET_URL:-$VAR_URL}}"
+          if [ -z "$APP_URL" ] && [ -f docs/DEPLOYMENT.md ]; then
+            DOC_HOST="$(grep -oE '[a-z0-9-]+\.[a-z0-9-]+\.xyz' docs/DEPLOYMENT.md | head -n 1 || true)"
+            if [ -n "$DOC_HOST" ]; then
+              APP_URL="https://${DOC_HOST}"
+              echo "::notice::LITTLEREAD_APP_URL secret not set yet; resolved target host from docs/DEPLOYMENT.md"
+            fi
+          fi
           if [ -z "$APP_URL" ]; then
             echo "::error::Missing target URL. Provide workflow_dispatch input 'app_url' or set repository secret/variable LITTLEREAD_APP_URL."
             exit 1
