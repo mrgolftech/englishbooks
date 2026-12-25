@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getCatalog } from '../db/catalogCache';
 import { stmt } from '../db/stmtCache';
 import { requireAuth } from '../middleware/auth';
+import { getCourseMediaMode, isLocalCourseMediaReady, resolveCourseMedia } from '../utils/courseMedia';
 import { AppError, asyncHandler } from '../utils/errors';
 
 function buildCandidateWords(raw: string): string[] {
@@ -51,13 +52,49 @@ export function createDictRouter(): Router {
         }
       }
 
-      let entry = null;
+      let entry: any = null;
       let matchedWord = candidates[0];
       for (const cand of candidates) {
         const hit = catalog.dictByWord.get(cand);
         if (hit) {
-          entry = hit;
+          entry = { ...hit };
           matchedWord = hit.word;
+          break;
+        }
+      }
+
+      if (req.coursesDb && (!entry || !entry.audioPath)) {
+        for (const cand of candidates) {
+          const cw = req.coursesDb
+            .prepare('SELECT * FROM course_words_dict WHERE word = ?')
+            .get(cand) as Record<string, any> | undefined;
+          if (!cw) continue;
+          const mode = getCourseMediaMode(req.db);
+          const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+          const audio = resolveCourseMedia(cw.audio_local, cw.audio_cdn, mode, localOk);
+          const sampleAudio = resolveCourseMedia(cw.sample_audio_local, cw.sample_audio_cdn, mode, localOk);
+          const picture = resolveCourseMedia(cw.picture_local, cw.picture_cdn, mode, localOk);
+          if (!entry) {
+            matchedWord = cw.word;
+            entry = {
+              word: cw.word,
+              head: cw.head || cw.word,
+              ipa: cw.phonetic ? [String(cw.phonetic).replace(/^\[|\]$/g, '')] : [],
+              zh: cw.chinese ? String(cw.chinese).split(/\n+/).map((s) => s.trim()).filter(Boolean) : [],
+              audioPath: '',
+              audioUrl: audio.url,
+              audioFallbackUrl: audio.fallbackUrl,
+              audioKind: 'course',
+              clip: null,
+              sample: cw.sample || '',
+              sampleCn: cw.sample_cn || '',
+              sampleAudio,
+              picture,
+            };
+          } else if (!entry.audioPath && audio.url) {
+            entry.audioUrl = audio.url;
+            entry.audioFallbackUrl = audio.fallbackUrl;
+          }
           break;
         }
       }

@@ -59,9 +59,10 @@ export default function Notebooks() {
     loadNotebooks();
   };
 
-  const playWord = (audioPath) => {
-    if (!audioPath || !audioRef.current) return;
-    audioRef.current.src = mediaUrl(audioPath);
+  const playWord = (it) => {
+    const src = it.audioPath ? mediaUrl(it.audioPath) : it.audioUrl || it.audioFallbackUrl;
+    if (!src || !audioRef.current) return;
+    audioRef.current.src = src;
     audioRef.current.play().catch(() => {});
   };
 
@@ -75,7 +76,10 @@ export default function Notebooks() {
           <h1>生词本</h1>
           <p>点词加入生词本后会自动进入智能复习计划</p>
         </div>
-        <Link to="/review" className="btn-primary">开始间隔复习</Link>
+        <div className="vocab-seg-switch" role="tablist" aria-label="词汇模块切换">
+          <Link to="/notebooks" className="vocab-seg-btn active" role="tab" aria-selected="true">生词本</Link>
+          <Link to="/review" className="vocab-seg-btn" role="tab" aria-selected="false">间隔复习</Link>
+        </div>
       </header>
 
       <div className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -131,8 +135,8 @@ export default function Notebooks() {
                   <strong style={{ fontSize: 18 }}>{it.word}</strong>
                   {it.ipa && <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--text-muted)' }}>/{it.ipa}/</span>}
                 </div>
-                {it.audioPath && (
-                  <button type="button" className="btn-secondary btn-sm" onClick={() => playWord(it.audioPath)} aria-label="播放发音">
+                {(it.audioPath || it.audioUrl) && (
+                  <button type="button" className="btn-secondary btn-sm" onClick={() => playWord(it)} aria-label="播放发音">
                     <VolumeIcon size={15} />
                   </button>
                 )}
@@ -147,6 +151,10 @@ export default function Notebooks() {
                 {it.bookId ? (
                   <Link to={`/read/${it.bookId}${it.pageNo ? `?page=${it.pageNo}` : ''}`} style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 600 }}>
                     出处：{it.bookTitle || it.bookId}{it.pageNo ? ` P${it.pageNo}` : ''}
+                  </Link>
+                ) : it.courseMediaId && it.courseLessonId ? (
+                  <Link to={`/courses/${it.courseMediaId}/lessons/${it.courseLessonId}`} style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 600 }}>
+                    课程：{it.courseBookTitle || '启蒙课程'}{it.courseLessonTitle ? ` · ${it.courseLessonTitle}` : ''}
                   </Link>
                 ) : (
                   <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>自定义录入</span>

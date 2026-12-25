@@ -7,6 +7,7 @@ import {
   ChartIcon,
   CollapseIcon,
   DownloadIcon,
+  GraduationIcon,
   HeartIcon,
   LogoutIcon,
   MoonIcon,
@@ -28,6 +29,19 @@ const PHONE_SUBPAGE_TITLES = {
   '/admin': '管理后台',
 };
 
+function resolvePhoneSubpage(pathname) {
+  if (PHONE_SUBPAGE_TITLES[pathname]) {
+    return { title: PHONE_SUBPAGE_TITLES[pathname], backTo: '/me', inMe: true };
+  }
+  if (pathname.startsWith('/courses/collection/')) {
+    return { title: '课程系列', backTo: '/courses', inMe: false };
+  }
+  if (pathname.startsWith('/courses/') && pathname !== '/courses') {
+    return { title: '课程目录', backTo: -1, inMe: false };
+  }
+  return null;
+}
+
 export default function AppShell() {
   const { user, isAdmin, preferences, updatePreferences, logout, evictionNotice, dismissEvictionNotice } = useAuth();
   const pwa = usePwaInstall();
@@ -47,7 +61,8 @@ export default function AppShell() {
   };
 
   const navItems = [
-    { to: '/', label: '绘本馆', icon: BookOpenIcon, end: true },
+    { to: '/courses', label: '启蒙课程', icon: GraduationIcon },
+    { to: '/books', label: '精讲绘本', icon: BookOpenIcon },
     { to: '/favorites', label: '收藏', icon: HeartIcon },
     { to: '/notebooks', label: '生词本', icon: BookmarkIcon },
     { to: '/review', label: '复习', icon: SparklesIcon },
@@ -58,14 +73,17 @@ export default function AppShell() {
     navItems.push({ to: '/admin', label: '管理后台', icon: ShieldIcon });
   }
 
-  const subpageTitle = PHONE_SUBPAGE_TITLES[location.pathname];
-  const isMeSection = location.pathname === '/me' || Boolean(subpageTitle);
+  const subpageInfo = resolvePhoneSubpage(location.pathname);
+  const subpageTitle = subpageInfo?.title || '';
+  const isMeSection = location.pathname === '/me' || Boolean(subpageInfo?.inMe);
+  const isVocabSection = location.pathname === '/notebooks' || location.pathname === '/review';
+  const isCourseSection = location.pathname.startsWith('/courses');
   const canPhoneBack = Boolean(subpageTitle && !user?.mustChangePassword);
 
   const mobileTabs = [
-    { to: '/', label: '书架', icon: BookOpenIcon, end: true },
-    { to: '/notebooks', label: '生词', icon: BookmarkIcon },
-    { to: '/review', label: '复习', icon: SparklesIcon },
+    { to: '/courses', label: '课程', icon: GraduationIcon, activeOverride: isCourseSection },
+    { to: '/books', label: '精讲', icon: BookOpenIcon },
+    { to: '/notebooks', label: '词汇', icon: BookmarkIcon, activeOverride: isVocabSection },
     { to: '/me', label: '我', icon: UserIcon, activeOverride: isMeSection },
   ];
 
@@ -153,7 +171,7 @@ export default function AppShell() {
                   <button
                     type="button"
                     className="phone-back-btn"
-                    onClick={() => navigate('/me')}
+                    onClick={() => (subpageInfo?.backTo === -1 ? navigate(-1) : navigate(subpageInfo?.backTo || '/me'))}
                     aria-label="返回"
                   >
                     <ArrowLeftIcon size={20} />

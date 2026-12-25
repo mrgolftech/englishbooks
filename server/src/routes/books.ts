@@ -188,6 +188,14 @@ export function createBooksRouter(): Router {
         bookId
       ) as any;
       const fav = stmt(req.db, 'SELECT 1 FROM favorites WHERE user_id = ? AND book_id = ?').get(userId, bookId);
+      const linkedRow = req.coursesDb
+        ? (req.coursesDb
+            .prepare(
+              `SELECT lesson_id, media_id, title, has_video, has_exam, exam_question_count
+               FROM course_lessons WHERE linked_book_id = ? LIMIT 1`
+            )
+            .get(bookId) as Record<string, any> | undefined)
+        : undefined;
 
       res.json({
         book: {
@@ -213,6 +221,16 @@ export function createBooksRouter(): Router {
           isFavorite: Boolean(fav),
           prevBook: b.prevBook,
           nextBook: b.nextBook,
+          linkedCourse: linkedRow
+            ? {
+                mediaId: linkedRow.media_id,
+                lessonId: linkedRow.lesson_id,
+                title: linkedRow.title,
+                hasVideo: Boolean(linkedRow.has_video),
+                hasExam: Boolean(linkedRow.has_exam),
+                examQuestionCount: linkedRow.exam_question_count || 0,
+              }
+            : null,
         },
         pages: b.pages.map((p) => p.publicJson),
         animCaptions: b.animCaptions,

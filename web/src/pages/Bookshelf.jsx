@@ -40,13 +40,13 @@ export default function Bookshelf() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const backToUrl = `/${location.search}`;
+  const backToUrl = `/books${location.search}`;
   const handleBeforeOpenBook = useCallback(
     (bookOrId) => {
       const id = typeof bookOrId === 'string' ? bookOrId : bookOrId?.id || '';
       const bar = document.querySelector('.series-bar');
       saveShelfPosition({
-        pathname: '/',
+        pathname: '/books',
         search: location.search,
         scrollY: window.scrollY,
         seriesScrollLeft: bar ? bar.scrollLeft : 0,
@@ -125,7 +125,7 @@ export default function Bookshelf() {
 
   useEffect(() => {
     if (loading || !metaLoaded) return;
-    const saved = consumeShelfPosition('/', location.search);
+    const saved = consumeShelfPosition('/books', location.search);
     if (!saved) return;
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {

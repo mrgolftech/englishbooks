@@ -231,11 +231,52 @@ CREATE TABLE IF NOT EXISTS review_logs (
   reviewed_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_review_logs_user_date ON review_logs(user_id, reviewed_at DESC);
+
+CREATE TABLE IF NOT EXISTS system_settings (
+  key TEXT PRIMARY KEY,
+  value_json TEXT NOT NULL DEFAULT 'null',
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS course_progress (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lesson_id TEXT NOT NULL,
+  media_id TEXT NOT NULL,
+  collection_slug TEXT NOT NULL DEFAULT '',
+  last_mode TEXT NOT NULL DEFAULT 'read',
+  last_page INTEGER NOT NULL DEFAULT 0,
+  last_position_sec REAL NOT NULL DEFAULT 0,
+  completed INTEGER NOT NULL DEFAULT 0,
+  study_count INTEGER NOT NULL DEFAULT 1,
+  total_duration_sec INTEGER NOT NULL DEFAULT 0,
+  best_exam_score INTEGER,
+  last_exam_at TEXT,
+  last_studied_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, lesson_id)
+);
+CREATE INDEX IF NOT EXISTS idx_course_progress_recent ON course_progress(user_id, last_studied_at DESC);
+CREATE INDEX IF NOT EXISTS idx_course_progress_media ON course_progress(user_id, media_id);
+
+CREATE TABLE IF NOT EXISTS course_favorites (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_type TEXT NOT NULL CHECK (target_type IN ('collection', 'book', 'lesson')),
+  target_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, target_type, target_id)
+);
 `;
 
 export function applySchema(db: Database.Database): void {
   db.exec(CONTENT_SCHEMA_SQL);
   db.exec(USER_AND_LEARNING_SCHEMA_SQL);
+  const nbCols = db.pragma('table_info(notebook_items)') as Array<{ name: string }>;
+  if (!nbCols.some((c) => c.name === 'course_media_id')) {
+    db.exec("ALTER TABLE notebook_items ADD COLUMN course_media_id TEXT NOT NULL DEFAULT ''");
+  }
+  if (!nbCols.some((c) => c.name === 'course_lesson_id')) {
+    db.exec("ALTER TABLE notebook_items ADD COLUMN course_lesson_id TEXT NOT NULL DEFAULT ''");
+  }
   const deviceCols = db.pragma('table_info(devices)') as Array<{ name: string }>;
   if (!deviceCols.some((c) => c.name === 'session_nonce')) {
     db.exec("ALTER TABLE devices ADD COLUMN session_nonce TEXT NOT NULL DEFAULT ''");

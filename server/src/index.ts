@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { config, isWeakJwtSecret } from './config';
 import { closeDb, getDb } from './db/connection';
+import { closeCoursesDb } from './db/courseSchema';
 import { ensureInitialAdmin } from './db/seed';
 import { flushDeviceTouches } from './middleware/auth';
 
@@ -30,6 +31,7 @@ function shutdown(signal: string) {
   console.log(`[server] Received ${signal}, shutting down...`);
   server.close(() => {
     flushDeviceTouches(db);
+    closeCoursesDb();
     closeDb();
     process.exit(0);
   });

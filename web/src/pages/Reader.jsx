@@ -5,6 +5,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   BookOpenIcon,
+  FilmIcon,
   HeartIcon,
   MaximizeIcon,
   MicIcon,
@@ -31,7 +32,7 @@ export default function Reader() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const backTarget = location.state?.backTo || getSavedShelfBackUrl() || '/';
+  const backTarget = location.state?.backTo || getSavedShelfBackUrl() || '/books';
   const { preferences, updatePreferences } = useAuth();
   const vp = useViewport();
 
@@ -352,6 +353,20 @@ export default function Reader() {
               <BookOpenIcon size={18} />
               {!vp.isPhone && <span>精讲</span>}
             </button>
+            {book.linkedCourse && (
+              <button
+                type="button"
+                className="r-icon-btn"
+                onClick={() =>
+                  navigate(`/courses/${book.linkedCourse.mediaId}/lessons/${book.linkedCourse.lessonId}`)
+                }
+                title="前往原版动画与课后测验"
+                aria-label="原版动画与测验"
+              >
+                <FilmIcon size={18} />
+                {!vp.isPhone && <span>{book.linkedCourse.hasExam ? '动画/测验' : '原版动画'}</span>}
+              </button>
+            )}
             <button
               type="button"
               className="r-icon-btn"

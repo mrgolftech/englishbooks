@@ -6,11 +6,14 @@ import morgan from 'morgan';
 import type Database from 'better-sqlite3';
 import { config } from './config';
 import { getCatalog } from './db/catalogCache';
+import { getCoursesDb } from './db/courseSchema';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createApiLimiter, securityHeaders } from './middleware/security';
 import { createAdminRouter } from './routes/admin';
 import { createAuthRouter } from './routes/auth';
 import { createBooksRouter } from './routes/books';
+import { createCoursesRouter } from './routes/courses';
+import { createCourseAdminRouter, createCourseUserRouter } from './routes/courseUser';
 import { createDictRouter } from './routes/dict';
 import { createLearningRouter } from './routes/learning';
 import { createMediaRouter } from './routes/media';
@@ -18,7 +21,9 @@ import { createUserRouter } from './routes/user';
 
 export interface CreateAppOptions {
   db: Database.Database;
+  coursesDb?: Database.Database | null;
   mediaDir?: string;
+  courseMediaDir?: string;
   webDistDir?: string;
   serveWebDist?: boolean;
   disableRateLimit?: boolean;
@@ -28,6 +33,8 @@ export interface CreateAppOptions {
 export function createApp(options: CreateAppOptions): express.Express {
   const app = express();
   const mediaDir = options.mediaDir || config.mediaDir;
+  const courseMediaDir = options.courseMediaDir ?? config.courseMediaDir;
+  const coursesDb = options.coursesDb !== undefined ? options.coursesDb : getCoursesDb(config.coursesDbPath);
   const webDistDir = options.webDistDir || config.webDistDir;
   const catalog = getCatalog(options.db);
 
@@ -44,23 +51,35 @@ export function createApp(options: CreateAppOptions): express.Express {
   app.use(express.json({ limit: '1mb' }));
   app.use((req, _res, next) => {
     req.db = options.db;
+    req.coursesDb = coursesDb;
+    req.courseMediaDir = courseMediaDir;
     next();
   });
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, books: catalog.counts.booksCount, mediaReady: fs.existsSync(mediaDir) });
+    res.json({
+      ok: true,
+      books: catalog.counts.booksCount,
+      mediaReady: fs.existsSync(mediaDir),
+      coursesReady: Boolean(coursesDb),
+    });
   });
 
   app.use('/api', createApiLimiter(Boolean(options.disableRateLimit)));
   app.use('/api/auth', createAuthRouter(Boolean(options.disableRateLimit)));
   app.use('/api', createBooksRouter());
+  app.use('/api/courses', createCoursesRouter());
   app.use('/api/dict', createDictRouter());
   app.use('/api/user', createUserRouter());
   app.use('/api/user', createLearningRouter());
+  app.use('/api/user', createCourseUserRouter());
+  app.use('/api/admin', createCourseAdminRouter());
   app.use('/api/admin', createAdminRouter(mediaDir));
   app.use('/media', createMediaRouter(mediaDir));
+  app.use('/course-media', createMediaRouter(courseMediaDir));
   app.use('/api/*', notFoundHandler);
   app.use('/media/*', notFoundHandler);
+  app.use('/course-media/*', notFoundHandler);
 
   const shouldServeSpa =
     options.serveWebDist ?? (config.nodeEnv === 'production' && fs.existsSync(path.join(webDistDir, 'index.html')));

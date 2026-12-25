@@ -5,6 +5,10 @@ import AppShell from './layouts/AppShell';
 
 const Admin = lazy(() => import('./pages/Admin'));
 const Bookshelf = lazy(() => import('./pages/Bookshelf'));
+const CourseBook = lazy(() => import('./pages/CourseBook'));
+const CourseCollection = lazy(() => import('./pages/CourseCollection'));
+const CourseLesson = lazy(() => import('./pages/CourseLesson'));
+const Courses = lazy(() => import('./pages/Courses'));
 const Favorites = lazy(() => import('./pages/Favorites'));
 const Login = lazy(() => import('./pages/Login'));
 const Me = lazy(() => import('./pages/Me'));
@@ -50,8 +54,13 @@ function AppRoutes() {
         <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
         <Route path="/register" element={<PublicOnly><Register /></PublicOnly>} />
         <Route path="/read/:bookId" element={<RequireAuth><Reader /></RequireAuth>} />
+        <Route path="/courses/:mediaId/lessons/:lessonId" element={<RequireAuth><CourseLesson /></RequireAuth>} />
         <Route path="/" element={<RequireAuth><AppShell /></RequireAuth>}>
-          <Route index element={<Bookshelf />} />
+          <Route index element={<Navigate to="/courses" replace />} />
+          <Route path="courses" element={<Courses />} />
+          <Route path="courses/collection/:slug" element={<CourseCollection />} />
+          <Route path="courses/:mediaId" element={<CourseBook />} />
+          <Route path="books" element={<Bookshelf />} />
           <Route path="favorites" element={<Favorites />} />
           <Route path="notebooks" element={<Notebooks />} />
           <Route path="review" element={<Review />} />
@@ -60,7 +69,7 @@ function AppRoutes() {
           <Route path="settings" element={<Settings />} />
           <Route path="admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
         </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/courses" replace />} />
       </Routes>
     </Suspense>
   );

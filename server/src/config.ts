@@ -37,6 +37,14 @@ function parseNonNegativeInt(val: string | undefined, fallback: number): number 
   return Number.isInteger(n) && n >= 0 ? n : fallback;
 }
 
+export type CourseMediaMode = 'cdn' | 'local' | 'hybrid';
+
+function parseCourseMediaMode(val: string | undefined): CourseMediaMode {
+  const s = (val || '').trim().toLowerCase();
+  if (s === 'local' || s === 'hybrid' || s === 'cdn') return s;
+  return 'cdn';
+}
+
 export const config = {
   port: Number(process.env.PORT || 4100),
   host: process.env.HOST || '0.0.0.0',
@@ -44,7 +52,14 @@ export const config = {
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   maxActiveDevices: parseNonNegativeInt(process.env.MAX_ACTIVE_DEVICES, 3),
   dbPath: resolveFromRoot(process.env.DB_PATH, './data/englishbooks.db'),
+  coursesDbPath: resolveFromRoot(process.env.COURSES_DB_PATH, './data/courses.db'),
   mediaDir: resolveFromRoot(process.env.MEDIA_DIR, './media'),
+  courseMediaDir: (process.env.COURSE_MEDIA_DIR || '').trim()
+    ? resolveFromRoot(process.env.COURSE_MEDIA_DIR, '')
+    : process.platform === 'win32'
+      ? 'F:\\袋鼠培优\\data-export'
+      : '',
+  courseMediaMode: parseCourseMediaMode(process.env.COURSE_MEDIA_MODE),
   sourceBooksDir: resolveFromRoot(process.env.SOURCE_BOOKS_DIR, '../FivePictureBooks'),
   webDistDir: path.join(PROJECT_ROOT, 'web', 'dist'),
   jwtSecret: process.env.JWT_SECRET || 'englishbooks-dev-secret-change-in-prod',

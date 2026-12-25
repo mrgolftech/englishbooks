@@ -6,17 +6,29 @@ const MIME_MAP: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
+  '.gif': 'image/gif',
   '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
   '.wav': 'audio/wav',
+  '.mp4': 'video/mp4',
   '.srt': 'text/plain; charset=utf-8',
 };
 
 export function createMediaRouter(mediaDir: string): Router {
   const router = Router();
-  const resolvedRoot = path.resolve(mediaDir);
-  const rootWithSep = resolvedRoot.endsWith(path.sep) ? resolvedRoot : resolvedRoot + path.sep;
+  const hasRoot = Boolean(mediaDir && mediaDir.trim());
+  const resolvedRoot = hasRoot ? path.resolve(mediaDir) : '';
+  const rootWithSep = hasRoot
+    ? resolvedRoot.endsWith(path.sep)
+      ? resolvedRoot
+      : resolvedRoot + path.sep
+    : '';
 
   router.get('*', (req, res) => {
+    if (!hasRoot) {
+      res.status(404).json({ error: { code: 'MEDIA_NOT_FOUND', message: '本地离线媒体未挂载' } });
+      return;
+    }
     let rawRel = '';
     try {
       rawRel = decodeURIComponent(req.path || '');

@@ -182,9 +182,51 @@ export function createUserRouter(): Router {
              SELECT last_read_at AS dt FROM reading_progress WHERE user_id = ?
              UNION ALL
              SELECT reviewed_at AS dt FROM review_logs WHERE user_id = ?
+             UNION ALL
+             SELECT last_studied_at AS dt FROM course_progress WHERE user_id = ?
            ) LIMIT 365
          )`
-      ).get(uid, uid) as { c: number };
+      ).get(uid, uid, uid) as { c: number };
+
+      const cs = stmt(
+        req.db,
+        `SELECT
+           COUNT(*) AS started_lessons,
+           COALESCE(SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END), 0) AS completed_lessons,
+           COALESCE(SUM(total_duration_sec), 0) AS total_duration_sec,
+           COALESCE(SUM(CASE WHEN best_exam_score IS NOT NULL THEN 1 ELSE 0 END), 0) AS exams_taken,
+           COALESCE(SUM(CASE WHEN best_exam_score >= 60 THEN 1 ELSE 0 END), 0) AS exams_passed
+         FROM course_progress WHERE user_id = ?`
+      ).get(uid) as any;
+
+      const courseRecentRaw = stmt(
+        req.db,
+        `SELECT lesson_id, media_id, last_mode, completed, best_exam_score, last_studied_at
+         FROM course_progress WHERE user_id = ? ORDER BY last_studied_at DESC LIMIT 8`
+      ).all(uid) as Array<Record<string, any>>;
+
+      const courseRecent = courseRecentRaw.map((r) => {
+        const meta = req.coursesDb
+          ? (req.coursesDb
+              .prepare(
+                `SELECT l.title AS lesson_title, l.seq, b.title AS book_title
+                 FROM course_lessons l JOIN course_books b ON b.media_id = l.media_id
+                 WHERE l.lesson_id = ?`
+              )
+              .get(r.lesson_id) as { lesson_title: string; seq: number; book_title: string } | undefined)
+          : undefined;
+        return {
+          lessonId: r.lesson_id,
+          mediaId: r.media_id,
+          bookTitle: meta?.book_title || r.media_id,
+          lessonTitle: meta?.lesson_title || r.lesson_id,
+          seq: meta?.seq || 0,
+          lastMode: r.last_mode,
+          completed: r.completed === 1,
+          bestExamScore: r.best_exam_score,
+          lastStudiedAt: r.last_studied_at,
+        };
+      });
 
       res.json({
         stats: {
@@ -196,6 +238,14 @@ export function createUserRouter(): Router {
           dueReviewCount: s.due_count,
           totalReviews: s.total_reviews,
           activeDaysCount: activeDays.c,
+        },
+        courseStats: {
+          startedLessons: cs?.started_lessons || 0,
+          completedLessons: cs?.completed_lessons || 0,
+          totalDurationSec: cs?.total_duration_sec || 0,
+          examsTaken: cs?.exams_taken || 0,
+          examsPassed: cs?.exams_passed || 0,
+          recent: courseRecent,
         },
       });
     })

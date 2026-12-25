@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../api/client';
+import AdminCoursesPanel from '../components/admin/AdminCoursesPanel';
 import AdminInvitesPanel from '../components/admin/AdminInvitesPanel';
 import { CreateUserModal, EditUserModal, ResetPasswordModal, UserDevicesModal } from '../components/admin/AdminModals';
 import { useViewport } from '../hooks/useViewport';
@@ -182,7 +183,7 @@ export default function Admin() {
         <div className="stat-card"><span className="stat-label">学习活跃</span><strong className="stat-value">{overview?.totalReadingRecords ?? '-'}</strong><span className="stat-sub">累计生词 {overview?.totalVocabItems ?? 0} 条</span></div>
       </section>
       <div className="admin-tabs">
-        {[['users', `用户管理 (${users.length})`], ['invites', loadedTabs.invites ? `邀请码 (${invites.length})` : '邀请码'], ['audit', loadedTabs.audit ? `审计日志 (${logs.length})` : '审计日志'], ['health', '内容与媒体健康']].map(([k, label]) => (
+        {[['users', `用户管理 (${users.length})`], ['courses', '课程数据源'], ['invites', loadedTabs.invites ? `邀请码 (${invites.length})` : '邀请码'], ['audit', loadedTabs.audit ? `审计日志 (${logs.length})` : '审计日志'], ['health', '内容与媒体健康']].map(([k, label]) => (
           <button key={k} type="button" className={`status-btn ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
@@ -251,6 +252,7 @@ export default function Admin() {
           )}
         </section>
       )}
+      {tab === 'courses' && <AdminCoursesPanel />}
       {tab === 'invites' && <AdminInvitesPanel invites={invites} onCreate={handleCreateInvite} onRevoke={handleRevokeInvite} onCopy={handleCopyText} />}
       {tab === 'audit' && (
         <section className="panel-card">

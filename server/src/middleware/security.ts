@@ -1,12 +1,23 @@
 import type { NextFunction, Request, Response } from 'express';
 import rateLimit, { type Options } from 'express-rate-limit';
 
+const COURSE_CDN_HOSTS = [
+  'https://cdnws.51tyty.com',
+  'https://cdnws.lingshi.com',
+  'https://cdnws.qipeiai.com',
+  'https://cdnwstx.lingshi.com',
+  'https://cdnwstxvo.lingshi.com',
+  'https://cospc.51tyty.com',
+  'https://res.iiiview.net',
+  'https://vod.51tyty.com',
+].join(' ');
+
 const CSP_POLICY = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "media-src 'self' blob:",
+  `img-src 'self' data: ${COURSE_CDN_HOSTS}`,
+  `media-src 'self' blob: ${COURSE_CDN_HOSTS}`,
   "font-src 'self' data:",
   "connect-src 'self'",
   "worker-src 'self'",
@@ -25,7 +36,7 @@ export function securityHeaders(_req: Request, res: Response, next: NextFunction
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
   res.setHeader('Content-Security-Policy', CSP_POLICY);
   next();
 }

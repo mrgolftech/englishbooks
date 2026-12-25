@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getCatalog } from '../db/catalogCache';
 import { stmt } from '../db/stmtCache';
 import { requireAuth } from '../middleware/auth';
+import { getCourseMediaMode, isLocalCourseMediaReady, resolveCourseMedia } from '../utils/courseMedia';
 import { AppError, asyncHandler } from '../utils/errors';
 
 type Rating = 'again' | 'hard' | 'good' | 'easy';
@@ -120,24 +121,66 @@ export function createLearningRouter(): Router {
          ORDER BY ni.created_at DESC`
       ).all(req.authUser!.id, nbId) as any[];
 
+      const mode = getCourseMediaMode(req.db);
+      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+
       res.json({
         notebook: { id: nb.id, name: nb.name, isDefault: nb.is_default === 1 },
-        items: items.map((it) => ({
-          id: it.id,
-          word: it.word,
-          ipa: it.ipa,
-          zh: it.zh,
-          bookId: it.book_id,
-          bookTitle: it.book_id ? catalog.bookById.get(it.book_id)?.title || '' : '',
-          pageNo: it.page_no,
-          contextSentence: it.context_sentence,
-          note: it.note,
-          audioPath: catalog.dictByWord.get(String(it.word || '').toLowerCase())?.audioPath || '',
-          createdAt: it.created_at,
-          review: it.next_review_at
-            ? { repetitions: it.repetitions, intervalDays: it.interval_days, nextReviewAt: it.next_review_at }
-            : null,
-        })),
+        items: items.map((it) => {
+          const wL = String(it.word || '').toLowerCase();
+          const dictAudioPath = catalog.dictByWord.get(wL)?.audioPath || '';
+          let audioUrl = '';
+          let audioFallbackUrl = '';
+          let courseBookTitle = '';
+          let courseLessonTitle = '';
+          if (req.coursesDb) {
+            if (!dictAudioPath) {
+              const cw = req.coursesDb
+                .prepare('SELECT audio_local, audio_cdn FROM course_words_dict WHERE word = ?')
+                .get(wL) as { audio_local: string; audio_cdn: string } | undefined;
+              if (cw) {
+                const resolved = resolveCourseMedia(cw.audio_local, cw.audio_cdn, mode, localOk);
+                audioUrl = resolved.url;
+                audioFallbackUrl = resolved.fallbackUrl;
+              }
+            }
+            if (it.course_lesson_id) {
+              const cl = req.coursesDb
+                .prepare(
+                  `SELECT l.title AS lesson_title, b.title AS book_title
+                   FROM course_lessons l JOIN course_books b ON b.media_id = l.media_id
+                   WHERE l.lesson_id = ?`
+                )
+                .get(it.course_lesson_id) as { lesson_title: string; book_title: string } | undefined;
+              if (cl) {
+                courseBookTitle = cl.book_title;
+                courseLessonTitle = cl.lesson_title;
+              }
+            }
+          }
+          return {
+            id: it.id,
+            word: it.word,
+            ipa: it.ipa,
+            zh: it.zh,
+            bookId: it.book_id,
+            bookTitle: it.book_id ? catalog.bookById.get(it.book_id)?.title || '' : '',
+            pageNo: it.page_no,
+            courseMediaId: it.course_media_id || '',
+            courseLessonId: it.course_lesson_id || '',
+            courseBookTitle,
+            courseLessonTitle,
+            contextSentence: it.context_sentence,
+            note: it.note,
+            audioPath: dictAudioPath,
+            audioUrl,
+            audioFallbackUrl,
+            createdAt: it.created_at,
+            review: it.next_review_at
+              ? { repetitions: it.repetitions, intervalDays: it.interval_days, nextReviewAt: it.next_review_at }
+              : null,
+          };
+        }),
       });
     })
   );
@@ -160,6 +203,8 @@ export function createLearningRouter(): Router {
         throw new AppError(404, 'BOOK_NOT_FOUND', '关联的绘本不存在');
       }
       const pageNo = Number.isInteger(Number(req.body?.pageNo)) ? Number(req.body.pageNo) : null;
+      const courseMediaId = String(req.body?.courseMediaId || '').trim().slice(0, 64);
+      const courseLessonId = String(req.body?.courseLessonId || '').trim().slice(0, 64);
       const contextSentence = String(req.body?.contextSentence || '').trim().slice(0, 400);
       const note = String(req.body?.note || '').trim().slice(0, 400);
 
@@ -167,16 +212,19 @@ export function createLearningRouter(): Router {
       req.db.transaction(() => {
         stmt(
           req.db,
-          `INSERT INTO notebook_items (notebook_id, word, ipa, zh, book_id, page_no, context_sentence, note)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `INSERT INTO notebook_items (
+             notebook_id, word, ipa, zh, book_id, page_no, course_media_id, course_lesson_id, context_sentence, note
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(notebook_id, word) DO UPDATE SET
              ipa = CASE WHEN excluded.ipa != '' THEN excluded.ipa ELSE notebook_items.ipa END,
              zh = CASE WHEN excluded.zh != '' THEN excluded.zh ELSE notebook_items.zh END,
              book_id = COALESCE(excluded.book_id, notebook_items.book_id),
              page_no = COALESCE(excluded.page_no, notebook_items.page_no),
+             course_media_id = CASE WHEN excluded.course_media_id != '' THEN excluded.course_media_id ELSE notebook_items.course_media_id END,
+             course_lesson_id = CASE WHEN excluded.course_lesson_id != '' THEN excluded.course_lesson_id ELSE notebook_items.course_lesson_id END,
              context_sentence = CASE WHEN excluded.context_sentence != '' THEN excluded.context_sentence ELSE notebook_items.context_sentence END,
              note = CASE WHEN excluded.note != '' THEN excluded.note ELSE notebook_items.note END`
-        ).run(nbId, word, ipa, zh, bookId, pageNo, contextSentence, note);
+        ).run(nbId, word, ipa, zh, bookId, pageNo, courseMediaId, courseLessonId, contextSentence, note);
         itemId = (
           stmt(req.db, 'SELECT id FROM notebook_items WHERE notebook_id = ? AND lower(word) = lower(?)').get(nbId, word) as { id: number }
         ).id;
@@ -231,16 +279,31 @@ export function createLearningRouter(): Router {
         }
       }
 
+      const mode = getCourseMediaMode(req.db);
+      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+
       res.json({
         due: rows.map((r) => {
           const wL = String(r.word || '').toLowerCase();
           const d = catalog.dictByWord.get(wL);
           const saved = savedMap.get(wL);
+          let audioUrl = '';
+          let courseIpa: string[] = [];
+          if (req.coursesDb && !d?.audioPath) {
+            const cw = req.coursesDb
+              .prepare('SELECT phonetic, audio_local, audio_cdn FROM course_words_dict WHERE word = ?')
+              .get(wL) as { phonetic: string; audio_local: string; audio_cdn: string } | undefined;
+            if (cw) {
+              audioUrl = resolveCourseMedia(cw.audio_local, cw.audio_cdn, mode, localOk).url;
+              if (cw.phonetic) courseIpa = [String(cw.phonetic).replace(/^\[|\]$/g, '')];
+            }
+          }
           return {
             word: r.word,
-            ipa: d?.ipa || [],
+            ipa: d?.ipa?.length ? d.ipa : courseIpa,
             zh: saved?.zh ? [saved.zh] : d?.zh || [],
             audioPath: d?.audioPath || '',
+            audioUrl,
             contextSentence: saved?.contextSentence || '',
             bookId: saved?.bookId || null,
             easeFactor: r.ease_factor,

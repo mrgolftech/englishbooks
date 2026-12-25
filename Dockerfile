@@ -24,6 +24,8 @@ ENV NODE_ENV=production \
     PORT=4100 \
     HOST=0.0.0.0 \
     DB_PATH=/app/data/englishbooks.db \
+    COURSES_DB_PATH=/app/data/courses.db \
+    COURSE_MEDIA_MODE=cdn \
     MEDIA_DIR=/app/media
 
 COPY package.json .env.example ./

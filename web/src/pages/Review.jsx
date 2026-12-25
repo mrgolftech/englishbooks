@@ -35,9 +35,10 @@ export default function Review() {
 
   const current = queue[idx] || null;
 
-  const playWord = (path) => {
-    if (!path || !audioRef.current) return;
-    audioRef.current.src = mediaUrl(path);
+  const playWord = (item) => {
+    const src = item?.audioPath ? mediaUrl(item.audioPath) : item?.audioUrl;
+    if (!src || !audioRef.current) return;
+    audioRef.current.src = src;
     audioRef.current.play().catch(() => {});
   };
 
@@ -59,13 +60,16 @@ export default function Review() {
 
   return (
     <div className="page-wrap">
-      <audio ref={audioRef} preload="none" />
+      <audio ref={audioRef} preload="none" referrerPolicy="no-referrer" />
       <header className="page-head">
         <div>
           <h1>智能复习</h1>
           <p>科学安排生词复习周期，本次已完成 {doneCount} 词</p>
         </div>
-        <Link to="/notebooks" className="btn-secondary">查看生词本</Link>
+        <div className="vocab-seg-switch" role="tablist" aria-label="词汇模块切换">
+          <Link to="/notebooks" className="vocab-seg-btn" role="tab" aria-selected="false">生词本</Link>
+          <Link to="/review" className="vocab-seg-btn active" role="tab" aria-selected="true">间隔复习</Link>
+        </div>
       </header>
 
       {loading ? (
@@ -89,10 +93,10 @@ export default function Review() {
               /{current.ipa.join('/  /')}/
             </div>
           )}
-          {current.audioPath && (
-            <button type="button" className="btn-secondary" onClick={() => playWord(current.audioPath)} style={{ marginBottom: 18 }}>
+          {(current.audioPath || current.audioUrl) && (
+            <button type="button" className="btn-secondary" onClick={() => playWord(current)} style={{ marginBottom: 18 }}>
               <VolumeIcon size={17} />
-              <span>听美式发音</span>
+              <span>听单词发音</span>
             </button>
           )}
 

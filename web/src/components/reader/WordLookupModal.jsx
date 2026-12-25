@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { BookmarkIcon, CloseIcon, VolumeIcon } from '../Icons';
 import './WordLookupModal.css';
 
-export default function WordLookupModal({ query, bookId, onClose }) {
+export default function WordLookupModal({ query, bookId, courseMediaId, courseLessonId, onClose }) {
   const { defaultNotebookId } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -50,11 +50,12 @@ export default function WordLookupModal({ query, bookId, onClose }) {
     if (stopTimerRef.current) clearTimeout(stopTimerRef.current);
 
     const directPath = data.entry?.audioPath;
+    const directUrl = data.entry?.audioUrl;
     const clip = data.pageClip || data.entry?.clip;
 
     try {
-      if (directPath) {
-        el.src = mediaUrl(directPath);
+      if (directPath || directUrl) {
+        el.src = directPath ? mediaUrl(directPath) : directUrl;
         el.currentTime = 0;
         await el.play();
       } else if (clip?.audioPath) {
@@ -102,6 +103,8 @@ export default function WordLookupModal({ query, bookId, onClose }) {
             zh,
             bookId,
             pageNo: query.pageNo,
+            courseMediaId: courseMediaId || undefined,
+            courseLessonId: courseLessonId || undefined,
             contextSentence: query.contextSentence || '',
           },
         });
@@ -112,7 +115,9 @@ export default function WordLookupModal({ query, bookId, onClose }) {
     }
   };
 
-  const hasAudio = Boolean(data?.entry?.audioPath || data?.pageClip?.audioPath || data?.entry?.clip?.audioPath);
+  const hasAudio = Boolean(
+    data?.entry?.audioPath || data?.entry?.audioUrl || data?.pageClip?.audioPath || data?.entry?.clip?.audioPath
+  );
 
   return (
     <div className="lookup-backdrop" onClick={onClose} role="presentation">

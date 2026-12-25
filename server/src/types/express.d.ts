@@ -15,6 +15,8 @@ declare global {
   namespace Express {
     interface Request {
       db: Database.Database;
+      coursesDb: Database.Database | null;
+      courseMediaDir: string;
       authUser?: AuthUser;
     }
   }
