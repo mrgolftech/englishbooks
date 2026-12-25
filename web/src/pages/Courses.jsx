@@ -1,8 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { apiFetch } from '../api/client';
+import { apiFetch, mediaUrl } from '../api/client';
 import CourseImg from '../components/CourseImg';
 import { CloseIcon, SearchIcon } from '../components/Icons';
+
+const INTENSIVE_SECTION_SLUG = 'intensive-books';
+
+function resolveIntensiveAgeTracks(levelTag) {
+  const tag = String(levelTag || '').toLowerCase();
+  if (tag.includes('1')) return ['3-4岁', '4-5岁'];
+  if (tag.includes('2')) return ['4-5岁', '5-6岁'];
+  return ['5-6岁'];
+}
 
 const AGE_OPTIONS = [
   { value: 'all', label: '全年龄' },
@@ -26,8 +35,10 @@ export default function Courses() {
 
   const [searchInput, setSearchInput] = useState(q);
   const [overview, setOverview] = useState(null);
+  const [intensiveSeries, setIntensiveSeries] = useState([]);
   const [collections, setCollections] = useState([]);
   const [searchHits, setSearchHits] = useState([]);
+  const [bookSearchHits, setBookSearchHits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -56,9 +67,14 @@ export default function Courses() {
 
   useEffect(() => {
     let active = true;
-    apiFetch('/api/courses/overview')
-      .then((res) => {
-        if (active) setOverview(res);
+    Promise.all([
+      apiFetch('/api/courses/overview'),
+      apiFetch('/api/series').catch(() => ({ series: [] })),
+    ])
+      .then(([ovRes, seriesRes]) => {
+        if (!active) return;
+        setOverview(ovRes);
+        setIntensiveSeries(seriesRes?.series || []);
       })
       .catch((err) => {
         if (active) setError(err?.message || '加载课程概览失败');
@@ -72,14 +88,45 @@ export default function Courses() {
     let active = true;
     setLoading(true);
     setError('');
+    if (section === INTENSIVE_SECTION_SLUG) {
+      setCollections([]);
+      setSearchHits([]);
+      if (!q) {
+        setBookSearchHits([]);
+        setLoading(false);
+        return () => {
+          active = false;
+        };
+      }
+      apiFetch(`/api/books?q=${encodeURIComponent(q)}&limit=12`)
+        .then((res) => {
+          if (active) setBookSearchHits(res?.items || []);
+        })
+        .catch(() => {
+          if (active) setBookSearchHits([]);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
+
     const qs = new URLSearchParams({ section, age, role, q });
     const reqs = [apiFetch(`/api/courses/collections?${qs.toString()}`)];
-    if (q) reqs.push(apiFetch(`/api/courses/search?q=${encodeURIComponent(q)}&limit=18`));
+    if (q) {
+      reqs.push(apiFetch(`/api/courses/search?q=${encodeURIComponent(q)}&limit=18`));
+      if (section === 'all') {
+        reqs.push(apiFetch(`/api/books?q=${encodeURIComponent(q)}&limit=12`).catch(() => ({ items: [] })));
+      }
+    }
     Promise.all(reqs)
-      .then(([colRes, hitRes]) => {
+      .then(([colRes, hitRes, bookRes]) => {
         if (!active) return;
         setCollections(colRes.items || []);
         setSearchHits(hitRes?.items || []);
+        setBookSearchHits(bookRes?.items || []);
       })
       .catch((err) => {
         if (active) setError(err?.message || '加载课程合集失败');
@@ -97,6 +144,54 @@ export default function Courses() {
   const todayLoop = overview?.todayLoop || { listenSec: 0, watchSec: 0, readSec: 0, phonicsSec: 0, speakSec: 0, totalSec: 0, lessonsToday: 0 };
   const totalBooks = overview?.totals?.books || 129;
   const totalLessons = overview?.totals?.lessons || 5297;
+  const totalIntensiveBooks = useMemo(
+    () => intensiveSeries.reduce((acc, s) => acc + (s.bookCount || 0), 0) || 438,
+    [intensiveSeries]
+  );
+  const courseCollectionCount = useMemo(
+    () => sections.reduce((acc, s) => acc + (s.collectionCount || 0), 0) || 28,
+    [sections]
+  );
+  const allCollectionsCount = courseCollectionCount + intensiveSeries.length;
+  const intensiveCollections = useMemo(
+    () =>
+      intensiveSeries.map((s) => ({
+        slug: `intensive-${s.slug}`,
+        seriesSlug: s.slug,
+        isIntensiveBook: true,
+        targetUrl: `/books?series=${encodeURIComponent(s.slug)}`,
+        title: s.title,
+        subtitle: s.description || '',
+        role: 'core',
+        ageTracks: resolveIntensiveAgeTracks(s.levelTag),
+        stepLabel: s.levelTag ? `精讲 · ${s.levelTag}` : '精讲绘本',
+        coverUrl: mediaUrl(s.coverPath),
+        coverFallbackUrl: '',
+        bookCount: s.bookCount || 0,
+        lessonCount: s.bookCount || 0,
+        completedLessons: s.completedCount || 0,
+        readCount: s.readCount || 0,
+      })),
+    [intensiveSeries]
+  );
+  const filteredIntensive = useMemo(() => {
+    const qL = q.toLowerCase();
+    return intensiveCollections.filter((c) => {
+      if (age !== 'all' && !c.ageTracks.includes(age)) return false;
+      if (role !== 'all' && c.role !== role) return false;
+      if (qL && !`${c.title} ${c.subtitle} ${c.stepLabel} ${c.seriesSlug}`.toLowerCase().includes(qL)) {
+        return false;
+      }
+      return true;
+    });
+  }, [intensiveCollections, age, role, q]);
+  const displayedCollections =
+    section === INTENSIVE_SECTION_SLUG
+      ? filteredIntensive
+      : section === 'all'
+        ? [...collections, ...filteredIntensive]
+        : collections;
+  const totalSectionCount = (sections.length || 6) + (intensiveSeries.length > 0 ? 1 : 0);
   const activeSectionMeta = sections.find((s) => s.slug === section);
   const loopItems = [
     { slug: 'songs', label: '听 · 儿歌', target: 10, mins: Math.round(todayLoop.listenSec / 60) },
@@ -111,9 +206,10 @@ export default function Courses() {
       <header className="page-head">
         <div>
           <h1>启蒙课程</h1>
-          <p>学龄前 3–6 岁全体系 · 6 大板块 {totalBooks} 册教材 {totalLessons.toLocaleString()} 课时</p>
+          <p>
+            学龄前 3–6 岁全体系 · {totalSectionCount} 大板块 · {totalBooks} 册启蒙教材（{totalLessons.toLocaleString()} 课时）+ {totalIntensiveBooks} 册精讲绘本
+          </p>
         </div>
-        <Link to="/books" className="btn-secondary">前往精讲绘本馆</Link>
       </header>
 
       <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-label="每日30分钟启蒙闭环">
@@ -178,7 +274,7 @@ export default function Courses() {
             onClick={() => updateQuery({ section: 'all' })}
           >
             <span>全部板块</span>
-            <span className="course-tab-count">28</span>
+            <span className="course-tab-count">{allCollectionsCount}</span>
           </button>
           {sections.map((s) => (
             <button
@@ -191,11 +287,26 @@ export default function Courses() {
               <span className="course-tab-count">{s.collectionCount}</span>
             </button>
           ))}
+          {intensiveSeries.length > 0 && (
+            <button
+              type="button"
+              className={`course-tab-btn ${section === INTENSIVE_SECTION_SLUG ? 'active' : ''}`}
+              onClick={() => updateQuery({ section: INTENSIVE_SECTION_SLUG })}
+            >
+              <span>精讲绘本馆</span>
+              <span className="course-tab-count">{intensiveSeries.length}</span>
+            </button>
+          )}
         </div>
 
-        {activeSectionMeta?.subtitle && (
+        {section === INTENSIVE_SECTION_SLUG ? (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 13, color: 'var(--text-secondary)' }}>
+            <span>{intensiveSeries.length} 大经典分级精讲系列 · 共 {totalIntensiveBooks} 册有声绘本，支持双音轨朗读、点词查义与生词本联动</span>
+            <Link to="/books" style={{ color: 'var(--accent)', fontWeight: 600 }}>进入完整书架 →</Link>
+          </div>
+        ) : activeSectionMeta?.subtitle ? (
           <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{activeSectionMeta.subtitle}</div>
-        )}
+        ) : null}
 
         <div className="course-search-row">
           <div className="course-filter-bar">
@@ -246,8 +357,12 @@ export default function Courses() {
       ) : (
         <>
           <section className="course-card-grid" aria-label="系列合集列表">
-            {collections.map((c) => {
-              const targetUrl = c.singleMediaId ? `/courses/${c.singleMediaId}` : `/courses/collection/${c.slug}`;
+            {displayedCollections.map((c) => {
+              const targetUrl = c.isIntensiveBook
+                ? c.targetUrl
+                : c.singleMediaId
+                  ? `/courses/${c.singleMediaId}`
+                  : `/courses/collection/${c.slug}`;
               const pct = c.lessonCount > 0 ? Math.round((c.completedLessons / c.lessonCount) * 100) : 0;
               return (
                 <Link key={c.slug} to={targetUrl} className="course-card">
@@ -266,11 +381,22 @@ export default function Courses() {
                     <h3 className="course-card-title">{c.title}</h3>
                     <p className="course-card-sub">{c.subtitle}</p>
                     <div className="course-card-meta">
-                      <span>{c.lessonCount} 课</span>
-                      {c.videoCount > 0 && <span>视频</span>}
-                      {c.pointReadCount > 0 && <span>点读</span>}
-                      {c.dubbingCount > 0 && <span>配音</span>}
-                      {c.examCount > 0 && <span>测验</span>}
+                      {c.isIntensiveBook ? (
+                        <>
+                          <span>{c.bookCount} 册</span>
+                          <span>双音轨</span>
+                          <span>点词精讲</span>
+                          {c.readCount > 0 && <span>已读 {c.readCount}</span>}
+                        </>
+                      ) : (
+                        <>
+                          <span>{c.lessonCount} 课</span>
+                          {c.videoCount > 0 && <span>视频</span>}
+                          {c.pointReadCount > 0 && <span>点读</span>}
+                          {c.dubbingCount > 0 && <span>配音</span>}
+                          {c.examCount > 0 && <span>测验</span>}
+                        </>
+                      )}
                     </div>
                     {pct > 0 && (
                       <div className="course-progress-bar">
@@ -283,8 +409,29 @@ export default function Courses() {
             })}
           </section>
 
-          {!collections.length && !searchHits.length && (
+          {!displayedCollections.length && !searchHits.length && !bookSearchHits.length && (
             <div className="panel-card" style={{ color: 'var(--text-secondary)' }}>当前筛选条件下暂无匹配合集</div>
+          )}
+
+          {q && bookSearchHits.length > 0 && (
+            <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <strong style={{ fontSize: 15 }}>匹配精讲绘本（{bookSearchHits.length}）</strong>
+              <div className="course-lesson-list">
+                {bookSearchHits.map((b) => (
+                  <Link key={b.id} to={`/read/${b.id}`} state={{ backTo: '/courses' }} className="course-lesson-row">
+                    <CourseImg src={mediaUrl(b.coverPath)} alt={b.title} className="course-lesson-thumb" />
+                    <div className="course-lesson-info">
+                      <span className="course-lesson-title">{b.seriesTitle} · #{b.number} {b.title}</span>
+                      {b.matchedLine?.text && (
+                        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                          第 {b.matchedLine.pageNo} 页：{b.matchedLine.text}
+                        </span>
+                      )}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
           )}
 
           {q && searchHits.length > 0 && (
