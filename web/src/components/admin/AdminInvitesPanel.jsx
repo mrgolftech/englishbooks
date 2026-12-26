@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useViewport } from '../../hooks/useViewport';
 
 const STATUS_META = {
   active: { label: '有效', cls: 'badge-ok' },
@@ -8,6 +9,7 @@ const STATUS_META = {
 };
 
 export default function AdminInvitesPanel({ invites, onCreate, onRevoke, onCopy }) {
+  const { isKidsLandscape } = useViewport();
   const [note, setNote] = useState('');
   const [maxUses, setMaxUses] = useState('1');
   const [expiresInDays, setExpiresInDays] = useState('7');
@@ -46,7 +48,7 @@ export default function AdminInvitesPanel({ invites, onCreate, onRevoke, onCopy 
           <span>有效天数（留空不限）</span>
           <input type="number" min={1} max={365} value={expiresInDays} onChange={(e) => setExpiresInDays(e.target.value)} placeholder="永不过期" />
         </label>
-        <label className="field invite-note-field">
+        <label className="field invite-code-field">
           <span>自定义邀请码（选填，留空自动生成）</span>
           <input value={customCode} onChange={(e) => setCustomCode(e.target.value.toUpperCase())} placeholder="EB-XXXX-XXXX" />
         </label>
@@ -55,6 +57,41 @@ export default function AdminInvitesPanel({ invites, onCreate, onRevoke, onCopy 
         </button>
       </form>
 
+      {isKidsLandscape ? (
+        invites.length === 0 ? (
+          <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: 18, fontSize: 13 }}>
+            暂无邀请码，点击上方按钮即可生成
+          </div>
+        ) : (
+          <div className="kids-admin-user-grid">
+            {invites.map((inv) => {
+              const st = STATUS_META[inv.status] || STATUS_META.revoked;
+              const link = `${window.location.origin}/register?code=${encodeURIComponent(inv.code)}`;
+              return (
+                <div key={inv.id} className="admin-user-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <code style={{ fontWeight: 800, fontSize: 13 }}>{inv.code}</code>
+                    <span className={st.cls}>{st.label}</span>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                    已用 {inv.usedCount}/{inv.maxUses} · {inv.note || '无备注'}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                    有效期：{inv.expiresAt || '永不过期'}{inv.usedByUsers ? ` · 已注册 ${inv.usedByUsers}` : ''}
+                  </div>
+                  <div className="admin-card-actions">
+                    <button type="button" className="btn-secondary btn-sm" onClick={() => onCopy(inv.code, '邀请码')}>复制码</button>
+                    <button type="button" className="btn-secondary btn-sm" onClick={() => onCopy(link, '注册链接')}>复制链接</button>
+                    {inv.status === 'active' && (
+                      <button type="button" className="btn-danger btn-sm" onClick={() => onRevoke(inv.id, inv.code)}>作废</button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
+      ) : (
       <div className="admin-table-wrap">
         <table className="admin-table">
           <thead>
@@ -100,6 +137,7 @@ export default function AdminInvitesPanel({ invites, onCreate, onRevoke, onCopy 
           </tbody>
         </table>
       </div>
+      )}
     </section>
   );
 }

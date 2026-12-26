@@ -4,20 +4,43 @@ import { useAuth } from '../../context/AuthContext';
 import CourseImg from '../CourseImg';
 import { ArrowLeftIcon, HeartIcon, VolumeIcon } from '../Icons';
 
+function formatKidMeaning(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  let clean = s.length > 18 ? s.replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '') : s;
+  clean = clean.replace(/\s+/g, ' ').trim();
+  const parts = clean.split(/[；;]/).map((p) => p.trim()).filter(Boolean);
+  if (!parts.length) return s.slice(0, 22);
+  let out = parts[0];
+  if (parts.length > 1 && out.length + parts[1].length <= 22) {
+    out = `${out}；${parts[1]}`;
+  }
+  if (out.length > 26) {
+    const sub = out.split(/[，,]/).map((p) => p.trim()).filter(Boolean);
+    out = sub.slice(0, 2).join('，');
+  }
+  return out.length > 28 ? `${out.slice(0, 27)}…` : out;
+}
+
+const CHOICE_LETTERS = ['A', 'B', 'C', 'D'];
+
 function pickChoices(target, pool) {
   const correctZh = target.chinese;
   const others = [];
-  const seen = new Set([correctZh]);
+  const seen = new Set([correctZh, formatKidMeaning(correctZh)]);
   const shuffled = [...pool].sort(() => Math.random() - 0.5);
   for (const item of shuffled) {
-    if (!item?.chinese || seen.has(item.chinese)) continue;
+    if (!item?.chinese) continue;
+    const short = formatKidMeaning(item.chinese);
+    if (seen.has(item.chinese) || seen.has(short)) continue;
     if (String(item.word || '').toLowerCase() === target.word.toLowerCase()) continue;
     seen.add(item.chinese);
-    others.push(item.chinese);
+    seen.add(short);
+    others.push({ raw: item.chinese, label: short });
     if (others.length >= 3) break;
   }
-  while (others.length < 3) others.push(`其他词义 ${others.length + 1}`);
-  return [correctZh, ...others].sort(() => Math.random() - 0.5);
+  while (others.length < 3) others.push({ raw: `其他词义 ${others.length + 1}`, label: `其他词义 ${others.length + 1}` });
+  return [{ raw: correctZh, label: formatKidMeaning(correctZh) }, ...others].sort(() => Math.random() - 0.5);
 }
 
 export default function KidsVocabQuiz({ words = [], distractorPool = [], mediaId, onExit }) {
@@ -77,10 +100,10 @@ export default function KidsVocabQuiz({ words = [], distractorPool = [], mediaId
     }
   };
 
-  const handleChoose = (opt) => {
+  const handleChoose = (optRaw) => {
     if (!current || picked) return;
-    setPicked(opt);
-    const isCorrect = opt === current.chinese;
+    setPicked(optRaw);
+    const isCorrect = optRaw === current.chinese;
     if (!isCorrect) {
       playAudio(current.audio);
       setMissed((prev) => (prev.some((m) => m.word === current.word) ? prev : [...prev, current]));
@@ -139,6 +162,8 @@ export default function KidsVocabQuiz({ words = [], distractorPool = [], mediaId
 
   const isSaved = savedSet.has(current.word.toLowerCase());
   const hasPic = Boolean(current.picture?.url || current.picture?.fallbackUrl);
+  const doneCount = Math.max(0, words.length - queue.length);
+  const pct = words.length > 0 ? Math.round((doneCount / words.length) * 100) : 0;
 
   return (
     <div className="kids-root kids-vocab-page">
@@ -148,6 +173,14 @@ export default function KidsVocabQuiz({ words = [], distractorPool = [], mediaId
           <ArrowLeftIcon size={18} />
           <span>需学习 {queue.length}</span>
         </button>
+        <div className="kids-quiz-prog-wrap" aria-label="练习进度">
+          <div className="kids-quiz-prog-track">
+            <div className="kids-quiz-prog-fill" style={{ width: `${pct}%` }} />
+          </div>
+          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--kids-muted)', whiteSpace: 'nowrap' }}>
+            {doneCount}/{words.length}
+          </span>
+        </div>
         <button
           type="button"
           className={`kids-pill-btn ${isSaved ? 'active' : ''}`}
@@ -160,25 +193,24 @@ export default function KidsVocabQuiz({ words = [], distractorPool = [], mediaId
       </header>
 
       <main className="kids-quiz-stage">
-        <div className="kids-quiz-prompt">
+        <div className="kids-quiz-card">
           {hasPic && (
             <CourseImg src={current.picture.url} fallbackSrc={current.picture.fallbackUrl} alt={current.word} className="kids-quiz-pic" />
           )}
-          <div style={{ minWidth: 0 }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
             <div className="kids-quiz-word-row">
               <h1 className="kids-quiz-word">{current.word}</h1>
+              {current.phonetic && <span className="kids-quiz-ipa">{current.phonetic}</span>}
               <button
                 type="button"
                 className="kids-pill-btn icon-only"
+                style={{ width: 34, minHeight: 34 }}
                 onClick={() => playAudio(current.audio)}
                 aria-label="朗读单词"
               >
-                <VolumeIcon size={18} style={{ color: 'var(--kids-blue)' }} />
+                <VolumeIcon size={17} style={{ color: 'var(--kids-blue)' }} />
               </button>
             </div>
-            {current.phonetic && (
-              <div style={{ fontSize: 13, color: 'var(--kids-muted)', marginTop: 2 }}>{current.phonetic}</div>
-            )}
             {current.sample && (
               <div className="kids-quiz-sample">
                 <span>{current.sample}</span>
@@ -186,7 +218,7 @@ export default function KidsVocabQuiz({ words = [], distractorPool = [], mediaId
                   <button
                     type="button"
                     className="kids-pill-btn icon-only"
-                    style={{ width: 32, minHeight: 32 }}
+                    style={{ width: 30, minHeight: 30 }}
                     onClick={() => playAudio(current.sampleAudio)}
                     aria-label="朗读例句"
                   >
@@ -199,9 +231,9 @@ export default function KidsVocabQuiz({ words = [], distractorPool = [], mediaId
         </div>
 
         <div className="kids-quiz-choices" role="group" aria-label="四选一释义">
-          {choices.map((opt) => {
-            const isPicked = picked === opt;
-            const isCorrect = opt === current.chinese;
+          {choices.map((opt, idx) => {
+            const isPicked = picked === opt.raw;
+            const isCorrect = opt.raw === current.chinese;
             const cls = picked
               ? isCorrect
                 ? 'correct'
@@ -210,8 +242,15 @@ export default function KidsVocabQuiz({ words = [], distractorPool = [], mediaId
                   : ''
               : '';
             return (
-              <button key={opt} type="button" className={`kids-choice-btn ${cls}`} onClick={() => handleChoose(opt)}>
-                {opt}
+              <button
+                key={opt.raw}
+                type="button"
+                title={opt.raw}
+                className={`kids-choice-btn ${cls}`}
+                onClick={() => handleChoose(opt.raw)}
+              >
+                <span className="kids-choice-badge">{CHOICE_LETTERS[idx] || idx + 1}</span>
+                <span style={{ flex: 1, minWidth: 0 }}>{opt.label}</span>
               </button>
             );
           })}

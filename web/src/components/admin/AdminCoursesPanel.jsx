@@ -59,7 +59,14 @@ export default function AdminCoursesPanel() {
     }
   };
 
-  if (loading) return <section className="panel-card">正在加载课程数据源配置...</section>;
+  if (loading) {
+    return (
+      <section className="panel-card kids-loading-inline" role="status" aria-live="polite">
+        <span className="lr-spinner" aria-hidden="true" />
+        <span>正在加载课程数据源配置…</span>
+      </section>
+    );
+  }
 
   return (
     <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

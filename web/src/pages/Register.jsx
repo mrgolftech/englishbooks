@@ -3,12 +3,14 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import AuthLayout from '../components/auth/AuthLayout';
 import { LockIcon, MailIcon, SmileIcon, TicketIcon, UserIcon } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
+import { isNativeApp } from '../lib/native';
 import './Login.css';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export default function Register() {
   const { register } = useAuth();
+  const nativeApp = isNativeApp();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -65,7 +67,7 @@ export default function Register() {
         </p>
       }
     >
-      <form className="login-form compact" onSubmit={handleSubmit}>
+      <form className="login-form compact" onSubmit={handleSubmit} autoComplete={nativeApp ? 'off' : 'on'}>
         <label className="field">
           <span>邀请码</span>
           <div className="input-wrap">

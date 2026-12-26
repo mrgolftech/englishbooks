@@ -265,7 +265,9 @@ export default function KidsIntensiveReader({
         </button>
       </div>
 
-      <div className="kids-page-indicator">{slideIndex + 1}/{slides.length}</div>
+      <div className="kids-page-indicator">
+        {current.kind === 'cover' ? '封面' : current.kind === 'back' ? '封底' : `第 ${current.pageNo} 页`} · {slideIndex + 1}/{slides.length}
+      </div>
 
       {!hintOpen ? (
         <div className="kids-corner-br" onClick={(e) => e.stopPropagation()}>

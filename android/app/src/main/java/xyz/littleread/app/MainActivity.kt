@@ -102,6 +102,10 @@ class MainActivity : AppCompatActivity() {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setBackgroundColor(bgColorFor(currentIsDark))
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+            rootContainer.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        }
         webContainer = FrameLayout(this).apply {
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
@@ -170,6 +174,9 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(): WebView {
         val wv = WebView(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            wv.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        }
         wv.setBackgroundColor(bgColorFor(currentIsDark))
         wv.overScrollMode = View.OVER_SCROLL_NEVER
         wv.isVerticalScrollBarEnabled = false
@@ -190,6 +197,10 @@ class MainActivity : AppCompatActivity() {
         s.displayZoomControls = false
         s.useWideViewPort = true
         s.loadWithOverviewMode = true
+        @Suppress("DEPRECATION")
+        s.saveFormData = false
+        @Suppress("DEPRECATION")
+        s.savePassword = false
         s.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         s.userAgentString = "${s.userAgentString} LittleReadAndroid/${BuildConfig.VERSION_NAME}"
 

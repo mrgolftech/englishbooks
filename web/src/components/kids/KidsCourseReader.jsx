@@ -387,7 +387,9 @@ export default function KidsCourseReader({
         )}
       </div>
 
-      <div className="kids-page-indicator">{pageIdx + 1}/{pages.length}</div>
+      <div className="kids-page-indicator">
+        {imgAr > 1.5 ? `进度 ${pageIdx + 1}/${pages.length}` : `第 ${pageIdx + 1}/${pages.length} 页`}
+      </div>
 
       {!hintOpen ? (
         <div className="kids-corner-br" onClick={(e) => e.stopPropagation()}>

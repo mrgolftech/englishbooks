@@ -126,8 +126,186 @@ export default function KidsVideoStage({
   };
 
   const srt = lesson.srt || [];
-  const activeCue = srt.find((c) => curTime >= c.start && curTime <= c.end + 0.15) || null;
+  const lyricLines = srt.length > 0
+    ? srt
+    : (lesson.pages || [])
+        .filter((p) => p.en)
+        .map((p, idx) => ({ start: typeof p.start === 'number' ? p.start : idx * 4, end: typeof p.end === 'number' ? p.end : (idx + 1) * 4, en: p.en, cn: p.cn || '' }));
+  const activeIdx = lyricLines.findIndex((c) => curTime >= c.start && curTime <= c.end + 0.15);
+  const activeCue = activeIdx >= 0 ? lyricLines[activeIdx] : null;
+  const activeLineRef = useRef(null);
   const shortLabel = { read: '阅读', dub: '配音', video: isSongMode ? '儿歌' : '动画', words: '单词', exam: '练习' };
+
+  useEffect(() => {
+    if (audioOnly && activeLineRef.current) {
+      activeLineRef.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }, [audioOnly, activeIdx]);
+
+  if (audioOnly) {
+    const coverSrc = lesson.snapshot?.url || lesson.snapshot?.fallbackUrl || book.coverUrl || '';
+    return (
+      <div className="kids-root ncm-shell">
+        <div className="ncm-bg" aria-hidden="true">
+          {coverSrc && <img src={coverSrc} alt="" referrerPolicy="no-referrer" />}
+        </div>
+        <audio
+          ref={mediaRef}
+          src={mediaSrc}
+          autoPlay={autoPlayOnLoad}
+          referrerPolicy="no-referrer"
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+          onTimeUpdate={(e) => setCurTime(e.currentTarget.currentTime)}
+          onEnded={handleEnded}
+          onError={handleError}
+        />
+
+        <header className="ncm-top">
+          <div className="kids-sp-bar-left">
+            <Link to={`/courses/${book.mediaId}`} className="ncm-glass-btn">
+              <ArrowLeftIcon size={15} />
+              <span>目录</span>
+            </Link>
+            {availableModes.filter((m) => m.key !== 'video').map((m) => (
+              <button key={m.key} type="button" className="ncm-glass-btn" onClick={() => onSelectMode(m.key)}>
+                {shortLabel[m.key] || m.label}
+              </button>
+            ))}
+            {canVideo && (
+              <button type="button" className="ncm-glass-btn" onClick={() => setAudioOnly(false)}>
+                切视频
+              </button>
+            )}
+          </div>
+          <div className="kids-sp-bar-right">
+            <button type="button" className={`ncm-glass-btn ${autoNext ? 'active' : ''}`} onClick={() => setAutoNext((v) => !v)}>
+              连播
+            </button>
+            <button
+              type="button"
+              className={`ncm-glass-btn ${sleepMins > 0 ? 'active' : ''}`}
+              onClick={() => setSleepMins((m) => SLEEP_OPTIONS[(SLEEP_OPTIONS.indexOf(m) + 1) % SLEEP_OPTIONS.length])}
+            >
+              <ClockIcon size={13} /> {sleepMins > 0 ? `${sleepMins}分` : '定时'}
+            </button>
+            <button type="button" className="ncm-glass-btn" onClick={() => setRate((r) => RATES[(RATES.indexOf(r) + 1) % RATES.length])}>
+              {rate}×
+            </button>
+            {lyricLines.length > 0 && (
+              <button type="button" className={`ncm-glass-btn ${captionMode !== 'off' ? 'active' : ''}`} onClick={() => setCaptionMode((m) => (m === 'bilingual' ? 'en' : m === 'en' ? 'off' : 'bilingual'))}>
+                {captionMode === 'bilingual' ? '双语' : captionMode === 'en' ? '英文' : '纯享'}
+              </button>
+            )}
+          </div>
+        </header>
+
+        <main className="ncm-body">
+          <div className="ncm-disc-col" onClick={togglePlay}>
+            <div className={`ncm-arm ${playing ? 'playing' : ''}`} aria-hidden="true" />
+            <div className="ncm-disc-ring">
+              <div className={`ncm-disc ${playing ? 'playing' : ''}`}>
+                {coverSrc && <img src={coverSrc} alt={lesson.title} className="ncm-disc-cover" referrerPolicy="no-referrer" />}
+              </div>
+            </div>
+          </div>
+
+          <div className="ncm-lyric-col">
+            <div>
+              <h1 className="ncm-track-title">{String(lesson.seq).padStart(2, '0')}. {lesson.title}</h1>
+              <div className="ncm-track-sub">{book.title} · 快乐听磨耳朵</div>
+            </div>
+            <div className="ncm-lyrics" aria-label="同步歌词">
+              {lyricLines.length > 0 && captionMode !== 'off' ? (
+                lyricLines.map((line, i) => {
+                  const isAct = i === activeIdx;
+                  return (
+                    <button
+                      key={`${line.start}-${i}`}
+                      ref={isAct ? activeLineRef : undefined}
+                      type="button"
+                      className={`ncm-line ${isAct ? 'active' : ''}`}
+                      onClick={() => {
+                        if (mediaRef.current && typeof line.start === 'number') {
+                          mediaRef.current.currentTime = line.start;
+                          setCurTime(line.start);
+                          if (mediaRef.current.paused) togglePlay();
+                        }
+                      }}
+                    >
+                      <span className="ncm-line-en">{renderSrtWords(line.en, onWordClick)}</span>
+                      {captionMode === 'bilingual' && line.cn && <span className="ncm-line-cn">{line.cn}</span>}
+                    </button>
+                  );
+                })
+              ) : (
+                <div style={{ margin: 'auto 0', color: 'rgba(255,255,255,0.68)', fontSize: 13.5, lineHeight: 1.7 }}>
+                  <div>纯音频磨耳朵播放中</div>
+                  <div style={{ fontSize: 12, opacity: 0.72 }}>轻触左侧黑胶唱片可随时暂停或继续</div>
+                </div>
+              )}
+            </div>
+          </div>
+        </main>
+
+        <footer className="ncm-foot">
+          <div className="ncm-prog-row">
+            <span style={{ minWidth: 34 }}>{fmtTime(curTime)}</span>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(1, duration)}
+              step={0.2}
+              value={Math.min(curTime, Math.max(1, duration))}
+              onChange={(e) => {
+                const t = Number(e.target.value);
+                if (mediaRef.current) mediaRef.current.currentTime = t;
+                setCurTime(t);
+              }}
+              style={{ flex: 1, accentColor: '#f38444', height: 4 }}
+              aria-label="播放进度"
+            />
+            <span style={{ minWidth: 34, textAlign: 'right' }}>{fmtTime(duration)}</span>
+          </div>
+          <div className="ncm-ctrl-row">
+            <button type="button" className={`ncm-icon-btn ${loopOne ? 'active' : ''}`} onClick={() => setLoopOne((v) => !v)} aria-label="单曲循环">
+              <RepeatIcon size={17} />
+            </button>
+            <button
+              type="button"
+              className="ncm-icon-btn"
+              disabled={!prevLesson}
+              onClick={() => prevLesson && onNavigateLesson?.(prevLesson.lessonId, { autoplay: true, radio: isSongMode })}
+              aria-label="上一集"
+            >
+              <SkipBackIcon size={18} />
+            </button>
+            <button type="button" className="ncm-play-btn" onClick={togglePlay} aria-label={playing ? '暂停' : '播放'}>
+              {playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}
+            </button>
+            <button
+              type="button"
+              className="ncm-icon-btn"
+              disabled={!nextLesson}
+              onClick={() => nextLesson && onNavigateLesson?.(nextLesson.lessonId, { autoplay: true, radio: isSongMode })}
+              aria-label="下一集"
+            >
+              <SkipForwardIcon size={18} />
+            </button>
+            <button
+              type="button"
+              className={`ncm-icon-btn ${sleepMins > 0 ? 'active' : ''}`}
+              onClick={() => setSleepMins((m) => SLEEP_OPTIONS[(SLEEP_OPTIONS.indexOf(m) + 1) % SLEEP_OPTIONS.length])}
+              aria-label="定时关闭"
+            >
+              <ClockIcon size={17} />
+            </button>
+          </div>
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <div className="kids-root kids-sp-shell">

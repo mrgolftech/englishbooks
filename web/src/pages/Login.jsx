@@ -3,10 +3,12 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import AuthLayout from '../components/auth/AuthLayout';
 import { EyeIcon, EyeOffIcon, LockIcon, UserIcon } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
+import { isNativeApp } from '../lib/native';
 import './Login.css';
 
 export default function Login() {
   const { login } = useAuth();
+  const nativeApp = isNativeApp();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from?.pathname || '/';
@@ -54,7 +56,7 @@ export default function Login() {
         </p>
       }
     >
-      <form className="login-form" onSubmit={handleSubmit}>
+      <form className="login-form" onSubmit={handleSubmit} autoComplete={nativeApp ? 'off' : 'on'}>
         <label className="field">
           <span>用户名</span>
           <div className="input-wrap">
@@ -63,7 +65,7 @@ export default function Login() {
             </span>
             <input
               type="text"
-              autoComplete="username"
+              autoComplete={nativeApp ? 'off' : 'username'}
               placeholder="请输入账号名"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -80,7 +82,7 @@ export default function Login() {
             </span>
             <input
               type={showPwd ? 'text' : 'password'}
-              autoComplete="current-password"
+              autoComplete={nativeApp ? 'off' : 'current-password'}
               placeholder="请输入密码"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
