@@ -16,3 +16,7 @@ android/.gradle/
 android/build/
 android/app/build/
 release-apk/
+*.jks
+*.keystore
+*.p12
+.signing/
