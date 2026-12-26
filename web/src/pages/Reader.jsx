@@ -271,8 +271,9 @@ export default function Reader() {
 
   if (loading) {
     return (
-      <div className="reader-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
-        <p style={{ color: 'var(--text-secondary)' }}>正在打开绘本...</p>
+      <div className={vp.isKidsLandscape ? 'kids-root kids-loading-screen' : 'reader-shell lr-loading-box'} role="status" aria-live="polite">
+        <span className="lr-spinner" aria-hidden="true" />
+        <span>正在打开绘本…</span>
       </div>
     );
   }

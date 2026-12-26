@@ -37,10 +37,10 @@ html.is-native-app [contenteditable="true"] {
   --kids-ribbon: linear-gradient(180deg, #ef7c40 0%, #d85c21 100%);
   --kids-ink: #1e232c;
   --kids-muted: #5c6573;
-  --kids-safe-l: max(var(--native-inset-left, 0px), env(safe-area-inset-left, 0px));
-  --kids-safe-r: max(var(--native-inset-right, 0px), env(safe-area-inset-right, 0px));
-  --kids-safe-t: max(var(--native-inset-top, 0px), env(safe-area-inset-top, 0px));
-  --kids-safe-b: max(var(--native-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  --kids-safe-l: 0px;
+  --kids-safe-r: 0px;
+  --kids-safe-t: 0px;
+  --kids-safe-b: 0px;
   min-height: 100dvh;
   width: 100%;
   color: var(--kids-ink);
@@ -97,13 +97,13 @@ html.is-native-app [contenteditable="true"] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 38px;
+  min-height: 36px;
   padding: 0 12px 0 8px;
-  border-radius: 999px;
+  border-radius: 10px;
   border: 1px solid var(--kids-border);
   background: var(--kids-surface);
   color: var(--kids-ink);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
 }
 
@@ -131,8 +131,8 @@ html.is-native-app [contenteditable="true"] {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 5px 16px 5px 6px;
-  border-radius: 999px;
+  padding: 5px 14px 5px 6px;
+  border-radius: 14px;
   background: var(--kids-surface);
   box-shadow: var(--kids-shadow);
 }
@@ -266,7 +266,7 @@ html.is-native-app [contenteditable="true"] {
   gap: 2px;
   margin-top: 3px;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--kids-blue-soft);
   color: var(--kids-blue);
   font-size: 11px;
@@ -344,7 +344,7 @@ html.is-native-app [contenteditable="true"] {
   left: -8px;
   top: 10px;
   width: 30px;
-  padding: 12px 4px 10px;
+  padding: 10px 4px;
   border-radius: 10px;
   background: var(--kids-ribbon);
   color: #fff;
@@ -357,19 +357,8 @@ html.is-native-app [contenteditable="true"] {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(30, 120, 255, 0.28);
+  box-shadow: 0 4px 10px rgba(229, 106, 44, 0.28);
   z-index: 2;
-}
-
-.kids-ribbon::before {
-  content: '';
-  position: absolute;
-  top: -5px;
-  right: 5px;
-  width: 7px;
-  height: 12px;
-  border: 2px solid #ffd56b;
-  border-radius: 6px;
 }
 
 .kids-home-grid {
@@ -582,9 +571,9 @@ html.is-native-app [contenteditable="true"] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
   border: 1px solid var(--kids-border);
   background: var(--kids-surface);
   color: var(--kids-ink);
@@ -601,7 +590,7 @@ html.is-native-app [contenteditable="true"] {
 }
 
 .kids-pill-btn.icon-only {
-  width: 40px;
+  width: 36px;
   padding: 0;
   justify-content: center;
 }
@@ -720,9 +709,9 @@ html.is-native-app [contenteditable="true"] {
 
 .kids-unit-pill {
   flex: 0 0 auto;
-  min-height: 38px;
-  padding: 0 18px;
-  border-radius: 12px;
+  min-height: 36px;
+  padding: 0 15px;
+  border-radius: 10px;
   border: 1px solid var(--kids-border);
   background: var(--kids-surface);
   color: var(--kids-ink);
@@ -735,7 +724,7 @@ html.is-native-app [contenteditable="true"] {
   background: var(--kids-blue);
   border-color: var(--kids-blue);
   color: #fff;
-  box-shadow: 0 4px 12px rgba(30, 120, 255, 0.28);
+  box-shadow: 0 4px 12px rgba(229, 106, 44, 0.24);
 }
 
 .kids-lesson-strip {
@@ -817,9 +806,9 @@ html.is-native-app [contenteditable="true"] {
 
 .kids-act-btn {
   position: relative;
-  min-height: 38px;
+  min-height: 36px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: 10px;
   background: var(--kids-blue-soft);
   color: var(--kids-blue-deep);
   font-size: 13px;
@@ -1492,9 +1481,9 @@ html.is-native-app [contenteditable="true"] {
 }
 
 .kids-font-pill {
-  min-width: 56px;
+  min-width: 54px;
   min-height: 32px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1.5px solid transparent;
   background: var(--kids-blue-soft);
   color: var(--kids-ink);
@@ -1651,20 +1640,20 @@ html.is-native-app [contenteditable="true"] {
 }
 
 .kids-word-pill {
-  min-height: 36px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 1.5px solid transparent;
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1.5px solid var(--kids-border);
   background: var(--kids-blue-soft);
   color: var(--kids-ink);
   font-family: var(--font-en);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
 }
 
 .kids-word-pill.selected {
   border-color: var(--kids-blue);
-  background: rgba(30, 120, 255, 0.14);
+  background: rgba(229, 106, 44, 0.14);
   color: var(--kids-blue);
 }
 
@@ -1763,7 +1752,7 @@ html.is-native-app [contenteditable="true"] {
   z-index: 26;
   background: var(--kids-surface);
   border: 1px solid var(--kids-border);
-  border-radius: 999px;
+  border-radius: 14px;
   padding: 6px 12px;
   box-shadow: 0 10px 28px rgba(15, 34, 68, 0.22);
   display: inline-flex;
@@ -1821,17 +1810,17 @@ html.is-native-app [contenteditable="true"] {
 .kids-sp-modes {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   background: var(--kids-blue-soft);
   padding: 3px;
-  border-radius: 999px;
+  border-radius: 10px;
 }
 
 .kids-sp-mode-btn {
   min-height: 30px;
   padding: 0 10px;
   border: none;
-  border-radius: 999px;
+  border-radius: 8px;
   background: transparent;
   color: var(--kids-muted);
   font-size: 12px;
@@ -2190,4 +2179,250 @@ html.is-native-app [contenteditable="true"] {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   gap: 14px;
   overflow: hidden;
+}
+
+/* ===== 10. Loading Screen + Compact Settings & Admin (Landscape App UI) ===== */
+.kids-loading-screen {
+  height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--kids-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.kids-loading-inline {
+  min-height: 180px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--kids-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.kids-settings-fit {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 12px;
+  overflow: hidden;
+}
+
+.kids-settings-nav {
+  min-height: 0;
+  background: var(--kids-surface);
+  border: 1px solid var(--kids-border);
+  border-radius: 14px;
+  padding: 10px;
+  box-shadow: var(--kids-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.kids-settings-user {
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--kids-blue-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.kids-settings-tabs {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kids-settings-tab {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--kids-ink);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+}
+
+.kids-settings-tab.active {
+  background: var(--kids-blue);
+  color: #fff;
+}
+
+.kids-settings-pane {
+  min-height: 0;
+  background: var(--kids-surface);
+  border: 1px solid var(--kids-border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: var(--kids-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.kids-settings-fit .field > input,
+.kids-settings-fit .field > select {
+  min-height: 36px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.kids-settings-fit .btn-primary,
+.kids-settings-fit .btn-secondary,
+.kids-settings-fit .btn-danger,
+.kids-settings-fit .rset-btn {
+  min-height: 34px;
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+
+.kids-settings-device-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.kids-settings-device-row:last-child {
+  border-bottom: none;
+}
+
+.kids-admin-fit {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 12px;
+  overflow: hidden;
+}
+
+.kids-admin-side {
+  min-height: 0;
+  background: var(--kids-surface);
+  border: 1px solid var(--kids-border);
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: var(--kids-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.kids-admin-side .kids-settings-tab {
+  min-height: 27px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+.kids-admin-mini-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.kids-admin-mini-kpi {
+  background: var(--bg-page);
+  border: 1px solid var(--kids-border);
+  border-radius: 8px;
+  padding: 3px 6px;
+  display: flex;
+  flex-direction: column;
+}
+
+.kids-admin-mini-kpi span {
+  font-size: 10px;
+  color: var(--kids-muted);
+}
+
+.kids-admin-mini-kpi strong {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.kids-admin-fit .status-btn {
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.kids-admin-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.kids-admin-panel .panel-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.kids-admin-fit .admin-table th,
+.kids-admin-fit .admin-table td {
+  padding: 7px 9px;
+  font-size: 12px;
+}
+
+.kids-admin-fit .btn-primary,
+.kids-admin-fit .btn-secondary,
+.kids-admin-fit .btn-danger {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.kids-admin-fit .btn-sm {
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+
+.kids-admin-user-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kids-admin-user-grid .admin-user-card {
+  padding: 9px 11px;
+  gap: 6px;
+  border-radius: 10px;
+}
+
+.kids-admin-user-grid .admin-card-actions {
+  gap: 5px;
 }

@@ -8,7 +8,7 @@ import {
   setStoredToken,
   setUnauthorizedHandler,
 } from '../api/client';
-import { syncNativeTheme } from '../lib/native';
+import { isNativeApp, syncNativeTheme } from '../lib/native';
 
 const AuthContext = createContext(null);
 
@@ -37,9 +37,10 @@ export function AuthProvider({ children }) {
   const [evictionNotice, setEvictionNotice] = useState('');
 
   const applyThemeDom = useCallback((mode) => {
-    const resolved = resolveTheme(mode);
+    const forceLight = isNativeApp();
+    const resolved = forceLight ? 'light' : resolveTheme(mode);
     document.documentElement.dataset.theme = resolved;
-    syncNativeTheme(mode, resolved === 'dark');
+    syncNativeTheme(forceLight ? 'light' : mode, resolved === 'dark');
   }, []);
 
   const clearSession = useCallback(() => {

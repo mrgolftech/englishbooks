@@ -28,7 +28,7 @@
       .lr-boot-sub{font-size:13px;opacity:.72}
     </style>
     <script>
-      (function(){try{var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var t=document.documentElement.dataset.theme||(d?'dark':'light');document.documentElement.dataset.theme=t;if(window.LittleReadNative&&window.LittleReadNative.setThemeMode){window.LittleReadNative.setThemeMode('system',t==='dark')}}catch(e){}})();
+      (function(){try{var isApp=!!(window.LittleReadNative&&window.LittleReadNative.setThemeMode)||/LittleReadAndroid/i.test(navigator.userAgent||'');if(isApp){document.documentElement.dataset.theme='light';if(window.LittleReadNative&&window.LittleReadNative.setThemeMode){window.LittleReadNative.setThemeMode('light',false)}return}var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var t=document.documentElement.dataset.theme||(d?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}})();
     </script>
   </head>
   <body>

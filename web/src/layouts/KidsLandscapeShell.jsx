@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeftIcon, MoonIcon, SunIcon } from '../components/Icons';
+import { ArrowLeftIcon } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
 
 const SUBPAGE_TITLES = {
@@ -18,12 +18,10 @@ function isFullBleedKidsRoute(pathname) {
 }
 
 export default function KidsLandscapeShell() {
-  const { user, preferences, updatePreferences, evictionNotice, dismissEvictionNotice } = useAuth();
+  const { user, evictionNotice, dismissEvictionNotice } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const fullBleed = isFullBleedKidsRoute(location.pathname);
-  const isDark = preferences.theme === 'dark';
-  const toggleTheme = () => updatePreferences({ theme: isDark ? 'light' : 'dark' });
   const title = SUBPAGE_TITLES[location.pathname] || '趣听绘本';
 
   if (fullBleed) {
@@ -71,13 +69,10 @@ export default function KidsLandscapeShell() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {location.pathname !== '/settings' && !user?.mustChangePassword && (
-            <Link to="/settings" className="kids-pill-btn" style={{ minHeight: 36, padding: '0 12px' }}>
+            <Link to="/settings" className="kids-pill-btn" style={{ minHeight: 34, padding: '0 12px' }}>
               设置
             </Link>
           )}
-          <button type="button" className="kids-pill-btn icon-only" style={{ width: 36, minHeight: 36 }} onClick={toggleTheme} title="切换主题">
-            {isDark ? <SunIcon size={17} /> : <MoonIcon size={17} />}
-          </button>
         </div>
       </header>
       <main className="kids-sub-body">

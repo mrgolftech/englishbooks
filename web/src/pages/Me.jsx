@@ -119,12 +119,6 @@ export default function Me() {
                     <ArrowRightIcon size={16} className="me-chevron" />
                   </Link>
                 )}
-                <button type="button" className="me-row" onClick={handleToggleTheme}>
-                  <span className="me-row-icon">{isDark ? <SunIcon size={18} /> : <MoonIcon size={18} />}</span>
-                  <span className="me-row-title">外观主题</span>
-                  <span className="me-row-meta">{THEME_LABELS[preferences.theme] || '浅色'}</span>
-                  <ArrowRightIcon size={16} className="me-chevron" />
-                </button>
                 {!isNativeApp && (
                   <button type="button" className="me-row" onClick={handleInstallAction}>
                     <span className="me-row-icon"><DownloadIcon size={18} /></span>

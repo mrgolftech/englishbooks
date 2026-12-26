@@ -31,7 +31,14 @@ export default function CourseCollection() {
     };
   }, [slug]);
 
-  if (loading) return <div className="page-wrap"><div className="panel-card">正在加载系列分册...</div></div>;
+  if (loading) {
+    return (
+      <div className={isKidsLandscape ? 'kids-root kids-loading-screen' : 'page-wrap lr-loading-box'} role="status" aria-live="polite">
+        <span className="lr-spinner" aria-hidden="true" />
+        <span>正在加载系列分册…</span>
+      </div>
+    );
+  }
   if (error || !data?.collection) {
     return (
       <div className="page-wrap">

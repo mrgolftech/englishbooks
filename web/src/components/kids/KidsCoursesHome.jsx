@@ -10,13 +10,11 @@ import {
   ChartIcon,
   HeartIcon,
   MicIcon,
-  MoonIcon,
   MusicIcon,
   SearchIcon,
   SettingsIcon,
   ShieldIcon,
   SparklesIcon,
-  SunIcon,
 } from '../Icons';
 import KidsSearchModal from './KidsSearchModal';
 
@@ -29,7 +27,7 @@ const TOP_SHORTCUTS = [
 ];
 
 export default function KidsCoursesHome({ overview, intensiveSeries, allCollections }) {
-  const { user, isAdmin, preferences, updatePreferences } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [stats, setStats] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -48,7 +46,6 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
   const sections = overview?.sections || [];
   const recent = overview?.recent || [];
   const todayLoop = overview?.todayLoop || { totalSec: 0, lessonsToday: 0 };
-  const isDark = preferences.theme === 'dark';
 
   const collectionsBySection = useMemo(() => {
     const map = new Map();
@@ -92,16 +89,6 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
               <SearchIcon size={17} />
             </span>
             <span>搜索</span>
-          </button>
-          <button
-            type="button"
-            className="kids-shortcut-item"
-            onClick={() => updatePreferences({ theme: isDark ? 'light' : 'dark' })}
-          >
-            <span className="kids-shortcut-ico" style={{ background: isDark ? '#f59e0b' : '#475569' }}>
-              {isDark ? <SunIcon size={17} /> : <MoonIcon size={17} />}
-            </span>
-            <span>{isDark ? '浅色' : '护眼'}</span>
           </button>
         </nav>
       </header>

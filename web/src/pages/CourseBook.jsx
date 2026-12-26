@@ -84,7 +84,14 @@ export default function CourseBook() {
     }
   };
 
-  if (loading && !data) return <div className="page-wrap"><div className="panel-card">正在加载课程目录...</div></div>;
+  if (loading && !data) {
+    return (
+      <div className={isKidsLandscape ? 'kids-root kids-loading-screen' : 'page-wrap lr-loading-box'} role="status" aria-live="polite">
+        <span className="lr-spinner" aria-hidden="true" />
+        <span>正在加载课程目录…</span>
+      </div>
+    );
+  }
   if (error || !data?.book) {
     return (
       <div className="page-wrap">

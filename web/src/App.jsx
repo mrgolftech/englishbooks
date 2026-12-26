@@ -21,10 +21,13 @@ const Review = lazy(() => import('./pages/Review'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Stats = lazy(() => import('./pages/Stats'));
 
-const LOADER_STYLE = { minHeight: '100dvh', display: 'grid', placeItems: 'center', color: 'var(--text-secondary)' };
-
 function PageLoader({ text = '正在加载...' }) {
-  return <div style={LOADER_STYLE}>{text}</div>;
+  return (
+    <div className="kids-root kids-loading-screen" role="status" aria-live="polite">
+      <span className="lr-spinner" aria-hidden="true" />
+      <span>{text}</span>
+    </div>
+  );
 }
 
 function RequireAuth({ children }) {

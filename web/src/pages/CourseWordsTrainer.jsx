@@ -94,7 +94,12 @@ export default function CourseWordsTrainer() {
   }
 
   if (loading) {
-    return <div className="kids-root kids-vocab-page" style={{ justifyContent: 'center', alignItems: 'center' }}>正在加载教材词库...</div>;
+    return (
+      <div className="kids-root kids-loading-screen" role="status" aria-live="polite">
+        <span className="lr-spinner" aria-hidden="true" />
+        <span>正在加载教材词库…</span>
+      </div>
+    );
   }
 
   if (error || !data?.book) {

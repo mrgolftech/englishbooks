@@ -135,7 +135,14 @@ export default function CourseLesson() {
     return list;
   }, [data]);
 
-  if (loading && !data) return <div className="cl-shell"><div className="cl-body"><div className="cl-stage-card">正在加载课时...</div></div></div>;
+  if (loading && !data) {
+    return (
+      <div className={isKidsLandscape ? 'kids-root kids-loading-screen' : 'cl-shell lr-loading-box'} role="status" aria-live="polite">
+        <span className="lr-spinner" aria-hidden="true" />
+        <span>正在加载课时…</span>
+      </div>
+    );
+  }
   if (error || !data?.lesson) {
     return (
       <div className="cl-shell">

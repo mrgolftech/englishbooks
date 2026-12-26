@@ -23,6 +23,7 @@ export default function Settings() {
   const [pwdMsg, setPwdMsg] = useState({ type: '', text: '' });
   const [devices, setDevices] = useState([]);
   const [maxDevices, setMaxDevices] = useState(3);
+  const [kidsTab, setKidsTab] = useState(() => (forcePwd ? 'password' : 'profile'));
 
   const loadDevices = async () => {
     const res = await apiFetch('/api/user/devices');
@@ -84,30 +85,141 @@ export default function Settings() {
     await loadDevices();
   };
 
+  if (isKidsLandscape) {
+    return (
+      <div className="kids-settings-fit">
+        <aside className="kids-settings-nav" aria-label="设置分类">
+          <div className="kids-settings-user">
+            <strong style={{ fontSize: 13.5 }}>{user?.displayName || user?.username}</strong>
+            <span style={{ fontSize: 11, color: 'var(--kids-muted)' }}>@{user?.username} · {isAdmin ? '管理员' : '家庭成员'}</span>
+          </div>
+          <div className="kids-settings-tabs" role="tablist">
+            {[
+              ['profile', '个人资料'],
+              ['password', '修改密码'],
+              ['devices', `登录设备 (${devices.length}/${maxDevices || '∞'})`],
+            ].map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={kidsTab === k}
+                className={`kids-settings-tab ${kidsTab === k ? 'active' : ''}`}
+                onClick={() => setKidsTab(k)}
+              >
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
+            {isAdmin && (
+              <Link to="/admin" className="btn-secondary btn-sm" style={{ width: '100%', justifyContent: 'center' }}>
+                管理后台
+              </Link>
+            )}
+            <button type="button" className="btn-danger btn-sm" style={{ width: '100%' }} onClick={logout}>
+              退出登录
+            </button>
+          </div>
+        </aside>
+
+        <section className="kids-settings-pane" aria-label="设置详情">
+          {forcePwd && (
+            <div className="banner-err">当前密码为初始密码或管理员已重置，请立即修改为您自己的新密码。</div>
+          )}
+          {kidsTab === 'profile' && (
+            <form onSubmit={saveProfile} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <h2 style={{ margin: 0, fontSize: 15 }}>个人资料与界面</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+                <label className="field">
+                  <span>显示昵称</span>
+                  <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} required />
+                </label>
+                <label className="field">
+                  <span>邮箱</span>
+                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="parent@example.com" />
+                </label>
+              </div>
+              <div className="rset-group" style={{ gap: 6 }}>
+                <span className="rset-label" style={{ fontSize: 12.5 }}>界面风格</span>
+                <div className="rset-pills">
+                  {[['auto', '自动适配'], ['kids', '儿童横版'], ['standard', '标准版']].map(([v, label]) => (
+                    <button key={v} type="button" className={`rset-btn ${uiOverride === v ? 'active' : ''}`} onClick={() => setKidsUiOverride(v)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {profileMsg.text && <div className={profileMsg.type === 'ok' ? 'banner-ok' : 'banner-err'}>{profileMsg.text}</div>}
+              <div>
+                <button type="submit" className="btn-primary" style={{ minWidth: 140 }}>保存资料</button>
+              </div>
+            </form>
+          )}
+          {kidsTab === 'password' && (
+            <form onSubmit={changePassword} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <h2 style={{ margin: 0, fontSize: 15 }}>修改密码</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+                <label className="field">
+                  <span>当前密码</span>
+                  <input type="password" value={curPwd} onChange={(e) => setCurPwd(e.target.value)} required />
+                </label>
+                <label className="field">
+                  <span>新密码（至少 6 位）</span>
+                  <input type="password" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} required minLength={6} />
+                </label>
+              </div>
+              {pwdMsg.text && <div className={pwdMsg.type === 'ok' ? 'banner-ok' : 'banner-err'}>{pwdMsg.text}</div>}
+              <div>
+                <button type="submit" className="btn-primary" style={{ minWidth: 140 }}>更新密码</button>
+              </div>
+            </form>
+          )}
+          {kidsTab === 'devices' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0, flex: 1 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <h2 style={{ margin: 0, fontSize: 15 }}>
+                  已登录设备（{devices.length}{maxDevices > 0 ? ` / ${maxDevices}` : ''}）
+                </h2>
+                {maxDevices > 0 && <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>最多同时在线 {maxDevices} 台</span>}
+              </div>
+              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+                {devices.map((d) => (
+                  <div key={d.deviceId} className="kids-settings-device-row">
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <strong style={{ fontSize: 13 }}>{d.deviceName || d.deviceId}</strong>
+                      {d.isCurrent && <span className="badge-ok" style={{ marginLeft: 6 }}>当前</span>}
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', wordBreak: 'break-word' }}>
+                        {d.deviceType} · {d.lastSeenAt}
+                      </div>
+                    </div>
+                    {!d.isCurrent && (
+                      <button type="button" className="btn-danger btn-sm" onClick={() => kickDevice(d.deviceId)}>
+                        下线
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
+
   return (
-    <div className="page-wrap" style={isKidsLandscape ? { gap: 12 } : undefined}>
-      {isKidsLandscape ? (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-          <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
-            账号：{user?.username} · {isAdmin ? '管理员' : '家庭成员'}
-          </span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {isAdmin && <Link to="/admin" className="btn-secondary btn-sm">进入管理后台</Link>}
-            <button type="button" className="btn-danger btn-sm" onClick={logout}>退出登录</button>
-          </div>
+    <div className="page-wrap">
+      <header className="page-head">
+        <div>
+          <h1>个人设置与设备</h1>
+          <p>账号：{user?.username} · {isAdmin ? '管理员' : '家庭成员'}</p>
         </div>
-      ) : (
-        <header className="page-head">
-          <div>
-            <h1>个人设置与设备</h1>
-            <p>账号：{user?.username} · {isAdmin ? '管理员' : '家庭成员'}</p>
-          </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {isAdmin && <Link to="/admin" className="btn-secondary">进入管理后台</Link>}
-            <button type="button" className="btn-danger" onClick={logout}>退出登录</button>
-          </div>
-        </header>
-      )}
+        <div style={{ display: 'flex', gap: 8 }}>
+          {isAdmin && <Link to="/admin" className="btn-secondary">进入管理后台</Link>}
+          <button type="button" className="btn-danger" onClick={logout}>退出登录</button>
+        </div>
+      </header>
 
       {forcePwd && (
         <div className="banner-err">当前密码为初始密码或管理员已重置，请立即修改为您自己的新密码。</div>

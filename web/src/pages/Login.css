@@ -424,7 +424,7 @@
   .auth-page {
     height: 100dvh;
     min-height: 100dvh;
-    padding: 8px max(18px, var(--native-inset-right, 0px), env(safe-area-inset-right, 0px)) 8px max(18px, var(--native-inset-left, 0px), env(safe-area-inset-left, 0px));
+    padding: 8px 16px;
     align-items: center;
     justify-content: center;
     overflow: hidden;
@@ -497,11 +497,9 @@
     overflow-y: auto;
   }
 
-  .auth-panel-top {
-    justify-content: flex-end;
-    padding-bottom: 0;
-    margin-bottom: 4px;
-    border-bottom: none;
+  .auth-panel-top,
+  .auth-theme-btn {
+    display: none;
   }
 
   .auth-mobile-brand,

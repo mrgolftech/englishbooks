@@ -34,7 +34,14 @@ export default function Stats() {
     };
   }, []);
 
-  if (loading) return <div className="page-wrap"><div className="panel-card">正在统计学习数据...</div></div>;
+  if (loading) {
+    return (
+      <div className={isKidsLandscape ? 'kids-loading-inline' : 'page-wrap lr-loading-box'} role="status" aria-live="polite">
+        <span className="lr-spinner" aria-hidden="true" />
+        <span>正在统计学习数据…</span>
+      </div>
+    );
+  }
 
   const mins = Math.round(((stats?.totalDurationSec || 0) + (courseStats?.totalDurationSec || 0)) / 60);
   const courseMins = Math.round((courseStats?.totalDurationSec || 0) / 60);

@@ -74,7 +74,10 @@ export default function Favorites() {
         </div>
         <div className="kids-pane-scroll">
           {loading ? (
-            <div className="panel-card">正在加载收藏列表...</div>
+            <div className="kids-loading-inline" role="status" aria-live="polite">
+              <span className="lr-spinner" aria-hidden="true" />
+              <span>正在加载收藏列表…</span>
+            </div>
           ) : items.length === 0 ? (
             <div className="shelf-empty">还没有收藏任何绘本，点击书架卡片右上角心形图标即可收藏。</div>
           ) : (

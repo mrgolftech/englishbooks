@@ -142,7 +142,10 @@ export default function KidsCategoryShelf({
 
         <div className="kids-shelf-grid-wrap">
           {loading ? (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--kids-muted)' }}>正在加载教材...</div>
+            <div className="kids-loading-inline" role="status" aria-live="polite">
+              <span className="lr-spinner" aria-hidden="true" />
+              <span>正在加载教材…</span>
+            </div>
           ) : !visibleBooks.length ? (
             <div style={{ padding: 24, textAlign: 'center', color: 'var(--kids-muted)' }}>
               {onlyFav ? '该系列下暂无收藏教材' : '暂无教材'}

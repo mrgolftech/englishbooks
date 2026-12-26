@@ -128,7 +128,10 @@ export default function Notebooks() {
             </div>
             <div className="kids-pane-scroll">
               {loading ? (
-                <div style={{ padding: 20, textAlign: 'center', color: 'var(--kids-muted)' }}>正在加载生词...</div>
+                <div className="kids-loading-inline" role="status" aria-live="polite">
+                  <span className="lr-spinner" aria-hidden="true" />
+                  <span>正在加载生词…</span>
+                </div>
               ) : items.length === 0 ? (
                 <div style={{ padding: 24, textAlign: 'center', color: 'var(--kids-muted)', fontSize: 13 }}>
                   当前生词本暂无单词，在阅读器点击任意英文词即可加入。

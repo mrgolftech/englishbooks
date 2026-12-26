@@ -2,7 +2,6 @@ package xyz.littleread.app
 
 import android.app.UiModeManager
 import android.content.Context
-import android.content.res.Configuration
 import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 
@@ -12,56 +11,26 @@ object ThemePrefs {
     private const val KEY_IS_DARK = "theme_is_dark"
 
     fun save(context: Context, mode: String?, isDark: Boolean) {
-        val normalized = when (mode?.lowercase()) {
-            "dark" -> "dark"
-            "light" -> "light"
-            "system" -> "system"
-            else -> if (isDark) "dark" else "light"
-        }
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_MODE, normalized)
-            .putBoolean(KEY_IS_DARK, isDark)
+            .putString(KEY_MODE, "light")
+            .putBoolean(KEY_IS_DARK, false)
             .apply()
-        applyOsNightMode(context, normalized)
+        applyOsNightMode(context, "light")
     }
 
-    fun getMode(context: Context): String {
-        return context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_MODE, "light") ?: "light"
-    }
+    fun getMode(context: Context): String = "light"
 
-    fun resolveIsDark(context: Context): Boolean {
-        return when (getMode(context)) {
-            "dark" -> true
-            "light" -> false
-            else -> {
-                val uiMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-                uiMode == Configuration.UI_MODE_NIGHT_YES
-            }
-        }
-    }
+    fun resolveIsDark(context: Context): Boolean = false
 
-    fun resolveNightMode(context: Context): Int {
-        return when (getMode(context)) {
-            "dark" -> AppCompatDelegate.MODE_NIGHT_YES
-            "light" -> AppCompatDelegate.MODE_NIGHT_NO
-            else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-        }
-    }
+    fun resolveNightMode(context: Context): Int = AppCompatDelegate.MODE_NIGHT_NO
 
-    fun applyOsNightMode(context: Context, mode: String = getMode(context)) {
+    fun applyOsNightMode(context: Context, mode: String = "light") {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching {
                 val uiModeManager = context.applicationContext.getSystemService(UiModeManager::class.java)
-                val target = when (mode) {
-                    "dark" -> UiModeManager.MODE_NIGHT_YES
-                    "light" -> UiModeManager.MODE_NIGHT_NO
-                    else -> UiModeManager.MODE_NIGHT_AUTO
-                }
-                uiModeManager?.setApplicationNightMode(target)
+                uiModeManager?.setApplicationNightMode(UiModeManager.MODE_NIGHT_NO)
             }
         }
     }

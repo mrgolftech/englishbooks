@@ -29,7 +29,7 @@ function UserActions({ user, onEdit, onDevices, onReset, onToggle }) {
 }
 
 export default function Admin() {
-  const { isPhone } = useViewport();
+  const { isPhone, isKidsLandscape } = useViewport();
   const [tab, setTab] = useState('users');
   const [overview, setOverview] = useState(null);
   const [users, setUsers] = useState([]);
@@ -170,35 +170,64 @@ export default function Admin() {
   };
 
   return (
-    <div className="page-wrap">
-      <header className="page-head">
-        <div><h1>管理员后台</h1><p>受控账号开通、设备安全下线、审计追踪与媒体健康巡检</p></div>
-        <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>+ 新建账号</button>
-      </header>
-      {feedback.text && <div className={feedback.type === 'ok' ? 'banner-ok' : 'banner-err'}>{feedback.text}</div>}
-      <section className="stat-grid">
-        <div className="stat-card"><span className="stat-label">账号总数</span><strong className="stat-value">{overview?.totalUsers ?? '-'}</strong><span className="stat-sub">活跃 {overview?.activeUsers ?? 0} · 停用 {overview?.disabledUsers ?? 0}</span></div>
-        <div className="stat-card"><span className="stat-label">在线设备</span><strong className="stat-value">{overview?.activeDevices ?? '-'}</strong><span className="stat-sub">多 IP 账号 {overview?.multiIpUsers ?? 0} · 有效邀请码 {overview?.activeInvites ?? 0}</span></div>
-        <div className="stat-card"><span className="stat-label">馆藏绘本</span><strong className="stat-value">{overview?.totalBooks ?? '-'}</strong><span className="stat-sub">共 {overview?.totalSeries ?? 0} 套系列</span></div>
-        <div className="stat-card"><span className="stat-label">学习活跃</span><strong className="stat-value">{overview?.totalReadingRecords ?? '-'}</strong><span className="stat-sub">累计生词 {overview?.totalVocabItems ?? 0} 条</span></div>
-      </section>
-      <div className="admin-tabs">
-        {[['users', `用户管理 (${users.length})`], ['courses', '课程数据源'], ['invites', loadedTabs.invites ? `邀请码 (${invites.length})` : '邀请码'], ['audit', loadedTabs.audit ? `审计日志 (${logs.length})` : '审计日志'], ['health', '内容与媒体健康']].map(([k, label]) => (
-          <button key={k} type="button" className={`status-btn ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>{label}</button>
-        ))}
-      </div>
+    <div className={isKidsLandscape ? 'kids-admin-fit' : 'page-wrap'}>
+      {isKidsLandscape ? (
+        <aside className="kids-admin-side" aria-label="后台导航">
+          <div className="kids-admin-mini-kpis">
+            <div className="kids-admin-mini-kpi"><span>账号</span><strong>{overview?.totalUsers ?? '-'}</strong></div>
+            <div className="kids-admin-mini-kpi"><span>设备</span><strong>{overview?.activeDevices ?? '-'}</strong></div>
+            <div className="kids-admin-mini-kpi"><span>绘本</span><strong>{overview?.totalBooks ?? '-'}</strong></div>
+            <div className="kids-admin-mini-kpi"><span>活跃</span><strong>{overview?.totalReadingRecords ?? '-'}</strong></div>
+          </div>
+          <div className="kids-settings-tabs" role="tablist">
+            {[
+              ['users', `用户管理 (${users.length})`],
+              ['courses', '课程数据源'],
+              ['invites', loadedTabs.invites ? `邀请码 (${invites.length})` : '邀请码'],
+              ['audit', loadedTabs.audit ? `审计日志 (${logs.length})` : '审计日志'],
+              ['health', '内容健康'],
+            ].map(([k, label]) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} className={`kids-settings-tab ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" className="btn-primary" style={{ width: '100%' }} onClick={() => setCreateOpen(true)}>+ 新建账号</button>
+        </aside>
+      ) : (
+        <>
+          <header className="page-head">
+            <div><h1>管理员后台</h1><p>受控账号开通、设备安全下线、审计追踪与媒体健康巡检</p></div>
+            <button type="button" className="btn-primary" onClick={() => setCreateOpen(true)}>+ 新建账号</button>
+          </header>
+          {feedback.text && <div className={feedback.type === 'ok' ? 'banner-ok' : 'banner-err'}>{feedback.text}</div>}
+          <section className="stat-grid">
+            <div className="stat-card"><span className="stat-label">账号总数</span><strong className="stat-value">{overview?.totalUsers ?? '-'}</strong><span className="stat-sub">活跃 {overview?.activeUsers ?? 0} · 停用 {overview?.disabledUsers ?? 0}</span></div>
+            <div className="stat-card"><span className="stat-label">在线设备</span><strong className="stat-value">{overview?.activeDevices ?? '-'}</strong><span className="stat-sub">多 IP {overview?.multiIpUsers ?? 0} · 邀请码 {overview?.activeInvites ?? 0}</span></div>
+            <div className="stat-card"><span className="stat-label">馆藏绘本</span><strong className="stat-value">{overview?.totalBooks ?? '-'}</strong><span className="stat-sub">共 {overview?.totalSeries ?? 0} 套系列</span></div>
+            <div className="stat-card"><span className="stat-label">学习活跃</span><strong className="stat-value">{overview?.totalReadingRecords ?? '-'}</strong><span className="stat-sub">生词 {overview?.totalVocabItems ?? 0} 条</span></div>
+          </section>
+          <div className="admin-tabs">
+            {[['users', `用户管理 (${users.length})`], ['courses', '课程数据源'], ['invites', loadedTabs.invites ? `邀请码 (${invites.length})` : '邀请码'], ['audit', loadedTabs.audit ? `审计日志 (${logs.length})` : '审计日志'], ['health', '内容与媒体健康']].map(([k, label]) => (
+              <button key={k} type="button" className={`status-btn ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>{label}</button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className={isKidsLandscape ? 'kids-admin-panel' : undefined} style={!isKidsLandscape ? { display: 'contents' } : undefined}>
+      {isKidsLandscape && feedback.text && <div className={feedback.type === 'ok' ? 'banner-ok' : 'banner-err'}>{feedback.text}</div>}
       {tab === 'users' && (
-        <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: isKidsLandscape ? 8 : 14 }}>
           <div className="filter-bar">
-            <input type="search" placeholder="按用户名、昵称、邮箱或 IP 搜索..." value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 220px', minHeight: 40, padding: '0 12px', borderRadius: 8, border: '1px solid var(--border-strong)', background: 'var(--bg-page)' }} />
+            <input type="search" placeholder="按用户名、昵称、邮箱或 IP 搜索..." value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 200px', minHeight: isKidsLandscape ? 34 : 40, padding: '0 11px', borderRadius: 10, border: '1px solid var(--border-strong)', background: 'var(--bg-page)', fontSize: isKidsLandscape ? 12.5 : 13.5 }} />
             <div className="status-pills">
               {[['all', '全部'], ['active', '启用中'], ['disabled', '已停用']].map(([v, l]) => (
                 <button key={v} type="button" className={`status-btn ${statusFilter === v ? 'active' : ''}`} onClick={() => setStatusFilter(v)}>{l}</button>
               ))}
             </div>
           </div>
-          {isPhone ? (
-            <div className="admin-mobile-cards">
+          {isPhone || isKidsLandscape ? (
+            <div className={isKidsLandscape ? 'kids-admin-user-grid' : 'admin-mobile-cards'}>
               {users.map((u) => (
                 <div key={u.id} className="admin-user-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -283,6 +312,7 @@ export default function Admin() {
           <div className="stat-card"><span className="stat-label">媒体归档巡检</span><strong className="stat-value">{health.mediaDirExists && health.sampleMissingFiles === 0 ? '健康' : '异常'}</strong><span className="stat-sub">抽检缺失文件：{health.sampleMissingFiles}</span></div>
         </section>
       )}
+      </div>
       <CreateUserModal open={createOpen} onClose={() => setCreateOpen(false)} onCreated={() => { setFeedback({ type: 'ok', text: '账号创建成功' }); refreshUsersAndOverview(); }} />
       <EditUserModal user={editTarget} onClose={() => setEditTarget(null)} onSaved={(t) => { setFeedback({ type: 'ok', text: t }); refreshUsersAndOverview(); }} />
       <ResetPasswordModal user={resetTarget} onClose={() => setResetTarget(null)} onDone={(t) => { setFeedback({ type: 'ok', text: t }); refreshUsersAndOverview(); }} />

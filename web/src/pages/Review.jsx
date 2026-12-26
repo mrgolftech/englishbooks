@@ -74,7 +74,10 @@ export default function Review() {
           </span>
         </div>
         {loading ? (
-          <div className="kids-pane-card" style={{ alignItems: 'center', justifyContent: 'center', flex: 1 }}>正在加载今日待复习生词...</div>
+          <div className="kids-pane-card kids-loading-inline" style={{ flex: 1 }} role="status" aria-live="polite">
+            <span className="lr-spinner" aria-hidden="true" />
+            <span>正在加载今日待复习生词…</span>
+          </div>
         ) : !current ? (
           <div className="kids-pane-card" style={{ alignItems: 'center', justifyContent: 'center', flex: 1, textAlign: 'center', gap: 10 }}>
             <strong style={{ fontSize: 18 }}>{doneCount > 0 ? '今日复习已完成！' : '当前暂无到期复习的单词'}</strong>
