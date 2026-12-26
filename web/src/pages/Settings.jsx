@@ -10,7 +10,7 @@ import { setKidsUiOverride } from '../lib/native';
 export default function Settings() {
   const { user, isAdmin, preferences, updatePreferences, refreshMe, setToken, logout } = useAuth();
   const pwa = usePwaInstall();
-  const { isNativeApp, uiOverride } = useViewport();
+  const { isNativeApp, isKidsLandscape, uiOverride } = useViewport();
   const location = useLocation();
   const forcePwd = Boolean(user?.mustChangePassword || location.state?.mustChangePassword);
 
@@ -85,17 +85,29 @@ export default function Settings() {
   };
 
   return (
-    <div className="page-wrap">
-      <header className="page-head">
-        <div>
-          <h1>个人设置与设备</h1>
-          <p>账号：{user?.username} · {isAdmin ? '管理员' : '家庭成员'}</p>
+    <div className="page-wrap" style={isKidsLandscape ? { gap: 12 } : undefined}>
+      {isKidsLandscape ? (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600 }}>
+            账号：{user?.username} · {isAdmin ? '管理员' : '家庭成员'}
+          </span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {isAdmin && <Link to="/admin" className="btn-secondary btn-sm">进入管理后台</Link>}
+            <button type="button" className="btn-danger btn-sm" onClick={logout}>退出登录</button>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          {isAdmin && <Link to="/admin" className="btn-secondary">进入管理后台</Link>}
-          <button type="button" className="btn-danger" onClick={logout}>退出登录</button>
-        </div>
-      </header>
+      ) : (
+        <header className="page-head">
+          <div>
+            <h1>个人设置与设备</h1>
+            <p>账号：{user?.username} · {isAdmin ? '管理员' : '家庭成员'}</p>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {isAdmin && <Link to="/admin" className="btn-secondary">进入管理后台</Link>}
+            <button type="button" className="btn-danger" onClick={logout}>退出登录</button>
+          </div>
+        </header>
+      )}
 
       {forcePwd && (
         <div className="banner-err">当前密码为初始密码或管理员已重置，请立即修改为您自己的新密码。</div>

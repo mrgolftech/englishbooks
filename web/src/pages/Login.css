@@ -418,3 +418,134 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Landscape Phone / Hole-Punch Full-Bleed Single-Screen Auth */
+@media (orientation: landscape) and (max-height: 540px) {
+  .auth-page {
+    height: 100dvh;
+    min-height: 100dvh;
+    padding: 8px max(18px, var(--native-inset-right, 0px), env(safe-area-inset-right, 0px)) 8px max(18px, var(--native-inset-left, 0px), env(safe-area-inset-left, 0px));
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .auth-shell {
+    max-width: 780px;
+    max-height: calc(100dvh - 16px);
+    grid-template-columns: minmax(220px, 0.88fr) minmax(320px, 1.12fr);
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  .auth-showcase {
+    display: flex;
+    padding: 16px 18px;
+    gap: 10px;
+    border-radius: 20px;
+    justify-content: space-between;
+  }
+
+  .auth-showcase .auth-stage,
+  .auth-showcase .showcase-series,
+  .auth-showcase .showcase-pill {
+    display: none;
+  }
+
+  .auth-showcase .showcase-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .auth-showcase .showcase-name {
+    font-size: 16px;
+  }
+
+  .auth-showcase .showcase-headline {
+    font-size: 19px;
+    margin-bottom: 6px;
+    line-height: 1.28;
+  }
+
+  .auth-showcase .showcase-desc {
+    font-size: 11.5px;
+    line-height: 1.48;
+  }
+
+  .auth-showcase .showcase-stats {
+    gap: 6px;
+  }
+
+  .auth-showcase .stat-tile {
+    padding: 7px 8px;
+    border-radius: 10px;
+  }
+
+  .auth-showcase .stat-val {
+    font-size: 13px;
+  }
+
+  .auth-showcase .stat-lbl {
+    font-size: 10px;
+  }
+
+  .auth-panel {
+    padding: 12px 18px 14px;
+    border-radius: 20px;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+
+  .auth-panel-top {
+    justify-content: flex-end;
+    padding-bottom: 0;
+    margin-bottom: 4px;
+    border-bottom: none;
+  }
+
+  .auth-mobile-brand,
+  .auth-mobile-highlights,
+  .auth-greeting,
+  .auth-subtitle,
+  .auth-trust-note {
+    display: none;
+  }
+
+  .auth-title {
+    font-size: 18px;
+    margin-bottom: 10px;
+  }
+
+  .login-form,
+  .login-form.compact {
+    gap: 9px;
+  }
+
+  .field {
+    gap: 3px;
+    font-size: 12px;
+  }
+
+  .input-wrap input {
+    min-height: 38px;
+    font-size: 13.5px;
+    border-radius: 10px;
+  }
+
+  .login-submit {
+    margin-top: 2px;
+    min-height: 40px;
+    font-size: 14px;
+    border-radius: 11px;
+  }
+
+  .auth-footer {
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+
+  .auth-switch {
+    font-size: 12px;
+  }
+}

@@ -22,6 +22,12 @@ import {
 import KidsReaderSettingsModal from './KidsReaderSettingsModal';
 import KidsRecorderBar from './KidsRecorderBar';
 
+const INTENSIVE_MODES = [
+  { key: 'point', label: '自动连读', hint: '读完本页自动翻页', bg: 'linear-gradient(135deg,#fff3e6,#ffedd5)' },
+  { key: 'follow', label: '绘本跟读', hint: '读完暂停弹出录音', bg: 'linear-gradient(135deg,#e0f2fe,#ede9fe)' },
+  { key: 'sentence', label: '逐句字幕', hint: '自动展开底部字幕', bg: 'linear-gradient(135deg,#ecfdf5,#fef3c7)' },
+];
+
 function renderClickableText(text, pageNo, contextPatches, onWordClick) {
   if (!text) return null;
   const pagePatch = contextPatches?.[String(pageNo)] || {};
@@ -74,8 +80,28 @@ export default function KidsIntensiveReader({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tocOpen, setTocOpen] = useState(false);
   const [recOpen, setRecOpen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [toastMsg, setToastMsg] = useState('');
   const [imgAr, setImgAr] = useState(1.3333);
   const touchStartX = useRef(null);
+  const hideTimerRef = useRef(null);
+  const toastTimerRef = useRef(null);
+
+  const showToast = (msg) => {
+    setToastMsg(msg);
+    clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMsg(''), 2000);
+  };
+
+  useEffect(() => {
+    clearTimeout(hideTimerRef.current);
+    if (controlsVisible && !settingsOpen && !tocOpen && !recOpen) {
+      hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3800);
+    }
+    return () => clearTimeout(hideTimerRef.current);
+  }, [controlsVisible, settingsOpen, tocOpen, recOpen]);
+
+  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
 
   useEffect(() => {
     if (!tocOpen) return undefined;
@@ -101,9 +127,24 @@ export default function KidsIntensiveReader({
   const displayCn = current.textZh || (current.kind === 'cover' ? `${book.seriesTitle} #${book.number}` : '');
 
   const handleApplySettings = (next) => {
+    const prev = readerPrefs;
     setReaderPrefs(next);
     saveKidsReaderPrefs(next);
-    if (next.readMode === 'sentence') setHintOpen(true);
+    if (player.audioRef?.current) player.audioRef.current.playbackRate = next.rate;
+    if (next.readMode === 'follow') {
+      setRecOpen(true);
+    } else if (next.readMode === 'sentence') {
+      setRecOpen(false);
+      setHintOpen(true);
+    } else {
+      setRecOpen(false);
+    }
+    if (next.fontSize !== prev.fontSize || next.showZh !== prev.showZh) {
+      setHintOpen(true);
+    }
+    const modeNames = { point: '自动连读', follow: '绘本跟读', sentence: '逐句字幕' };
+    const fontNames = { sm: '小字', md: '中字', lg: '大字' };
+    showToast(`${modeNames[next.readMode] || '已保存'} · ${next.rate}x · ${fontNames[next.fontSize] || '中字'} · 中文${next.showZh ? '开' : '关'}`);
     updatePreferences({
       playbackRate: next.rate,
       captionMode: next.showZh ? 'bilingual' : 'en',
@@ -118,9 +159,17 @@ export default function KidsIntensiveReader({
     updatePreferences({ captionMode: next.showZh ? 'bilingual' : 'en' }).catch(() => {});
   };
 
+  const pokeControls = () => {
+    setControlsVisible(true);
+    clearTimeout(hideTimerRef.current);
+    if (!settingsOpen && !tocOpen && !recOpen) {
+      hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3800);
+    }
+  };
+
   return (
     <div
-      className="kids-root kids-reader-shell"
+      className={`kids-root kids-reader-shell ${controlsVisible ? '' : 'controls-hidden'} ${hintOpen ? 'hint-open' : ''}`}
       onTouchStart={(e) => { touchStartX.current = e.touches?.[0]?.clientX ?? null; }}
       onTouchEnd={(e) => {
         if (touchStartX.current === null) return;
@@ -130,8 +179,9 @@ export default function KidsIntensiveReader({
         else if (dx < -50 && canNext) onNext();
       }}
     >
-      <div className="kids-reader-stage">
-        <button type="button" className="kids-flip-zone prev" disabled={!canPrev} onClick={onPrev} aria-label="上一页">
+      {toastMsg && <div className="kids-reader-toast" role="status">{toastMsg}</div>}
+      <div className="kids-reader-stage" onClick={() => setControlsVisible((v) => !v)}>
+        <button type="button" className="kids-flip-zone prev" disabled={!canPrev} onClick={(e) => { e.stopPropagation(); onPrev(); }} aria-label="上一页">
           <ArrowLeftIcon size={28} />
         </button>
         <div className="kids-reader-img-box" style={{ '--img-ar': imgAr }}>
@@ -149,12 +199,12 @@ export default function KidsIntensiveReader({
             <div style={{ padding: 24, fontSize: 18, fontWeight: 700 }}>{book.title}</div>
           )}
         </div>
-        <button type="button" className="kids-flip-zone next" disabled={!canNext} onClick={onNext} aria-label="下一页">
+        <button type="button" className="kids-flip-zone next" disabled={!canNext} onClick={(e) => { e.stopPropagation(); onNext(); }} aria-label="下一页">
           <ArrowRightIcon size={28} />
         </button>
       </div>
 
-      <div className="kids-corner-tl">
+      <div className="kids-corner-tl" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
         <Link to={backTarget} onClick={markShelfPendingRestore} className="kids-float-circle" aria-label="返回书架">
           <ArrowLeftIcon size={22} />
         </Link>
@@ -188,7 +238,7 @@ export default function KidsIntensiveReader({
         </div>
       </div>
 
-      <div className="kids-corner-tr">
+      <div className="kids-corner-tr" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
         <button type="button" className="kids-float-tile primary" onClick={player.togglePlay} aria-label={player.isPlaying ? '暂停朗读' : '朗读本页'}>
           {player.isPlaying ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
           <span>听</span>
@@ -205,7 +255,7 @@ export default function KidsIntensiveReader({
         </button>
       </div>
 
-      <div className="kids-corner-bl">
+      <div className="kids-corner-bl" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
         <button type="button" className="kids-float-circle" onClick={() => setTocOpen(true)} aria-label="页码目录">
           <LayersIcon size={19} />
         </button>
@@ -218,25 +268,23 @@ export default function KidsIntensiveReader({
       <div className="kids-page-indicator">{slideIndex + 1}/{slides.length}</div>
 
       {!hintOpen ? (
-        <div className="kids-corner-br">
+        <div className="kids-corner-br" onClick={(e) => e.stopPropagation()}>
           <button type="button" className="kids-hint-toggle" onClick={() => setHintOpen(true)}>
             <span>提示</span>
             <span>▲</span>
           </button>
         </div>
       ) : (
-        <section className="kids-hint-drawer" aria-label="台词提示">
-          <div className="kids-hint-top">
+        <section className="kids-hint-drawer" aria-label="台词提示" onClick={(e) => e.stopPropagation()}>
+          <div className="kids-hint-text-col">
             <div className={`kids-hint-en size-${readerPrefs.fontSize}`}>
               {displayEn ? renderClickableText(displayEn, current.pageNo || 0, contextPatches, onWordClick) : '（本页为插图页）'}
             </div>
-            <button type="button" className="kids-hint-toggle" style={{ minHeight: 32, padding: '0 10px', fontSize: 13 }} onClick={() => setHintOpen(false)}>
-              <span>提示</span>
-              <span>▼</span>
-            </button>
+            {readerPrefs.showZh && displayCn && (
+              <div className="kids-hint-zh">{displayCn}</div>
+            )}
           </div>
-          <div className="kids-hint-foot">
-            <div className="kids-hint-zh">{readerPrefs.showZh ? displayCn : ''}</div>
+          <div className="kids-hint-actions">
             <button
               type="button"
               className={`kids-zh-btn ${readerPrefs.showZh ? 'active' : ''}`}
@@ -244,6 +292,15 @@ export default function KidsIntensiveReader({
               aria-label="切换中英文翻译"
             >
               A/中
+            </button>
+            <button
+              type="button"
+              className="kids-hint-toggle"
+              style={{ minHeight: 32, padding: '0 10px', fontSize: 12.5 }}
+              onClick={() => setHintOpen(false)}
+            >
+              <span>收起</span>
+              <span>▼</span>
             </button>
           </div>
         </section>
@@ -304,6 +361,7 @@ export default function KidsIntensiveReader({
       <KidsReaderSettingsModal
         open={settingsOpen}
         initialValues={readerPrefs}
+        modeOptions={INTENSIVE_MODES}
         onClose={() => setSettingsOpen(false)}
         onConfirm={handleApplySettings}
       />

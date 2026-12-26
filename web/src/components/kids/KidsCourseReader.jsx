@@ -68,12 +68,44 @@ export default function KidsCourseReader({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tocOpen, setTocOpen] = useState(false);
   const [recOpen, setRecOpen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [toastMsg, setToastMsg] = useState('');
   const [imgAr, setImgAr] = useState(1.5);
   const [activePr, setActivePr] = useState(null);
   const [audioSrc, setAudioSrc] = useState(lesson.audio?.url || lesson.audio?.fallbackUrl || '');
   const audioRef = useRef(null);
   const segEndRef = useRef(null);
   const touchStartX = useRef(null);
+  const hideTimerRef = useRef(null);
+  const toastTimerRef = useRef(null);
+
+  const showToast = useCallback((msg) => {
+    setToastMsg(msg);
+    clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMsg(''), 2000);
+  }, []);
+
+  const scheduleHideControls = useCallback(() => {
+    clearTimeout(hideTimerRef.current);
+    if (settingsOpen || tocOpen || recOpen) return;
+    hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3800);
+  }, [settingsOpen, tocOpen, recOpen]);
+
+  const pokeControls = useCallback(() => {
+    setControlsVisible(true);
+    scheduleHideControls();
+  }, [scheduleHideControls]);
+
+  useEffect(() => {
+    if (controlsVisible && !settingsOpen && !tocOpen && !recOpen) {
+      scheduleHideControls();
+    } else {
+      clearTimeout(hideTimerRef.current);
+    }
+    return () => clearTimeout(hideTimerRef.current);
+  }, [controlsVisible, settingsOpen, tocOpen, recOpen, scheduleHideControls]);
+
+  useEffect(() => () => clearTimeout(toastTimerRef.current), []);
 
   useEffect(() => {
     setPageIdx(Math.min(Math.max(0, initialPage), Math.max(0, pages.length - 1)));
@@ -100,7 +132,7 @@ export default function KidsCourseReader({
 
   const current = pages[pageIdx] || null;
   const hasAudio = Boolean(audioSrc);
-  const autoTurn = readerPrefs.readMode !== 'follow';
+  const autoTurn = readerPrefs.readMode === 'sentence';
 
   const playSegment = useCallback(
     async (startSec, endSec, pr = null) => {
@@ -170,13 +202,29 @@ export default function KidsCourseReader({
   };
 
   const handleApplySettings = (next) => {
+    const prev = readerPrefs;
     setReaderPrefs(next);
     saveKidsReaderPrefs(next);
-    if (next.readMode === 'sentence') setHintOpen(true);
+    if (audioRef.current) audioRef.current.playbackRate = next.rate;
+    if (next.readMode === 'point') {
+      setShowHotspots(true);
+      setRecOpen(false);
+    } else if (next.readMode === 'follow') {
+      setRecOpen(true);
+    } else if (next.readMode === 'sentence') {
+      setRecOpen(false);
+      setHintOpen(true);
+    }
+    if (next.fontSize !== prev.fontSize || next.showZh !== prev.showZh) {
+      setHintOpen(true);
+    }
+    const modeNames = { point: '课文点读', follow: '绘本跟读', sentence: '逐句连读' };
+    const fontNames = { sm: '小字', md: '中字', lg: '大字' };
+    showToast(`${modeNames[next.readMode] || '已保存'} · ${next.rate}x · ${fontNames[next.fontSize] || '中字'} · 中文${next.showZh ? '开' : '关'}`);
     updatePreferences({
       playbackRate: next.rate,
       captionMode: next.showZh ? 'bilingual' : 'en',
-      autoTurnPage: next.readMode !== 'follow',
+      autoTurnPage: next.readMode === 'sentence',
     }).catch(() => {});
   };
 
@@ -196,7 +244,7 @@ export default function KidsCourseReader({
 
   return (
     <div
-      className="kids-root kids-reader-shell"
+      className={`kids-root kids-reader-shell ${controlsVisible ? '' : 'controls-hidden'} ${hintOpen ? 'hint-open' : ''}`}
       onTouchStart={(e) => { touchStartX.current = e.touches?.[0]?.clientX ?? null; }}
       onTouchEnd={(e) => {
         if (touchStartX.current === null) return;
@@ -206,6 +254,7 @@ export default function KidsCourseReader({
         else if (dx < -50 && pageIdx < pages.length - 1) goToPage(pageIdx + 1, false);
       }}
     >
+      {toastMsg && <div className="kids-reader-toast" role="status">{toastMsg}</div>}
       {hasAudio && (
         <audio
           ref={audioRef}
@@ -222,8 +271,11 @@ export default function KidsCourseReader({
         />
       )}
 
-      <div className="kids-reader-stage">
-        <button type="button" className="kids-flip-zone prev" disabled={pageIdx <= 0} onClick={() => goToPage(pageIdx - 1, false)} aria-label="上一页">
+      <div
+        className="kids-reader-stage"
+        onClick={() => setControlsVisible((v) => !v)}
+      >
+        <button type="button" className="kids-flip-zone prev" disabled={pageIdx <= 0} onClick={(e) => { e.stopPropagation(); goToPage(pageIdx - 1, false); }} aria-label="上一页">
           <ArrowLeftIcon size={28} />
         </button>
         <div className="kids-reader-img-box" style={{ '--img-ar': imgAr }}>
@@ -254,17 +306,17 @@ export default function KidsCourseReader({
                   title={pr.en || '点读句子'}
                   className={`cl-hotspot ${showHotspots ? 'visible' : ''} ${isAct ? 'active' : ''}`}
                   style={{ left: `${Number(r.x) * 100}%`, top: `${Number(r.y) * 100}%`, width: `${Number(r.width) * 100}%`, height: `${Number(r.height) * 100}%` }}
-                  onClick={() => playSegment(pr.start, pr.end, pr)}
+                  onClick={(e) => { e.stopPropagation(); playSegment(pr.start, pr.end, pr); }}
                 />
               );
             })}
         </div>
-        <button type="button" className="kids-flip-zone next" disabled={pageIdx >= pages.length - 1} onClick={() => goToPage(pageIdx + 1, false)} aria-label="下一页">
+        <button type="button" className="kids-flip-zone next" disabled={pageIdx >= pages.length - 1} onClick={(e) => { e.stopPropagation(); goToPage(pageIdx + 1, false); }} aria-label="下一页">
           <ArrowRightIcon size={28} />
         </button>
       </div>
 
-      <div className="kids-corner-tl">
+      <div className="kids-corner-tl" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
         <Link to={`/courses/${book.mediaId}`} className="kids-float-circle" aria-label="返回课程目录">
           <ArrowLeftIcon size={22} />
         </Link>
@@ -294,7 +346,7 @@ export default function KidsCourseReader({
         </div>
       </div>
 
-      <div className="kids-corner-tr">
+      <div className="kids-corner-tr" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
         {hasAudio && (
           <button type="button" className="kids-float-tile primary" onClick={togglePlay} aria-label={playing ? '暂停朗读' : '朗读本页'}>
             {playing ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
@@ -318,7 +370,7 @@ export default function KidsCourseReader({
         </button>
       </div>
 
-      <div className="kids-corner-bl">
+      <div className="kids-corner-bl" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
         <button type="button" className="kids-float-circle" onClick={() => setTocOpen(true)} aria-label="页面目录">
           <LayersIcon size={19} />
         </button>
@@ -338,25 +390,23 @@ export default function KidsCourseReader({
       <div className="kids-page-indicator">{pageIdx + 1}/{pages.length}</div>
 
       {!hintOpen ? (
-        <div className="kids-corner-br">
+        <div className="kids-corner-br" onClick={(e) => e.stopPropagation()}>
           <button type="button" className="kids-hint-toggle" onClick={() => setHintOpen(true)}>
             <span>提示</span>
             <span>▲</span>
           </button>
         </div>
       ) : (
-        <section className="kids-hint-drawer" aria-label="台词提示">
-          <div className="kids-hint-top">
+        <section className="kids-hint-drawer" aria-label="台词提示" onClick={(e) => e.stopPropagation()}>
+          <div className="kids-hint-text-col">
             <div className={`kids-hint-en size-${readerPrefs.fontSize}`}>
               {renderClickableText(displayEn, onWordClick)}
             </div>
-            <button type="button" className="kids-hint-toggle" style={{ minHeight: 32, padding: '0 10px', fontSize: 13 }} onClick={() => setHintOpen(false)}>
-              <span>提示</span>
-              <span>▼</span>
-            </button>
+            {readerPrefs.showZh && displayCn && (
+              <div className="kids-hint-zh">{displayCn}</div>
+            )}
           </div>
-          <div className="kids-hint-foot">
-            <div className="kids-hint-zh">{readerPrefs.showZh ? displayCn : ''}</div>
+          <div className="kids-hint-actions">
             <button
               type="button"
               className={`kids-zh-btn ${readerPrefs.showZh ? 'active' : ''}`}
@@ -364,6 +414,15 @@ export default function KidsCourseReader({
               aria-label="切换中英文翻译"
             >
               A/中
+            </button>
+            <button
+              type="button"
+              className="kids-hint-toggle"
+              style={{ minHeight: 32, padding: '0 10px', fontSize: 12.5 }}
+              onClick={() => setHintOpen(false)}
+            >
+              <span>收起</span>
+              <span>▼</span>
             </button>
           </div>
         </section>

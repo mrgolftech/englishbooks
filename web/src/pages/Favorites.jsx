@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import BookCard from '../components/BookCard';
+import { useViewport } from '../hooks/useViewport';
 import { consumeShelfPosition, saveShelfPosition } from '../utils/shelfPosition';
 
 export default function Favorites() {
+  const { isKidsLandscape } = useViewport();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -62,6 +64,36 @@ export default function Favorites() {
       setItems((prev) => [book, ...prev]);
     }
   };
+
+  if (isKidsLandscape) {
+    return (
+      <div className="kids-subpage-fit">
+        <div className="kids-pane-head" style={{ padding: '0 2px' }}>
+          <span style={{ fontSize: 13, color: 'var(--kids-muted)', fontWeight: 700 }}>共收藏 {items.length} 册绘本，点击封面继续阅读</span>
+          <Link to="/books" className="btn-secondary btn-sm">去精讲绘本馆</Link>
+        </div>
+        <div className="kids-pane-scroll">
+          {loading ? (
+            <div className="panel-card">正在加载收藏列表...</div>
+          ) : items.length === 0 ? (
+            <div className="shelf-empty">还没有收藏任何绘本，点击书架卡片右上角心形图标即可收藏。</div>
+          ) : (
+            <div className="books-grid">
+              {items.map((book) => (
+                <BookCard
+                  key={book.id}
+                  book={book}
+                  onToggleFavorite={handleToggle}
+                  linkState={{ backTo: '/favorites' }}
+                  onBeforeOpen={handleBeforeOpenBook}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="page-wrap">
