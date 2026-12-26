@@ -10,10 +10,10 @@ val appUrlProp = (project.findProperty("appUrl") as String?)?.trim()
 
 val appVersionNameProp = (project.findProperty("appVersionName") as String?)?.trim()
     ?.takeIf { it.isNotEmpty() }
-    ?: "0.6.4"
+    ?: "0.6.5"
 
 val appVersionCodeProp = (project.findProperty("appVersionCode") as String?)?.toIntOrNull()
-    ?: 604
+    ?: 605
 
 android {
     namespace = "xyz.littleread.app"

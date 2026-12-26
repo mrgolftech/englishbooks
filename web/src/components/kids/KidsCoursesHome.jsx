@@ -69,10 +69,7 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
       <header className="kids-home-top">
         <Link to="/courses" className="kids-brand-pill">
           <img src="/logo-mark.svg" alt="趣听绘本" className="kids-brand-logo" />
-          <div className="kids-brand-info">
-            <span className="kids-brand-name">趣听绘本</span>
-            <span className="kids-brand-tag">英语启蒙</span>
-          </div>
+          <span className="kids-brand-name" style={{ fontSize: 17 }}>趣听绘本</span>
         </Link>
 
         <nav className="kids-top-shortcuts" aria-label="快捷入口">

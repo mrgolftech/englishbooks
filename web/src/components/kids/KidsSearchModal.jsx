@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../../api/client';
 import { registerNativeBackHandler } from '../../lib/native';
 import CourseImg from '../CourseImg';
-import { CloseIcon } from '../Icons';
+import { ArrowLeftIcon, CloseIcon, SearchIcon } from '../Icons';
 
-export default function KidsSearchModal({ open, onClose, initialScope = 'lesson', onBookFilter }) {
-  const [scope, setScope] = useState(initialScope);
+const HOT_TERMS = ['Peppa', 'RAZ', '海尼曼', '牛津树', 'Bluey', 'Super Simple', 'Phonics', 'Big Green Forest'];
+
+export default function KidsSearchModal({ open, onClose, initialScope = 'all', onBookFilter }) {
+  const [scope, setScope] = useState(initialScope === 'lesson' ? 'all' : initialScope);
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState(false);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -20,100 +23,170 @@ export default function KidsSearchModal({ open, onClose, initialScope = 'lesson'
   }, [open, onClose]);
 
   useEffect(() => {
-    if (open) setScope(initialScope);
-  }, [open, initialScope]);
+    if (open) setScope(onBookFilter && initialScope === 'current' ? 'current' : initialScope === 'book' ? 'book' : 'all');
+  }, [open, initialScope, onBookFilter]);
+
+  const executeSearch = useCallback(
+    async (rawQ, activeScope) => {
+      const q = String(rawQ || '').trim();
+      if (!q) {
+        setHits([]);
+        setSearched(false);
+        if (onBookFilter) onBookFilter('');
+        return;
+      }
+      if (activeScope === 'current' && onBookFilter) {
+        onBookFilter(q);
+        onClose();
+        return;
+      }
+      setSearching(true);
+      setSearched(true);
+      try {
+        const wantCourses = activeScope === 'all' || activeScope === 'lesson';
+        const wantBooks = activeScope === 'all' || activeScope === 'book';
+        const [courseRes, bookRes] = await Promise.all([
+          wantCourses ? apiFetch(`/api/courses/search?q=${encodeURIComponent(q)}&limit=18`).catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),
+          wantBooks ? apiFetch(`/api/books?q=${encodeURIComponent(q)}&limit=12`).catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),
+        ]);
+        const courseHits = (courseRes.items || []).map((h) => ({
+          key: `l-${h.lessonId}`,
+          to: `/courses/${h.mediaId}/lessons/${h.lessonId}`,
+          img: h.snapshotUrl,
+          fallback: h.snapshotFallbackUrl,
+          badge: '课程',
+          title: `${h.bookTitle} · ${h.lessonTitle}`,
+          sub: h.snippet || '启蒙课程课时',
+        }));
+        const bookHits = (bookRes.items || []).map((b) => ({
+          key: `b-${b.id}`,
+          to: `/read/${b.id}`,
+          img: mediaUrl(b.coverPath),
+          fallback: '',
+          badge: '精讲绘本',
+          title: `${b.seriesTitle} · #${b.number} ${b.title}`,
+          sub: b.matchedLine?.text || `${b.pageCount} 页 · 双音轨精讲`,
+        }));
+        setHits([...courseHits, ...bookHits]);
+      } finally {
+        setSearching(false);
+      }
+    },
+    [onBookFilter, onClose]
+  );
+
+  useEffect(() => {
+    if (!open || scope === 'current') return undefined;
+    const t = setTimeout(() => {
+      if (query.trim()) executeSearch(query, scope);
+      else {
+        setHits([]);
+        setSearched(false);
+      }
+    }, 280);
+    return () => clearTimeout(t);
+  }, [open, query, scope, executeSearch]);
 
   if (!open) return null;
 
-  const runSearch = async (e) => {
-    e?.preventDefault();
-    const q = query.trim();
-    if (!q) {
-      setHits([]);
-      if (onBookFilter) onBookFilter('');
-      return;
-    }
-    if (scope === 'current' && onBookFilter) {
-      onBookFilter(q);
-      onClose();
-      return;
-    }
-    setSearching(true);
-    try {
-      if (scope === 'book') {
-        const res = await apiFetch(`/api/books?q=${encodeURIComponent(q)}&limit=12`);
-        setHits(
-          (res.items || []).map((b) => ({
-            key: `b-${b.id}`,
-            to: `/read/${b.id}`,
-            img: mediaUrl(b.coverPath),
-            title: `${b.seriesTitle} · #${b.number} ${b.title}`,
-            sub: b.matchedLine?.text || `${b.pageCount} 页 · 精讲绘本`,
-          }))
-        );
-      } else {
-        const res = await apiFetch(`/api/courses/search?q=${encodeURIComponent(q)}&limit=14`);
-        setHits(
-          (res.items || []).map((h) => ({
-            key: `l-${h.lessonId}`,
-            to: `/courses/${h.mediaId}/lessons/${h.lessonId}`,
-            img: h.snapshotUrl,
-            fallback: h.snapshotFallbackUrl,
-            title: `${h.bookTitle} · ${h.lessonTitle}`,
-            sub: h.snippet || '课程课时',
-          }))
-        );
-      }
-    } catch {
-      setHits([]);
-    } finally {
-      setSearching(false);
-    }
-  };
+  const scopes = [
+    ...(onBookFilter ? [['current', '本册']] : []),
+    ['all', '全部'],
+    ['lesson', '启蒙课程'],
+    ['book', '精讲绘本'],
+  ];
 
   return (
-    <div className="kids-modal-mask" role="dialog" aria-modal="true" aria-label="搜索课程与绘本" onClick={onClose}>
-      <form className="kids-search-modal" onSubmit={runSearch} onClick={(e) => e.stopPropagation()}>
-        <div className="kids-modal-head">
-          <span>搜索</span>
-          <button type="button" className="kids-modal-close" onClick={onClose} aria-label="关闭搜索">
-            <CloseIcon size={18} />
-          </button>
-        </div>
-        <div className="kids-search-bar">
-          <select className="kids-search-scope" value={scope} onChange={(e) => setScope(e.target.value)} aria-label="搜索范围">
-            {onBookFilter && <option value="current">本册</option>}
-            <option value="lesson">课本</option>
-            <option value="book">绘本</option>
-          </select>
+    <div className="kids-root kids-fs-search" role="dialog" aria-modal="true" aria-label="全屏搜索">
+      <form
+        className="kids-fs-search-top"
+        onSubmit={(e) => {
+          e.preventDefault();
+          executeSearch(query, scope);
+        }}
+      >
+        <button type="button" className="kids-back-btn" onClick={onClose}>
+          <ArrowLeftIcon size={18} />
+          <span>返回</span>
+        </button>
+        <div className="kids-fs-search-box">
+          <SearchIcon size={16} style={{ color: 'var(--kids-muted)', flexShrink: 0 }} />
           <input
-            type="search"
-            className="kids-search-input"
+            type="text"
+            enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="请输入内容名称或英文台词..."
+            placeholder="搜索课程名、绘本名或英文台词…"
             autoFocus
           />
+          {query && (
+            <button type="button" className="kids-fs-clear" onClick={() => { setQuery(''); setHits([]); setSearched(false); }} aria-label="清空">
+              <CloseIcon size={15} />
+            </button>
+          )}
         </div>
-        {searching && <div style={{ fontSize: 13, color: 'var(--kids-muted)', textAlign: 'center' }}>正在搜索...</div>}
-        {!searching && hits.length > 0 && (
-          <div className="kids-search-results">
+        <button type="submit" className="kids-pill-btn active" style={{ padding: '0 16px' }}>
+          搜索
+        </button>
+      </form>
+
+      <div className="kids-fs-scope-bar">
+        <div className="kids-sp-modes" role="tablist" aria-label="搜索范围">
+          {scopes.map(([k, label]) => (
+            <button key={k} type="button" className={`kids-sp-mode-btn ${scope === k ? 'active' : ''}`} onClick={() => setScope(k)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {searched && !searching && (
+          <span style={{ fontSize: 12, color: 'var(--kids-muted)', fontWeight: 700 }}>找到 {hits.length} 条结果</span>
+        )}
+      </div>
+
+      <main className="kids-fs-search-body">
+        {searching ? (
+          <div className="kids-loading-inline" role="status" aria-live="polite">
+            <span className="lr-spinner" aria-hidden="true" />
+            <span>正在全库搜索…</span>
+          </div>
+        ) : !searched ? (
+          <div className="kids-fs-hot">
+            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--kids-muted)' }}>热门搜索</div>
+            <div className="kids-fs-hot-chips">
+              {HOT_TERMS.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  className="kids-pill-btn"
+                  onClick={() => {
+                    setQuery(term);
+                    executeSearch(term, scope === 'current' ? 'all' : scope);
+                  }}
+                >
+                  {term}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : hits.length === 0 ? (
+          <div className="kids-loading-inline">未找到与「{query.trim()}」相关的课程或绘本</div>
+        ) : (
+          <div className="kids-fs-search-grid">
             {hits.map((h) => (
-              <Link key={h.key} to={h.to} className="kids-search-hit" onClick={onClose}>
-                <CourseImg src={h.img} fallbackSrc={h.fallback} alt={h.title} style={{ width: 46, height: 34, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{h.title}</div>
-                  <div style={{ fontSize: 11, color: 'var(--kids-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{h.sub}</div>
+              <Link key={h.key} to={h.to} className="kids-fs-hit-card" onClick={onClose}>
+                <CourseImg src={h.img} fallbackSrc={h.fallback} alt={h.title} className="kids-fs-hit-thumb" />
+                <div className="kids-fs-hit-info">
+                  <div className="kids-fs-hit-head">
+                    <span className="kids-fs-hit-badge">{h.badge}</span>
+                    <strong className="kids-fs-hit-title">{h.title}</strong>
+                  </div>
+                  <div className="kids-fs-hit-sub">{h.sub}</div>
                 </div>
               </Link>
             ))}
           </div>
         )}
-        <div className="kids-modal-btns">
-          <button type="button" className="kids-btn-cancel" onClick={onClose}>取消</button>
-          <button type="submit" className="kids-btn-confirm">确定</button>
-        </div>
-      </form>
+      </main>
     </div>
   );
 }

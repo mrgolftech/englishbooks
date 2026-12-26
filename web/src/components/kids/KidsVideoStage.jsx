@@ -133,12 +133,16 @@ export default function KidsVideoStage({
         .map((p, idx) => ({ start: typeof p.start === 'number' ? p.start : idx * 4, end: typeof p.end === 'number' ? p.end : (idx + 1) * 4, en: p.en, cn: p.cn || '' }));
   const activeIdx = lyricLines.findIndex((c) => curTime >= c.start && curTime <= c.end + 0.15);
   const activeCue = activeIdx >= 0 ? lyricLines[activeIdx] : null;
+  const lyricsBoxRef = useRef(null);
   const activeLineRef = useRef(null);
   const shortLabel = { read: '阅读', dub: '配音', video: isSongMode ? '儿歌' : '动画', words: '单词', exam: '练习' };
 
   useEffect(() => {
-    if (audioOnly && activeLineRef.current) {
-      activeLineRef.current.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const box = lyricsBoxRef.current;
+    const line = activeLineRef.current;
+    if (audioOnly && box && line) {
+      const targetTop = line.offsetTop - box.clientHeight / 2 + line.clientHeight / 2;
+      box.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
     }
   }, [audioOnly, activeIdx]);
 
@@ -203,10 +207,46 @@ export default function KidsVideoStage({
 
         <main className="ncm-body">
           <div className="ncm-disc-col" onClick={togglePlay}>
-            <div className={`ncm-arm ${playing ? 'playing' : ''}`} aria-hidden="true" />
-            <div className="ncm-disc-ring">
-              <div className={`ncm-disc ${playing ? 'playing' : ''}`}>
-                {coverSrc && <img src={coverSrc} alt={lesson.title} className="ncm-disc-cover" referrerPolicy="no-referrer" />}
+            <div className="ncm-vinyl-wrap">
+              <svg
+                className={`ncm-arm-svg ${playing ? 'playing' : ''}`}
+                viewBox="0 0 96 108"
+                fill="none"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id="ncmArmMetal" x1="14" y1="14" x2="74" y2="76" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#f3f4f6" />
+                    <stop offset="55%" stopColor="#d1d5db" />
+                    <stop offset="100%" stopColor="#9ca3af" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M14 14 L63 45 L71 70"
+                  stroke="url(#ncmArmMetal)"
+                  strokeWidth="4.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <rect
+                  x="64"
+                  y="65"
+                  width="12"
+                  height="18"
+                  rx="3"
+                  transform="rotate(-16 70 74)"
+                  fill="#262933"
+                  stroke="#e5e7eb"
+                  strokeWidth="1.6"
+                />
+                <circle cx="71" cy="77" r="2.2" fill="#f38444" />
+                <circle cx="14" cy="14" r="10.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="1.5" />
+                <circle cx="14" cy="14" r="4.5" fill="#6b7280" />
+              </svg>
+              <div className="ncm-disc-ring">
+                <div className={`ncm-disc ${playing ? 'playing' : ''}`}>
+                  {coverSrc && <img src={coverSrc} alt={lesson.title} className="ncm-disc-cover" referrerPolicy="no-referrer" />}
+                </div>
               </div>
             </div>
           </div>
@@ -216,7 +256,7 @@ export default function KidsVideoStage({
               <h1 className="ncm-track-title">{String(lesson.seq).padStart(2, '0')}. {lesson.title}</h1>
               <div className="ncm-track-sub">{book.title} · 快乐听磨耳朵</div>
             </div>
-            <div className="ncm-lyrics" aria-label="同步歌词">
+            <div ref={lyricsBoxRef} className="ncm-lyrics" aria-label="同步歌词">
               {lyricLines.length > 0 && captionMode !== 'off' ? (
                 lyricLines.map((line, i) => {
                   const isAct = i === activeIdx;
