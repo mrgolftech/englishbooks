@@ -63,7 +63,7 @@ export default function KidsSearchModal({ open, onClose, initialScope = 'all', o
           to: `/read/${b.id}`,
           img: mediaUrl(b.coverPath),
           fallback: '',
-          badge: '精讲绘本',
+          badge: '动画精讲',
           title: `${b.seriesTitle} · #${b.number} ${b.title}`,
           sub: b.matchedLine?.text || `${b.pageCount} 页 · 双音轨精讲`,
         }));
@@ -93,7 +93,7 @@ export default function KidsSearchModal({ open, onClose, initialScope = 'all', o
     ...(onBookFilter ? [['current', '本册']] : []),
     ['all', '全部'],
     ['lesson', '启蒙课程'],
-    ['book', '精讲绘本'],
+    ['book', '动画精讲'],
   ];
 
   return (

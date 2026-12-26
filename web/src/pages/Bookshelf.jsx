@@ -170,7 +170,7 @@ export default function Bookshelf() {
     <div className="shelf-page">
       <header className="shelf-header">
         <div>
-          <h1>有声绘本馆</h1>
+          <h1>动画精讲</h1>
           <p>共 {totalAll || 438} 册分级英语绘本 · 支持双音轨朗读与点词精讲</p>
         </div>
       </header>

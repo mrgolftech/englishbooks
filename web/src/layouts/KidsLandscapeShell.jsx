@@ -3,7 +3,7 @@ import { ArrowLeftIcon } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
 
 const SUBPAGE_TITLES = {
-  '/books': '精讲绘本馆',
+  '/books': '动画精讲',
   '/favorites': '我的收藏',
   '/notebooks': '生词本',
   '/review': '智能复习',

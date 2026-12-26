@@ -67,7 +67,7 @@ export default function AppShell() {
 
   const navItems = [
     { to: '/courses', label: '启蒙课程', icon: GraduationIcon },
-    { to: '/books', label: '精讲绘本', icon: BookOpenIcon },
+    { to: '/books', label: '动画精讲', icon: BookOpenIcon },
     { to: '/favorites', label: '收藏', icon: HeartIcon },
     { to: '/notebooks', label: '生词本', icon: BookmarkIcon },
     { to: '/review', label: '复习', icon: SparklesIcon },

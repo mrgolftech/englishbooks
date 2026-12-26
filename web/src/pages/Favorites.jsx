@@ -70,7 +70,7 @@ export default function Favorites() {
       <div className="kids-subpage-fit">
         <div className="kids-pane-head" style={{ padding: '0 2px' }}>
           <span style={{ fontSize: 13, color: 'var(--kids-muted)', fontWeight: 700 }}>共收藏 {items.length} 册绘本，点击封面继续阅读</span>
-          <Link to="/books" className="btn-secondary btn-sm">去精讲绘本馆</Link>
+          <Link to="/books" className="btn-secondary btn-sm">去动画精讲</Link>
         </div>
         <div className="kids-pane-scroll">
           {loading ? (

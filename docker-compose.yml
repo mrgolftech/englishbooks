@@ -1,6 +1,6 @@
 services:
   englishbooks:
-    image: ghcr.io/mrgolftech/englishbooks:v0.6.5
+    image: ghcr.io/mrgolftech/englishbooks:v0.6.6
     build:
       context: .
       dockerfile: Dockerfile

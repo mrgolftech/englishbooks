@@ -57,7 +57,7 @@ export default function Stats() {
             <span className="kids-stats-kpi-sub">已完成 {courseStats?.completedLessons ?? 0} 课 · 测验 {courseStats?.examsTaken ?? 0} 次</span>
           </div>
           <div className="kids-stats-kpi">
-            <span className="kids-stats-kpi-lbl">精讲绘本已读</span>
+            <span className="kids-stats-kpi-lbl">动画精讲已读</span>
             <strong className="kids-stats-kpi-val">{stats?.startedBooks ?? 0}</strong>
             <span className="kids-stats-kpi-sub">已读完 {stats?.completedBooks ?? 0} 册 · 收藏 {stats?.favoriteBooks ?? 0} 册</span>
           </div>
@@ -117,7 +117,7 @@ export default function Stats() {
             <div className="kids-pane-scroll">
               {rightTab === 'recent' ? (
                 recent.length === 0 ? (
-                  <div style={{ fontSize: 13, color: 'var(--kids-muted)', padding: '16px 0', textAlign: 'center' }}>暂无精讲绘本阅读记录</div>
+                  <div style={{ fontSize: 13, color: 'var(--kids-muted)', padding: '16px 0', textAlign: 'center' }}>暂无动画精讲阅读记录</div>
                 ) : (
                   recent.map((r) => (
                     <div key={r.bookId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
@@ -161,7 +161,7 @@ export default function Stats() {
       <header className="page-head">
         <div>
           <h1>学习统计</h1>
-          <p>跨手机、平板、电脑三端实时同步的启蒙课程、精讲绘本与词汇记录</p>
+          <p>跨手机、平板、电脑三端实时同步的启蒙课程、动画精讲与词汇记录</p>
         </div>
       </header>
 
@@ -172,7 +172,7 @@ export default function Stats() {
           <span className="stat-sub">已完成 {courseStats?.completedLessons ?? 0} 课 · 测验 {courseStats?.examsTaken ?? 0} 次</span>
         </div>
         <div className="stat-card">
-          <span className="stat-label">精讲绘本已读</span>
+          <span className="stat-label">动画精讲已读</span>
           <strong className="stat-value">{stats?.startedBooks ?? 0}</strong>
           <span className="stat-sub">其中已读完 {stats?.completedBooks ?? 0} 册 · 收藏 {stats?.favoriteBooks ?? 0} 册</span>
         </div>

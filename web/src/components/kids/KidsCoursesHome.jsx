@@ -22,7 +22,7 @@ const TOP_SHORTCUTS = [
   { to: '/notebooks', label: '背单词', bg: 'linear-gradient(135deg,#ff9f43,#ff6b6b)', Icon: BookmarkIcon },
   { to: '/courses?section=dubbing', label: '趣味配音', bg: 'linear-gradient(135deg,#ff7597,#ff4d7d)', Icon: MicIcon },
   { to: '/courses?section=songs', label: '快乐听', bg: 'linear-gradient(135deg,#48b1ff,#1e78ff)', Icon: MusicIcon },
-  { to: '/courses?section=intensive-books', label: '精讲绘本', bg: 'linear-gradient(135deg,#2ed573,#17a673)', Icon: BookOpenIcon },
+  { to: '/courses?section=intensive-books', label: '动画精讲', bg: 'linear-gradient(135deg,#2ed573,#17a673)', Icon: BookOpenIcon },
   { to: '/stats', label: '学习统计', bg: 'linear-gradient(135deg,#9b72ff,#6c5ce7)', Icon: ChartIcon },
 ];
 
@@ -60,8 +60,13 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
   const activeDays = stats?.activeDaysCount || 0;
   const lessonsDone = (stats?.courseStats?.completedLessons || 0) + (stats?.completedBooksCount || 0);
   const vocabCount = stats?.vocabCount || 0;
+  const dueReviewCount = stats?.dueReviewCount || 0;
   const displayName = user?.displayName || user?.username || '小朋友';
   const todayMins = Math.round((todayLoop.totalSec || 0) / 60);
+  const listenMins = Math.round((todayLoop.listenSec || 0) / 60);
+  const watchMins = Math.round((todayLoop.watchSec || 0) / 60);
+  const readMins = Math.round((todayLoop.readSec || 0) / 60);
+  const speakPhonicsMins = Math.round(((todayLoop.speakSec || 0) + (todayLoop.phonicsSec || 0)) / 60);
   const latestRecent = recent[0];
 
   return (
@@ -177,21 +182,25 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
             <Link to="/review" className="kids-home-card">
               <div className="kids-home-card-media">
                 <div className="kids-home-hero-art" style={{ background: 'linear-gradient(135deg,#9b72ff,#6c5ce7)' }}>
-                  <SparklesIcon size={26} />
-                  <span style={{ fontSize: 11 }}>SM-2 遗忘曲线</span>
+                  <SparklesIcon size={24} />
+                  <span style={{ fontSize: 11 }}>{dueReviewCount > 0 ? `待复习 ${dueReviewCount} 词` : 'SM-2 遗忘曲线'}</span>
                 </div>
               </div>
               <div className="kids-home-card-title">每日单词复习</div>
             </Link>
 
-            <Link to="/courses?section=intensive-books" className="kids-home-card">
+            <Link to="/stats" className="kids-home-card">
               <div className="kids-home-card-media">
-                <div className="kids-home-hero-art" style={{ background: 'linear-gradient(135deg,#2ed573,#17a673)' }}>
-                  <strong style={{ fontSize: 20 }}>438 册</strong>
-                  <span style={{ fontSize: 11 }}>双音轨 · 点词精讲</span>
+                <div className="kids-home-hero-art kids-today-summary" style={{ background: 'linear-gradient(135deg,#2ed573,#17a673)' }}>
+                  <div className="kids-today-mini-grid">
+                    <span>听 {listenMins}m</span>
+                    <span>看 {watchMins}m</span>
+                    <span>读 {readMins}m</span>
+                    <span>说拼 {speakPhonicsMins}m</span>
+                  </div>
                 </div>
               </div>
-              <div className="kids-home-card-title">精讲绘本馆</div>
+              <div className="kids-home-card-title">今日学习情况</div>
             </Link>
           </div>
         </section>
@@ -232,8 +241,8 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
         })}
 
         {intensiveSeries.length > 0 && (
-          <section className="kids-ribbon-box" aria-label="精讲绘本馆">
-            <div className="kids-ribbon">精讲绘本馆</div>
+          <section className="kids-ribbon-box" aria-label="动画精讲">
+            <div className="kids-ribbon">动画精讲</div>
             <div className="kids-home-grid">
               {intensiveSeries.map((s) => (
                 <Link
@@ -249,7 +258,7 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
                 </Link>
               ))}
             </div>
-            <Link to="/courses?section=intensive-books" className="kids-view-all-strip" aria-label="查看全部精讲绘本馆">
+            <Link to="/courses?section=intensive-books" className="kids-view-all-strip" aria-label="查看全部动画精讲">
               <span>查看全部</span>
               <span className="kids-view-all-dot">
                 <ArrowRightIcon size={13} />

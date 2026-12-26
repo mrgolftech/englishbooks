@@ -173,7 +173,7 @@ export default function Courses() {
         subtitle: s.description || '',
         role: 'core',
         ageTracks: resolveIntensiveAgeTracks(s.levelTag),
-        stepLabel: s.levelTag ? `精讲 · ${s.levelTag}` : '精讲绘本',
+        stepLabel: s.levelTag ? `动画精讲 · ${s.levelTag}` : '动画精讲',
         coverUrl: mediaUrl(s.coverPath),
         coverFallbackUrl: '',
         bookCount: s.bookCount || 0,
@@ -237,7 +237,7 @@ export default function Courses() {
         <div>
           <h1>启蒙课程</h1>
           <p>
-            学龄前 3–6 岁全体系 · {totalSectionCount} 大板块 · {totalBooks} 册启蒙教材（{totalLessons.toLocaleString()} 课时）+ {totalIntensiveBooks} 册精讲绘本
+            学龄前 3–6 岁全体系 · {totalSectionCount} 大板块 · {totalBooks} 册启蒙教材（{totalLessons.toLocaleString()} 课时）+ {totalIntensiveBooks} 册动画精讲
           </p>
         </div>
       </header>
@@ -323,7 +323,7 @@ export default function Courses() {
               className={`course-tab-btn ${section === INTENSIVE_SECTION_SLUG ? 'active' : ''}`}
               onClick={() => updateQuery({ section: INTENSIVE_SECTION_SLUG })}
             >
-              <span>精讲绘本馆</span>
+              <span>动画精讲</span>
               <span className="course-tab-count">{intensiveSeries.length}</span>
             </button>
           )}
@@ -331,7 +331,7 @@ export default function Courses() {
 
         {section === INTENSIVE_SECTION_SLUG ? (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 13, color: 'var(--text-secondary)' }}>
-            <span>{intensiveSeries.length} 大经典分级精讲系列 · 共 {totalIntensiveBooks} 册有声绘本，支持双音轨朗读、点词查义与生词本联动</span>
+            <span>{intensiveSeries.length} 大经典分级动画精讲系列 · 共 {totalIntensiveBooks} 册有声绘本，支持双音轨朗读、点词查义与生词本联动</span>
             <Link to="/books" style={{ color: 'var(--accent)', fontWeight: 600 }}>进入完整书架 →</Link>
           </div>
         ) : activeSectionMeta?.subtitle ? (
@@ -445,7 +445,7 @@ export default function Courses() {
 
           {q && bookSearchHits.length > 0 && (
             <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <strong style={{ fontSize: 15 }}>匹配精讲绘本（{bookSearchHits.length}）</strong>
+              <strong style={{ fontSize: 15 }}>匹配动画精讲（{bookSearchHits.length}）</strong>
               <div className="course-lesson-list">
                 {bookSearchHits.map((b) => (
                   <Link key={b.id} to={`/read/${b.id}`} state={{ backTo: '/courses' }} className="course-lesson-row">

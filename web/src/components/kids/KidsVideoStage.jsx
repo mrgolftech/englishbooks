@@ -65,9 +65,38 @@ export default function KidsVideoStage({
   const [duration, setDuration] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [mediaSrc, setMediaSrc] = useState('');
+  const [controlsVisible, setControlsVisible] = useState(true);
 
   const mediaRef = useRef(null);
   const sleepTimerRef = useRef(null);
+  const hideTimerRef = useRef(null);
+
+  const scheduleHideControls = useCallback(() => {
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = setTimeout(() => {
+      setControlsVisible(false);
+    }, 3800);
+  }, []);
+
+  const bumpControls = useCallback(() => {
+    setControlsVisible(true);
+    if (playing) {
+      scheduleHideControls();
+    } else if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current);
+    }
+  }, [playing, scheduleHideControls]);
+
+  useEffect(() => {
+    if (!audioOnly) return undefined;
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    if (playing && controlsVisible) {
+      scheduleHideControls();
+    }
+    return () => {
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    };
+  }, [audioOnly, playing, controlsVisible, scheduleHideControls]);
 
   useEffect(() => {
     const primary = audioOnly
@@ -148,8 +177,16 @@ export default function KidsVideoStage({
 
   if (audioOnly) {
     const coverSrc = lesson.snapshot?.url || lesson.snapshot?.fallbackUrl || book.coverUrl || '';
+    const toggleControls = () => {
+      setControlsVisible((v) => {
+        const next = !v;
+        if (next && playing) scheduleHideControls();
+        else if (!next && hideTimerRef.current) clearTimeout(hideTimerRef.current);
+        return next;
+      });
+    };
     return (
-      <div className="kids-root ncm-shell">
+      <div className={`kids-root ncm-shell ${controlsVisible ? '' : 'controls-hidden'}`}>
         <div className="ncm-bg" aria-hidden="true">
           {coverSrc && <img src={coverSrc} alt="" referrerPolicy="no-referrer" />}
         </div>
@@ -166,7 +203,7 @@ export default function KidsVideoStage({
           onError={handleError}
         />
 
-        <header className="ncm-top">
+        <header className="ncm-top" onClick={(e) => { e.stopPropagation(); bumpControls(); }}>
           <div className="kids-sp-bar-left">
             <Link to={`/courses/${book.mediaId}`} className="ncm-glass-btn">
               <ArrowLeftIcon size={15} />
@@ -205,8 +242,15 @@ export default function KidsVideoStage({
           </div>
         </header>
 
-        <main className="ncm-body">
-          <div className="ncm-disc-col" onClick={togglePlay}>
+        <main className="ncm-body" onClick={toggleControls}>
+          <div
+            className="ncm-disc-col"
+            onClick={(e) => {
+              e.stopPropagation();
+              bumpControls();
+              togglePlay();
+            }}
+          >
             <div className="ncm-vinyl-wrap">
               <svg
                 className={`ncm-arm-svg ${playing ? 'playing' : ''}`}
@@ -216,9 +260,9 @@ export default function KidsVideoStage({
               >
                 <defs>
                   <linearGradient id="ncmArmMetal" x1="14" y1="14" x2="74" y2="76" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#f3f4f6" />
-                    <stop offset="55%" stopColor="#d1d5db" />
-                    <stop offset="100%" stopColor="#9ca3af" />
+                    <stop offset="0%" stopColor="#d8cfc3" />
+                    <stop offset="55%" stopColor="#a79c8e" />
+                    <stop offset="100%" stopColor="#776d61" />
                   </linearGradient>
                 </defs>
                 <path
@@ -235,13 +279,13 @@ export default function KidsVideoStage({
                   height="18"
                   rx="3"
                   transform="rotate(-16 70 74)"
-                  fill="#262933"
-                  stroke="#e5e7eb"
+                  fill="#2c2927"
+                  stroke="#e7dfd3"
                   strokeWidth="1.6"
                 />
-                <circle cx="71" cy="77" r="2.2" fill="#f38444" />
-                <circle cx="14" cy="14" r="10.5" fill="#e5e7eb" stroke="#9ca3af" strokeWidth="1.5" />
-                <circle cx="14" cy="14" r="4.5" fill="#6b7280" />
+                <circle cx="71" cy="77" r="2.2" fill="#e56a2c" />
+                <circle cx="14" cy="14" r="10.5" fill="#fffaf3" stroke="#cbbba6" strokeWidth="1.6" />
+                <circle cx="14" cy="14" r="4.5" fill="#8b7f72" />
               </svg>
               <div className="ncm-disc-ring">
                 <div className={`ncm-disc ${playing ? 'playing' : ''}`}>
@@ -266,7 +310,8 @@ export default function KidsVideoStage({
                       ref={isAct ? activeLineRef : undefined}
                       type="button"
                       className={`ncm-line ${isAct ? 'active' : ''}`}
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         if (mediaRef.current && typeof line.start === 'number') {
                           mediaRef.current.currentTime = line.start;
                           setCurTime(line.start);
@@ -280,16 +325,16 @@ export default function KidsVideoStage({
                   );
                 })
               ) : (
-                <div style={{ margin: 'auto 0', color: 'rgba(255,255,255,0.68)', fontSize: 13.5, lineHeight: 1.7 }}>
+                <div style={{ margin: 'auto 0', color: 'var(--kids-muted)', fontSize: 13.5, lineHeight: 1.7 }}>
                   <div>纯音频磨耳朵播放中</div>
-                  <div style={{ fontSize: 12, opacity: 0.72 }}>轻触左侧黑胶唱片可随时暂停或继续</div>
+                  <div style={{ fontSize: 12, opacity: 0.82 }}>轻触唱片暂停/播放，轻触空白处显隐按键</div>
                 </div>
               )}
             </div>
           </div>
         </main>
 
-        <footer className="ncm-foot">
+        <footer className="ncm-foot" onClick={(e) => { e.stopPropagation(); bumpControls(); }}>
           <div className="ncm-prog-row">
             <span style={{ minWidth: 34 }}>{fmtTime(curTime)}</span>
             <input
@@ -299,11 +344,12 @@ export default function KidsVideoStage({
               step={0.2}
               value={Math.min(curTime, Math.max(1, duration))}
               onChange={(e) => {
+                bumpControls();
                 const t = Number(e.target.value);
                 if (mediaRef.current) mediaRef.current.currentTime = t;
                 setCurTime(t);
               }}
-              style={{ flex: 1, accentColor: '#f38444', height: 4 }}
+              style={{ flex: 1, accentColor: '#e56a2c', height: 4 }}
               aria-label="播放进度"
             />
             <span style={{ minWidth: 34, textAlign: 'right' }}>{fmtTime(duration)}</span>
