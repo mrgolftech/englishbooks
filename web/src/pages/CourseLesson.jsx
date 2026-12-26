@@ -17,6 +17,10 @@ import CourseReaderStage from '../components/course/CourseReaderStage';
 import CourseVideoStage from '../components/course/CourseVideoStage';
 import CourseWordsPanel from '../components/course/CourseWordsPanel';
 import KidsCourseReader from '../components/kids/KidsCourseReader';
+import KidsDubbingStage from '../components/kids/KidsDubbingStage';
+import KidsLessonExamStage from '../components/kids/KidsLessonExamStage';
+import KidsLessonWordsStage from '../components/kids/KidsLessonWordsStage';
+import KidsVideoStage from '../components/kids/KidsVideoStage';
 import WordLookupModal from '../components/reader/WordLookupModal';
 import { useViewport } from '../hooks/useViewport';
 import './CourseLesson.css';
@@ -148,22 +152,61 @@ export default function CourseLesson() {
   const { book, lesson, progress, prevLesson, nextLesson } = data;
   const isSongSection = book.sectionSlug === 'songs';
 
-  if (isKidsLandscape && mode === 'read' && lesson.hasPages) {
+  if (isKidsLandscape) {
     return (
       <>
-        <KidsCourseReader
-          book={book}
-          lesson={lesson}
-          initialPage={progress?.lastPage || 0}
-          availableModes={availableModes}
-          activeMode={mode}
-          onSelectMode={setMode}
-          prevLesson={prevLesson}
-          nextLesson={nextLesson}
-          onNavigateLesson={handleNavigateLesson}
-          onWordClick={(word, contextSentence) => setWordQuery({ word, contextSentence })}
-          onProgress={reportProgress}
-        />
+        {mode === 'words' ? (
+          <KidsLessonWordsStage
+            book={book}
+            lesson={lesson}
+            availableModes={availableModes}
+            onSelectMode={setMode}
+          />
+        ) : mode === 'exam' ? (
+          <KidsLessonExamStage
+            book={book}
+            lesson={lesson}
+            availableModes={availableModes}
+            onSelectMode={setMode}
+          />
+        ) : mode === 'dub' ? (
+          <KidsDubbingStage
+            book={book}
+            lesson={lesson}
+            availableModes={availableModes}
+            onSelectMode={setMode}
+            onWordClick={(word, contextSentence) => setWordQuery({ word, contextSentence })}
+            onProgress={reportProgress}
+          />
+        ) : mode === 'read' && lesson.hasPages ? (
+          <KidsCourseReader
+            book={book}
+            lesson={lesson}
+            initialPage={progress?.lastPage || 0}
+            availableModes={availableModes}
+            activeMode={mode}
+            onSelectMode={setMode}
+            prevLesson={prevLesson}
+            nextLesson={nextLesson}
+            onNavigateLesson={handleNavigateLesson}
+            onWordClick={(word, contextSentence) => setWordQuery({ word, contextSentence })}
+            onProgress={reportProgress}
+          />
+        ) : (
+          <KidsVideoStage
+            book={book}
+            lesson={lesson}
+            availableModes={availableModes}
+            onSelectMode={setMode}
+            isSongMode={isSongSection || radioFlag}
+            autoPlayOnLoad={autoPlayFlag}
+            prevLesson={prevLesson}
+            nextLesson={nextLesson}
+            onNavigateLesson={handleNavigateLesson}
+            onWordClick={(word, contextSentence) => setWordQuery({ word, contextSentence })}
+            onProgress={reportProgress}
+          />
+        )}
         <WordLookupModal
           query={wordQuery}
           bookId={lesson.linkedBookId || undefined}

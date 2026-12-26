@@ -117,14 +117,14 @@ class SplashOverlayView(
 
     fun applyTheme(isDark: Boolean) {
         isDarkTheme = isDark
-        setBackgroundColor(if (isDark) Color.parseColor("#16161A") else Color.parseColor("#FFF6CC"))
-        titleView.setTextColor(if (isDark) Color.parseColor("#EEF3FB") else Color.parseColor("#1B2434"))
-        taglineView.setTextColor(if (isDark) Color.parseColor("#98A6BD") else Color.parseColor("#5C6573"))
-        statusView.setTextColor(if (isDark) Color.parseColor("#98A6BD") else Color.parseColor("#66758C"))
+        setBackgroundColor(if (isDark) Color.parseColor("#12151C") else Color.parseColor("#FAF8F4"))
+        titleView.setTextColor(if (isDark) Color.parseColor("#F1F4F9") else Color.parseColor("#1E232C"))
+        taglineView.setTextColor(if (isDark) Color.parseColor("#A7B1C2") else Color.parseColor("#5C6573"))
+        statusView.setTextColor(if (isDark) Color.parseColor("#A7B1C2") else Color.parseColor("#8891A0"))
         badgeView.setTextColor(Color.WHITE)
         badgeView.background = GradientDrawable().apply {
             cornerRadius = dp(99f)
-            setColor(Color.parseColor("#1E78FF"))
+            setColor(if (isDark) Color.parseColor("#F48446") else Color.parseColor("#E56A2C"))
         }
         invalidate()
     }
@@ -162,8 +162,8 @@ class SplashOverlayView(
             canvas.drawCircle(cx, cy, dp(52f) + p * dp(120f), ringPaint)
         }
         val barBaseY = height - dp(18f) - bottomInsetPx
-        barPaint.color = Color.parseColor("#1E78FF")
-        barPaint.alpha = 180
+        barPaint.color = if (isDarkTheme) Color.parseColor("#F48446") else Color.parseColor("#E56A2C")
+        barPaint.alpha = 190
         val count = 5
         val gap = dp(7f)
         val w = dp(4f)

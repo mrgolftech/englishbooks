@@ -59,6 +59,8 @@ class MainActivity : AppCompatActivity() {
     private var currentIsDark = false
     private var lastBackPressMs = 0L
     private var lastLoadedUrl = BuildConfig.APP_URL
+    private var cutoutLeftDp = 0
+    private var cutoutRightDp = 0
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var pendingPermissionRequest: PermissionRequest? = null
@@ -96,17 +98,15 @@ class MainActivity : AppCompatActivity() {
 
         ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val density = resources.displayMetrics.density.coerceAtLeast(1f)
+            cutoutLeftDp = (cutout.left / density).toInt()
+            cutoutRightDp = (cutout.right / density).toInt()
             splashOverlay?.updateBottomInset(bars.bottom)
-            if (customView != null) {
-                webContainer.setPadding(0, 0, 0, 0)
-            } else {
-                val safe = insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars()
-                        or WindowInsetsCompat.Type.displayCutout()
-                        or WindowInsetsCompat.Type.ime()
-                )
-                webContainer.setPadding(safe.left, safe.top, safe.right, safe.bottom)
-            }
+            // Keep WebView edge-to-edge full screen; only push bottom when IME keyboard is visible
+            webContainer.setPadding(0, 0, 0, if (customView != null) 0 else ime.bottom)
+            pushCutoutVarsToWeb()
             insets
         }
 
@@ -119,6 +119,7 @@ class MainActivity : AppCompatActivity() {
         rootContainer.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         applySystemBars(currentIsDark)
+        enterImmersiveBars()
         setContentView(rootContainer)
         ViewCompat.requestApplyInsets(rootContainer)
         setupBackHandler()
@@ -127,8 +128,26 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl(BuildConfig.APP_URL)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enterImmersiveBars()
+    }
+
+    private fun enterImmersiveBars() {
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    private fun pushCutoutVarsToWeb() {
+        if (!::webView.isInitialized) return
+        val js = "(function(){var r=document.documentElement.style;r.setProperty('--native-inset-left','${cutoutLeftDp}px');r.setProperty('--native-inset-right','${cutoutRightDp}px');})()"
+        webView.post { runCatching { webView.evaluateJavascript(js, null) } }
+    }
+
     private fun bgColorFor(isDark: Boolean): Int =
-        if (isDark) Color.parseColor("#16161A") else Color.parseColor("#FFF6CC")
+        if (isDark) Color.parseColor("#12151C") else Color.parseColor("#FAF8F4")
 
     private fun dismissSplash(immediate: Boolean) {
         mainHandler.removeCallbacks(splashTimeoutRunnable)
@@ -245,12 +264,14 @@ class MainActivity : AppCompatActivity() {
         override fun onPageCommitVisible(view: WebView, url: String?) {
             super.onPageCommitVisible(view, url)
             if (url != null && url.startsWith("http")) lastLoadedUrl = url
+            pushCutoutVarsToWeb()
             mainHandler.postDelayed({ dismissSplash(immediate = false) }, 320L)
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
             super.onPageFinished(view, url)
             if (url != null && url.startsWith("http")) lastLoadedUrl = url
+            pushCutoutVarsToWeb()
             dismissSplash(immediate = false)
         }
 
@@ -356,7 +377,7 @@ class MainActivity : AppCompatActivity() {
         customViewCallback = null
         webContainer.visibility = View.VISIBLE
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+        enterImmersiveBars()
         ViewCompat.requestApplyInsets(rootContainer)
     }
 

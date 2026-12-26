@@ -53,7 +53,7 @@ export default function KidsCourseBook({
               to={`/courses/${book.mediaId}/lessons/${listenLessonId}?autoplay=1&radio=1`}
               className="kids-pill-btn"
             >
-              <ListMusicIcon size={16} style={{ color: '#1e78ff' }} />
+              <ListMusicIcon size={16} style={{ color: 'var(--kids-blue)' }} />
               <span>快乐听</span>
             </Link>
           )}

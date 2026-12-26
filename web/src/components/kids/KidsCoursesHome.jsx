@@ -131,7 +131,7 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
                 <span className="kids-stat-lbl">已学课时</span>
               </div>
               <div className="kids-stat-cell">
-                <span className="kids-stat-val" style={{ color: '#1e78ff' }}>◆ {vocabCount}</span>
+                <span className="kids-stat-val" style={{ color: 'var(--kids-blue)' }}>◆ {vocabCount}</span>
                 <span className="kids-stat-lbl">生词积累</span>
               </div>
             </div>
