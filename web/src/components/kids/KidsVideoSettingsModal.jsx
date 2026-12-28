@@ -10,12 +10,10 @@ export default function KidsVideoSettingsModal({
   sleepMins,
   captionMode,
   hasCaptions,
-  isFullscreen,
   onChangeRate,
   onToggleLoop,
   onChangeSleep,
   onChangeCaption,
-  onToggleFullscreen,
   onClose,
 }) {
   if (!open) return null;
@@ -69,15 +67,9 @@ export default function KidsVideoSettingsModal({
           </div>
         </div>
 
-        <div className="kids-set-split-row">
-          <div className="kids-set-inline">
-            <span className="kids-set-label">单集循环</span>
-            <button type="button" className={`kids-switch ${loopOne ? 'on' : ''}`} onClick={onToggleLoop} aria-label="切换单集循环" />
-          </div>
-          <div className="kids-set-inline">
-            <span className="kids-set-label">全屏播放</span>
-            <button type="button" className={`kids-switch ${isFullscreen ? 'on' : ''}`} onClick={onToggleFullscreen} aria-label="切换全屏播放" />
-          </div>
+        <div className="kids-set-row">
+          <span className="kids-set-label">单集循环</span>
+          <button type="button" className={`kids-switch ${loopOne ? 'on' : ''}`} onClick={onToggleLoop} aria-label="切换单集循环" />
         </div>
       </div>
     </div>

@@ -186,6 +186,32 @@
       ? { stretchedShortcuts, misalignedViewAll, ok: stretchedShortcuts.length === 0 && misalignedViewAll.length === 0 }
       : null;
 
+  // 6) v0.8.1 checks: uniform object-fit: cover on course covers, zero native exam <audio>, black video bg
+  const nonCoverImgs = [];
+  for (const img of document.querySelectorAll('.kids-home-card-media img, .kids-hero-book-cover img, .kids-book-cover-box img, .kids-lesson-cover-wrap img')) {
+    const r = img.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    const fit = getComputedStyle(img).objectFit;
+    if (fit !== 'cover') nonCoverImgs.push({ alt: (img.getAttribute('alt') || '').slice(0, 20), fit });
+  }
+  const examAudioNativeCount = document.querySelectorAll('.cl-exam-html audio, .kids-ex-opt audio').length;
+  const fakeLetterCovers = document.querySelectorAll('.kids-lesson-badge-cover').length;
+  const vidCinemaEl = document.querySelector('.kids-vid-cinema');
+  const videoCinemaBg = vidCinemaEl ? getComputedStyle(vidCinemaEl).backgroundColor : null;
+  const videoHasFullscreenBtn = vidCinemaEl ? Boolean(vidCinemaEl.querySelector('[aria-label*="全屏"]')) : false;
+  const v081Checks = {
+    nonCoverImgs,
+    examAudioNativeCount,
+    fakeLetterCovers,
+    videoCinemaBgOk: !vidCinemaEl || videoCinemaBg === 'rgb(0, 0, 0)',
+    videoHasFullscreenBtn,
+    ok:
+      nonCoverImgs.length === 0 &&
+      examAudioNativeCount === 0 &&
+      fakeLetterCovers === 0 &&
+      (!vidCinemaEl || (videoCinemaBg === 'rgb(0, 0, 0)' && !videoHasFullscreenBtn)),
+  };
+
   return {
     path: location.pathname + location.search,
     viewport: { vw, vh },
@@ -194,6 +220,7 @@
     wrappedTags,
     homeGeometry,
     navConsistency,
+    v081Checks,
     images: {
       visible: imgs.length,
       broken: brokenImages.length,

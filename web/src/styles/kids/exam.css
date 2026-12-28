@@ -192,8 +192,21 @@
   color: var(--kids-muted);
 }
 
-.kids-ex-stem-body .cl-exam-html { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.kids-ex-stem-body .cl-exam-html { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; text-wrap: pretty; }
 .kids-ex-stem-body .cl-exam-html img { max-width: 100%; max-height: 150px; width: auto; object-fit: contain; mix-blend-mode: multiply; border-radius: 10px; }
+.cl-exam-html audio { display: none !important; }
+.cl-exam-audio-chip {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid #f4d3b0;
+  background: #fff3e6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23c24f16' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 5L6 9H2v6h4l5 4V5z'/%3E%3Cpath d='M15.54 8.46a5 5 0 0 1 0 7.07'/%3E%3Cpath d='M19.07 4.93a10 10 0 0 1 0 14.14'/%3E%3C/svg%3E") center / 20px 20px no-repeat;
+  box-shadow: 0 3px 0 #ebd1b4;
+  cursor: pointer;
+  vertical-align: middle;
+}
 
 .kids-ex-grid {
   display: grid;
@@ -203,8 +216,28 @@
   align-content: center;
 }
 
+.kids-ex-grid.count-2 { grid-template-columns: 1fr; gap: 12px; }
+.kids-ex-grid.count-2 .kids-ex-opt { min-height: 76px; font-size: 17px; padding: 12px 14px; }
 .kids-ex-grid.count-3 { grid-template-columns: 1fr; gap: 7px; }
 .kids-ex-grid.count-3 .kids-ex-opt { min-height: 48px; padding: 6px 11px; }
+.kids-ex-grid.count-3 .kids-ex-opt .cl-exam-html img { max-height: 68px; }
+
+.kids-ex-opt .cl-exam-html {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kids-ex-opt .cl-exam-html img {
+  max-height: 102px;
+  max-width: 100%;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+}
 
 .kids-ex-opt {
   min-height: 58px;
@@ -261,7 +294,7 @@
   flex-shrink: 0;
 }
 
-.kids-ex-opt-img { max-height: 58px; max-width: 82px; object-fit: contain; border-radius: 8px; }
+.kids-ex-opt-img { max-height: 98px; max-width: 136px; object-fit: contain; border-radius: 8px; }
 
 .kids-ex-foot {
   position: absolute;
@@ -331,6 +364,8 @@
   .kids-ex-opt-badge { flex: 0 0 42px; height: 42px; font-size: 17px; border-radius: 11px; }
   .kids-ex-opt-speak { width: 46px; height: 46px; }
   .kids-ex-opt-img { max-height: 96px; max-width: 120px; }
+  .kids-ex-opt .cl-exam-html img,
+  .kids-ex-grid.count-3 .kids-ex-opt .cl-exam-html img { max-height: 112px; }
   .kids-ex-foot { padding: 0 30px 14px; }
   .kids-ex-nav-btn { min-height: 46px; padding: 0 20px; font-size: 15px; }
 }

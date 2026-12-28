@@ -38,23 +38,37 @@ function beautifyQuestionHtml(html, isBlankType) {
   return out;
 }
 
-function SafeHtml({ html }) {
+function SafeHtml({ html, onPlayAudio }) {
   const ref = useRef(null);
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
-    const imgs = root.querySelectorAll('img[data-fallback]');
     const handlers = [];
-    imgs.forEach((img) => {
+    root.querySelectorAll('img[data-fallback]').forEach((img) => {
       const fn = () => {
         const fb = img.getAttribute('data-fallback');
         if (fb && img.src !== fb) img.src = fb;
       };
       img.addEventListener('error', fn);
-      handlers.push([img, fn]);
+      handlers.push([img, 'error', fn]);
     });
-    return () => handlers.forEach(([img, fn]) => img.removeEventListener('error', fn));
-  }, [html]);
+    root.querySelectorAll('.cl-exam-audio-chip').forEach((chip) => {
+      const play = (e) => {
+        e.stopPropagation();
+        onPlayAudio?.(chip.getAttribute('data-audio-src'), chip.getAttribute('data-audio-fallback'));
+      };
+      const key = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          play(e);
+        }
+      };
+      chip.addEventListener('click', play);
+      chip.addEventListener('keydown', key);
+      handlers.push([chip, 'click', play], [chip, 'keydown', key]);
+    });
+    return () => handlers.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));
+  }, [html, onPlayAudio]);
   if (!html) return null;
   return <div ref={ref} className="cl-exam-html" dangerouslySetInnerHTML={{ __html: html }} />;
 }
@@ -123,11 +137,23 @@ export default function KidsLessonExamStage({
   }, [qIdx, visibleQuestions.length, pokeControls]);
   const swipeHandlers = useSwipeNav({ onPrev: goPrevQ, onNext: goNextQ });
 
+  const playAudioUrl = useCallback((url, fallbackUrl) => {
+    const el = audioRef.current;
+    if (!el || (!url && !fallbackUrl)) return;
+    el.src = url || fallbackUrl;
+    el.onerror = () => {
+      if (fallbackUrl && el.src !== fallbackUrl) {
+        el.src = fallbackUrl;
+        el.play().catch(() => {});
+      }
+    };
+    el.play().catch(() => {});
+  }, []);
+
   const playQuestionAudio = useCallback((q) => {
     if (!q) return;
-    if (q.audio?.url && audioRef.current) {
-      audioRef.current.src = q.audio.url;
-      audioRef.current.play().catch(() => {});
+    if (q.audio?.url || q.audio?.fallbackUrl) {
+      playAudioUrl(q.audio.url, q.audio.fallbackUrl);
       return;
     }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -206,7 +232,8 @@ export default function KidsLessonExamStage({
       return (
         <div className={`kids-ex-grid count-${opts.length}`}>
           {opts.map((opt, oIdx) => {
-            const hasSpeech = Boolean(stripToSpeech(opt.html || opt.text));
+            const hasRealAudio = Boolean(opt.audio?.url || opt.audio?.fallbackUrl);
+            const hasSpeech = hasRealAudio || Boolean(stripToSpeech(opt.html || opt.text));
             return (
               <div
                 key={opt.key}
@@ -225,7 +252,7 @@ export default function KidsLessonExamStage({
                 <span className="kids-ex-opt-badge">{opt.key}</span>
                 <div className="kids-ex-opt-content">
                   {opt.image?.url && <img src={opt.image.url} alt={opt.key} referrerPolicy="no-referrer" className="kids-ex-opt-img" />}
-                  {opt.html ? <SafeHtml html={opt.html} /> : <span>{opt.text}</span>}
+                  {opt.html ? <SafeHtml html={opt.html} onPlayAudio={playAudioUrl} /> : opt.text ? <span>{opt.text}</span> : null}
                 </div>
                 {hasSpeech && (
                   <button
@@ -234,10 +261,11 @@ export default function KidsLessonExamStage({
                     aria-label={`朗读选项 ${opt.key}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      speakOption(opt.html || opt.text);
+                      if (hasRealAudio) playAudioUrl(opt.audio.url, opt.audio.fallbackUrl);
+                      else speakOption(opt.html || opt.text);
                     }}
                   >
-                    <VolumeIcon size={15} />
+                    <VolumeIcon size={16} />
                   </button>
                 )}
               </div>
@@ -408,9 +436,9 @@ export default function KidsLessonExamStage({
             </div>
             <div className="kids-ex-stem-body">
               <div className="kids-ex-stem-stage">
-                {curQ.contentHtml && <SafeHtml html={beautifyQuestionHtml(curQ.contentHtml, false)} />}
+                {curQ.contentHtml && <SafeHtml html={beautifyQuestionHtml(curQ.contentHtml, false)} onPlayAudio={playAudioUrl} />}
                 {curQ.titleHtml && (
-                  <SafeHtml html={beautifyQuestionHtml(curQ.titleHtml, String(curQ.type) === '5')} />
+                  <SafeHtml html={beautifyQuestionHtml(curQ.titleHtml, String(curQ.type) === '5')} onPlayAudio={playAudioUrl} />
                 )}
                 {curQ.image?.url && (
                   <div className="kids-ex-img-frame">

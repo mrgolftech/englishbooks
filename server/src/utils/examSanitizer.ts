@@ -2,7 +2,7 @@ import type { CourseMediaMode } from '../config';
 import { resolveCourseMedia } from './courseMedia';
 
 const ALLOWED_TAGS = new Set([
-  'p', 'br', 'span', 'b', 'i', 'strong', 'em', 'u', 'sub', 'sup', 'img', 'audio', 'div',
+  'p', 'br', 'span', 'b', 'i', 'strong', 'em', 'u', 'sub', 'sup', 'img', 'div',
 ]);
 
 function isSafeMediaUrl(raw: string): boolean {
@@ -29,16 +29,52 @@ export function resolveExamAsset(
   return resolveCourseMedia(rel, cdn, mode, localOk);
 }
 
-export function sanitizeExamHtml(
+function extractFirstAudio(
   rawHtml: string | null | undefined,
   mediaMap: Record<string, string>,
   mode: CourseMediaMode,
   localOk: boolean
+): { url: string; fallbackUrl: string } | null {
+  if (!rawHtml) return null;
+  const m = String(rawHtml).match(/<audio\b([^>]*)>([\s\S]*?)<\/audio>|<audio\b([^>]*)\/?>/i);
+  if (!m) return null;
+  const attrs = m[1] || m[3] || '';
+  const inner = m[2] || '';
+  const srcM = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
+    || inner.match(/<source[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+  const rawSrc = (srcM?.[1] || srcM?.[2] || srcM?.[3] || '').trim();
+  const resolved = resolveExamAsset(rawSrc, mediaMap, mode, localOk);
+  return resolved.url && isSafeMediaUrl(resolved.url) ? resolved : null;
+}
+
+export function sanitizeExamHtml(
+  rawHtml: string | null | undefined,
+  mediaMap: Record<string, string>,
+  mode: CourseMediaMode,
+  localOk: boolean,
+  opts: { keepAudioChip?: boolean } = {}
 ): string {
   if (!rawHtml) return '';
   let html = String(rawHtml)
     .replace(/<(script|style|iframe|object|embed|svg|form|input|textarea|button)[^>]*>[\s\S]*?<\/\1>/gi, '')
     .replace(/<(script|style|iframe|object|embed|svg|form|input|textarea|button)[^>]*\/?>/gi, '');
+
+  const chips: string[] = [];
+  html = html.replace(/<audio\b([^>]*)>([\s\S]*?)<\/audio>|<audio\b([^>]*)\/?>/gi, (_, a1 = '', inner = '', a2 = '') => {
+    if (!opts.keepAudioChip) return '';
+    const attrs = a1 || a2;
+    const srcM = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
+      || inner.match(/<source[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const rawSrc = (srcM?.[1] || srcM?.[2] || srcM?.[3] || '').trim();
+    const resolved = resolveExamAsset(rawSrc, mediaMap, mode, localOk);
+    if (!resolved.url || !isSafeMediaUrl(resolved.url)) return '';
+    const fbAttr = resolved.fallbackUrl && isSafeMediaUrl(resolved.fallbackUrl)
+      ? ` data-audio-fallback="${escapeAttr(resolved.fallbackUrl)}"`
+      : '';
+    const token = `__EB_AUDIO_${chips.length}__`;
+    chips.push(`<span class="cl-exam-audio-chip" role="button" tabindex="0" aria-label="播放音频" data-audio-src="${escapeAttr(resolved.url)}"${fbAttr}></span>`);
+    return token;
+  });
 
   html = html.replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g, (full, tagRaw: string, attrs: string) => {
     const tag = tagRaw.toLowerCase();
@@ -59,15 +95,11 @@ export function sanitizeExamHtml(
       return `<img src="${escapeAttr(resolved.url)}"${fbAttr} alt="${alt}" referrerpolicy="no-referrer" loading="lazy" />`;
     }
 
-    if (tag === 'audio') {
-      const srcM = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-      const rawSrc = (srcM?.[1] || srcM?.[2] || srcM?.[3] || '').trim();
-      const resolved = resolveExamAsset(rawSrc, mediaMap, mode, localOk);
-      if (!resolved.url || !isSafeMediaUrl(resolved.url)) return '';
-      return `<audio controls preload="none" src="${escapeAttr(resolved.url)}" referrerpolicy="no-referrer"></audio>`;
-    }
-
     return `<${tag}>`;
+  });
+
+  chips.forEach((chip, i) => {
+    html = html.replace(`__EB_AUDIO_${i}__`, chip);
   });
 
   return html.trim();
@@ -88,19 +120,25 @@ export function normalizeExamPayload(
       if (typeof opt === 'string') {
         return {
           key: letter,
-          html: sanitizeExamHtml(opt, mediaMap, mode, localOk),
+          html: sanitizeExamHtml(opt, mediaMap, mode, localOk, { keepAudioChip: false }),
           text: opt.replace(/<[^>]+>/g, '').trim(),
           image: null,
+          audio: extractFirstAudio(opt, mediaMap, mode, localOk),
         };
       }
       const key = String(opt?.key || letter);
       const img = opt?.src ? resolveExamAsset(opt.src, mediaMap, mode, localOk) : null;
-      const content = opt?.option_content ? sanitizeExamHtml(opt.option_content, mediaMap, mode, localOk) : '';
+      const optAudio = extractFirstAudio(opt?.option_content, mediaMap, mode, localOk)
+        || (opt?.audio ? resolveExamAsset(opt.audio, mediaMap, mode, localOk) : null);
+      const content = opt?.option_content
+        ? sanitizeExamHtml(opt.option_content, mediaMap, mode, localOk, { keepAudioChip: false })
+        : '';
       return {
         key,
         html: content,
         text: String(opt?.option_content || '').replace(/<[^>]+>/g, '').trim(),
         image: img?.url ? img : null,
+        audio: optAudio?.url ? optAudio : null,
       };
     });
 
@@ -116,9 +154,9 @@ export function normalizeExamPayload(
       id: String(q.id || idx + 1),
       index: idx + 1,
       type,
-      titleHtml: sanitizeExamHtml(q.title, mediaMap, mode, localOk),
+      titleHtml: sanitizeExamHtml(q.title, mediaMap, mode, localOk, { keepAudioChip: true }),
       titleRaw: String(q.title || ''),
-      contentHtml: type === '801' ? sanitizeExamHtml(q.content, mediaMap, mode, localOk) : '',
+      contentHtml: type === '801' ? sanitizeExamHtml(q.content, mediaMap, mode, localOk, { keepAudioChip: true }) : '',
       image: resolveExamAsset(q.image, mediaMap, mode, localOk),
       audio: resolveExamAsset(q.audio, mediaMap, mode, localOk),
       options,

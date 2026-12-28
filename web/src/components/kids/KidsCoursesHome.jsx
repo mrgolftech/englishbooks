@@ -123,16 +123,16 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
         </div>
 
         <nav className="kids-top-shortcuts" aria-label="快捷入口">
-          {TOP_SHORTCUTS.map(({ to, label, kind, bg, lip }) => (
+          {TOP_SHORTCUTS.map(({ to, label, kind, bg }) => (
             <Link key={to} to={to} className="kids-shortcut-item">
-              <span className="kids-shortcut-ico" style={{ background: bg, boxShadow: `0 3px 0 ${lip}, 0 5px 10px rgba(90, 56, 24, 0.14)` }}>
+              <span className="kids-shortcut-ico" style={{ background: bg }}>
                 <KidsShortcutArt kind={kind} />
               </span>
               <span>{label}</span>
             </Link>
           ))}
           <button type="button" className="kids-shortcut-item" onClick={() => setSearchOpen(true)}>
-            <span className="kids-shortcut-ico" style={{ background: 'linear-gradient(145deg,#38bdf8,#0284c7)', boxShadow: '0 3px 0 #0369a1, 0 5px 10px rgba(90, 56, 24, 0.14)' }}>
+            <span className="kids-shortcut-ico" style={{ background: 'linear-gradient(145deg,#38bdf8,#0284c7)' }}>
               <KidsShortcutArt kind="search" />
             </span>
             <span>搜索</span>
@@ -299,7 +299,7 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
                   const makeTall = (items.length === 3 && idx === 0) || (items.length === 5 && idx === 4);
                   return (
                     <Link key={c.slug} to={target} className={`kids-home-card ${makeTall ? 'tall' : ''}`}>
-                      <div className="kids-home-card-media is-contain">
+                      <div className="kids-home-card-media">
                         <CourseImg src={c.coverUrl} fallbackSrc={c.coverFallbackUrl} alt={c.title} />
                       </div>
                       <div className="kids-home-card-foot">

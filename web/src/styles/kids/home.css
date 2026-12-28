@@ -114,7 +114,8 @@
   display: grid;
   place-items: center;
   color: #fff;
-  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  border: none;
+  box-shadow: 0 3px 8px rgba(90, 56, 24, 0.14);
 }
 
 .kids-gallery {
@@ -394,10 +395,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.kids-home-card-media.is-contain img {
-  object-fit: contain;
+  object-position: center center;
 }
 
 .kids-home-card-media.is-top-align img {
@@ -692,7 +690,7 @@
   .kids-shortcut-ico { width: 30px; height: 30px; border-radius: 9px; }
   .kids-shortcut-item { min-width: 48px; gap: 3px; font-size: 10.5px; }
   .kids-profile-col { flex-basis: 214px; gap: 8px; }
-  .kids-home-grid { grid-auto-columns: 184px; gap: 8px; }
+  .kids-home-grid { grid-auto-columns: 142px; gap: 8px; }
   .kids-home-card-title { font-size: 11px; }
   .kids-ring-wrap { width: 54px; height: 54px; }
   .kids-ring-center strong { font-size: 15px; }

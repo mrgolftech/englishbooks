@@ -132,6 +132,13 @@ function checkCssFile(file) {
     if (timeMatches.length > 1) {
       report(file, 1, 'vinyl-no-duplicate-time-rule', 'vinyl.css 禁止重复定义 .kids-vid-cinema .ncm-time（易导致浅底白字不可读）。');
     }
+    const vidCinema = text.match(/(?:^|\n)\.kids-vid-cinema\s*\{([^}]*)\}/);
+    if (!vidCinema || !/background\s*:\s*#000(000)?\b/i.test(vidCinema[1])) {
+      report(file, 1, 'video-black-bg', '.kids-vid-cinema 视频播放背景必须为纯黑 #000000，符合观影习惯。');
+    }
+    if (/\.kids-vid-bg\b/.test(text)) {
+      report(file, 1, 'video-black-bg', 'vinyl.css 禁止保留浅色模糊视频底图 .kids-vid-bg，视频舞台统一纯黑 #000000。');
+    }
   }
 
   if (rel === 'web/src/styles/kids/exam.css') {
@@ -139,6 +146,9 @@ function checkCssFile(file) {
     const footM = text.match(/(?:^|\n)\.kids-ex-foot\s*\{([^}]*)\}/);
     if ((topM && !/position\s*:\s*absolute/.test(topM[1])) || (footM && !/position\s*:\s*absolute/.test(footM[1]))) {
       report(file, 1, 'stage-floating-chrome', '练习页顶栏/底栏必须 position: absolute 悬浮不占内容高度，与绘本阅读页保持全屏一致。');
+    }
+    if (!/\.cl-exam-html\s+audio\s*\{[^}]*display\s*:\s*none/i.test(text)) {
+      report(file, 1, 'exam-no-native-audio', 'exam.css 必须保留 .cl-exam-html audio { display: none !important; } 兜底隐藏原生音频条。');
     }
   }
 
@@ -159,6 +169,12 @@ function checkCssFile(file) {
     if (lessonCardMatch && (!/overflow\s*:\s*hidden/.test(lessonCardMatch[1]) || !/min-width\s*:\s*0/.test(lessonCardMatch[1]))) {
       report(file, 1, 'lesson-card-overflow-lock', '.kids-lesson-card 必须声明 min-width: 0 与 overflow: hidden，防止长标题或大图撑宽卡片裁切封面。');
     }
+    for (const sel of ['\\.kids-hero-book-cover\\s+img', '\\.kids-book-cover-box\\s+img', '\\.kids-lesson-cover-wrap\\s+img']) {
+      const m = text.match(new RegExp(`(?:^|\\n)${sel}\\s*\\{([^}]*)\\}`));
+      if (!m || !/object-fit\s*:\s*cover/.test(m[1])) {
+        report(file, 1, 'uniform-cover-fit', `${sel.replace(/\\/g, '')} 必须声明 object-fit: cover 保持全分类封面尺寸一致且无比例拉伸。`);
+      }
+    }
   }
 
   if (rel === 'web/src/styles/base.css' && !/\.cl-word-btn\s*\{/.test(text)) {
@@ -173,6 +189,16 @@ function checkCssFile(file) {
     const scIcoMatch = text.match(/(?:^|\n)\.kids-shortcut-ico\s*\{([^}]*)\}/);
     if (scIcoMatch && !/flex\s*:\s*0\s+0\s+auto|flex-shrink\s*:\s*0/.test(scIcoMatch[1])) {
       report(file, 1, 'shortcut-ico-no-shrink', '.kids-shortcut-ico 必须声明 flex-shrink: 0 / aspect-ratio: 1 / 1，防止顶栏图标被挤压拉伸变形。');
+    }
+    if (scIcoMatch && !/border\s*:\s*none/.test(scIcoMatch[1])) {
+      report(file, 1, 'home-shortcut-flat', '.kids-shortcut-ico 必须扁平无厚白内边（border: none），与产品 Logo 风格保持一致。');
+    }
+    const homeCardImg = text.match(/(?:^|\n)\.kids-home-card-media\s+img\s*\{([^}]*)\}/);
+    if (!homeCardImg || !/object-fit\s*:\s*cover/.test(homeCardImg[1])) {
+      report(file, 1, 'uniform-cover-fit', '.kids-home-card-media img 必须声明 object-fit: cover 统一铺满无拉伸。');
+    }
+    if (/\.is-contain\b/.test(text)) {
+      report(file, 1, 'uniform-cover-fit', 'home.css 禁止保留 .is-contain，所有课程封面统一使用 object-fit: cover。');
     }
   }
 }
@@ -203,6 +229,20 @@ function checkJsFile(file) {
   }
   if (rel === 'web/src/components/kids/KidsVideoStage.jsx' && /\b(ncm-mode-bar|ncm-mode-chip)\b/.test(text)) {
     report(file, 1, 'unified-stage-nav', '快乐听顶栏必须统一使用 kids-mode-group / kids-mode-tile 导航栏，禁止退回 ncm-mode-bar。');
+  }
+  if (/web\/src\/components\/kids\/(KidsVideoStage|KidsVideoSettingsModal)\.jsx$/.test(rel) && /全屏播放|toggleFullscreen/.test(text)) {
+    report(file, 1, 'video-no-fullscreen-btn', '视频播放页与设置弹窗禁止再出现「全屏」按钮/开关（App 已全屏展示）。');
+  }
+  if (rel === 'web/src/components/kids/KidsCoursesHome.jsx') {
+    if (/boxShadow\s*:[^}]*0\s+3px\s+0/.test(text)) {
+      report(file, 1, 'home-shortcut-flat', 'KidsCoursesHome 顶栏快捷按钮须保持扁平风格，禁止使用 0 3px 0 厚底立体阴影。');
+    }
+    if (/\bis-contain\b/.test(text)) {
+      report(file, 1, 'uniform-cover-fit', 'KidsCoursesHome 禁止给封面加 is-contain，统一使用 object-fit: cover。');
+    }
+  }
+  if (rel === 'web/src/components/kids/KidsCourseBook.jsx' && /\b(hasIdenticalCovers|kids-lesson-badge-cover)\b/.test(text)) {
+    report(file, 1, 'real-lesson-covers', 'KidsCourseBook 必须直接渲染真实封面图片（禁止退回伪文字卡片 hasIdenticalCovers）。');
   }
   if (/web\/src\/components\/kids\/(KidsCourseReader|KidsIntensiveReader)\.jsx$/.test(rel) && /\bkids-zh-btn\b/.test(text)) {
     report(file, 1, 'reader-hint-minimal', '绘本阅读页右下提示框不得重复放置 A/中 语言切换按钮（统一在设置中切换），收起仅保留单箭头 ▼。');
@@ -279,6 +319,18 @@ const jsFiles = walk(webSrc, /\.(js|jsx|ts|tsx)$/);
 
 cssFiles.forEach(checkCssFile);
 jsFiles.forEach(checkJsFile);
+
+const examSanitizerPath = path.join(root, 'server', 'src', 'utils', 'examSanitizer.ts');
+if (fs.existsSync(examSanitizerPath)) {
+  const sanText = fs.readFileSync(examSanitizerPath, 'utf8');
+  const allowedMatch = sanText.match(/ALLOWED_TAGS\s*=\s*new Set\(\[([\s\S]*?)\]\)/);
+  if (allowedMatch && /['"]audio['"]/.test(allowedMatch[1])) {
+    report(examSanitizerPath, 1, 'exam-no-native-audio', 'examSanitizer.ts 的 ALLOWED_TAGS 禁止包含 audio（防止测验出现原生浏览器播放器进度条）。');
+  }
+  if (/<audio\s+controls/i.test(sanText)) {
+    report(examSanitizerPath, 1, 'exam-no-native-audio', 'examSanitizer.ts 禁止输出 <audio controls>，须转换为 .cl-exam-audio-chip 小喇叭按钮。');
+  }
+}
 
 if (violations.length > 0) {
   console.error(`\n[lint:ui] FAILED with ${violations.length} UI guardrail violation(s):\n`);

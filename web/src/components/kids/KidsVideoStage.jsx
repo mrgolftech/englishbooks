@@ -60,7 +60,6 @@ export default function KidsVideoStage({
   const [sleepRemainSec, setSleepRemainSec] = useState(0);
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [rate, setRate] = useState(1);
   const [captionMode, setCaptionMode] = useState('bilingual');
   const [curTime, setCurTime] = useState(0);
@@ -84,27 +83,6 @@ export default function KidsVideoStage({
   useEffect(() => {
     setAudioOnly(resolvedAudioOnly);
   }, [resolvedAudioOnly, lesson.lessonId]);
-
-  useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', onFs);
-    return () => document.removeEventListener('fullscreenchange', onFs);
-  }, []);
-
-  const toggleFullscreen = useCallback(() => {
-    const el = shellRef.current;
-    if (!el) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.().catch(() => {});
-      setIsFullscreen(false);
-    } else if (el.requestFullscreen) {
-      el.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => {
-        setIsFullscreen((v) => !v);
-      });
-    } else {
-      setIsFullscreen((v) => !v);
-    }
-  }, []);
 
   useEffect(() => {
     const primary = audioOnly
@@ -283,15 +261,6 @@ export default function KidsVideoStage({
       >
         <KidsStageIcon kind="settings" size={18} />
         <span>设置</span>
-      </button>
-      <button
-        type="button"
-        className={`kids-float-tile ${isFullscreen ? 'active' : ''}`}
-        onClick={toggleFullscreen}
-        aria-label={isFullscreen ? '退出全屏' : '全屏播放'}
-      >
-        <KidsStageIcon kind={isFullscreen ? 'fullscreen-exit' : 'fullscreen'} size={18} />
-        <span>{isFullscreen ? '退出' : '全屏'}</span>
       </button>
     </>
   );
@@ -474,11 +443,6 @@ export default function KidsVideoStage({
 
   return (
     <div ref={shellRef} className={`kids-root kids-sp-shell kids-vid-cinema ${controlsVisible ? '' : 'controls-hidden'}`}>
-      {(lesson.snapshot?.url || lesson.snapshot?.fallbackUrl || book.coverUrl) && (
-        <div className="kids-vid-bg" aria-hidden="true">
-          <img src={lesson.snapshot?.url || lesson.snapshot?.fallbackUrl || book.coverUrl} alt="" referrerPolicy="no-referrer" />
-        </div>
-      )}
       {toastMsg && <div className="kids-reader-toast" role="status">{toastMsg}</div>}
       <KidsStageTopBar
         className="ncm-top"
@@ -553,12 +517,10 @@ export default function KidsVideoStage({
         sleepMins={sleepMins}
         captionMode={captionMode}
         hasCaptions={hasCaptions}
-        isFullscreen={isFullscreen}
         onChangeRate={(r) => { setRate(r); showToast(`语速已调至 ${r}×`); }}
         onToggleLoop={toggleLoop}
         onChangeSleep={(m) => { setSleepMins(m); showToast(m > 0 ? `将在 ${m} 分钟后暂停` : '已取消定时关闭'); }}
         onChangeCaption={setCaptionMode}
-        onToggleFullscreen={toggleFullscreen}
         onClose={() => setSettingsOpen(false)}
       />
     </div>

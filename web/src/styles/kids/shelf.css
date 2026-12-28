@@ -275,7 +275,8 @@
 .kids-hero-book-cover img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: center center;
 }
 
 .kids-hero-title-row {
@@ -456,7 +457,8 @@
 .kids-book-cover-box img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: center center;
 }
 
 .kids-corner-tag {
@@ -721,21 +723,18 @@
   width: 100%;
   border-radius: 14px;
   overflow: hidden;
-  background: #fff9f0;
+  background: #faf6ef;
   border: 1px solid #f1e4d3;
-  padding: 5px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  padding: 0;
+  display: block;
 }
 
 .kids-lesson-cover-wrap img {
-  max-width: 100%;
-  max-height: 100%;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  border-radius: 10px;
+  object-fit: cover;
+  object-position: center center;
+  display: block;
 }
 
 .kids-lesson-title {
@@ -823,17 +822,18 @@
   }
   .kids-shelf-nav { padding-bottom: 18px; }
   .kids-shelf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .kids-shelf-hero-grid { gap: 12px; align-content: center; height: 100%; min-height: 0; }
-  .kids-hero-book-card { padding: 12px 13px; gap: 11px; align-items: center; }
-  .kids-hero-book-cover { flex: 0 0 104px; width: 104px; height: 104px; align-self: center; }
-  .kids-hero-book-info { gap: 7px; justify-content: center; min-width: 0; }
+  .kids-shelf-hero-grid { gap: 12px; align-items: stretch; height: 100%; min-height: 0; }
+  .kids-hero-book-card { padding: 12px; gap: 12px; flex-direction: row; align-items: center; height: 100%; }
+  .kids-hero-book-cover { flex: 0 0 138px; width: 138px; height: 138px; align-self: center; aspect-ratio: 1 / 1; }
+  .kids-hero-book-info { flex: 1 1 0; gap: 7px; justify-content: center; min-width: 0; }
+  .kids-hero-desc { font-size: 11.5px; line-height: 1.45; -webkit-line-clamp: 3; }
   .kids-hero-book-title { font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kids-hero-level-chip { font-size: 10.5px; padding: 2px 6px; }
   .kids-hero-tags { flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .kids-hero-tag { font-size: 10.5px; padding: 2px 6px; }
-  .kids-hero-desc { font-size: 11.5px; line-height: 1.48; -webkit-line-clamp: 3; }
-  .kids-hero-cta { min-height: 38px; padding: 0 14px; font-size: 12.5px; }
-  .kids-lesson-card { flex-basis: 238px; height: 100%; }
+  .kids-hero-cta { min-height: 36px; padding: 0 14px; font-size: 12.5px; }
+  .kids-lesson-card { flex-basis: 222px; height: 100%; }
+  .kids-act-btn { font-size: 11.5px; padding: 0 5px; gap: 3px; }
 }
 
 @media (min-width: 960px) and (min-height: 580px) {

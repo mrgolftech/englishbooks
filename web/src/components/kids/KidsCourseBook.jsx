@@ -38,19 +38,6 @@ export default function KidsCourseBook({
     ? (lessons.some((l) => l.lessonId === book.resumeLessonId && l.hasVideo) ? book.resumeLessonId : firstVideoLesson.lessonId)
     : '';
   const totalCount = visibleLessons.length || lessons.length || book.lessonCount || 1;
-  const hasIdenticalCovers = useMemo(() => {
-    if (lessons.length < 3) return false;
-    const uniq = new Set(lessons.slice(0, 12).map((l) => l.snapshotUrl).filter(Boolean));
-    return uniq.size <= 1;
-  }, [lessons]);
-  const coverPalette = [
-    ['#fff3e6', '#ffdfb8', '#c24f16'],
-    ['#e8f6ff', '#c9e8ff', '#0369a1'],
-    ['#ecfdf3', '#c7f5dc', '#15803d'],
-    ['#f5efff', '#e1d1ff', '#6d28d9'],
-    ['#fff0f5', '#ffd4e3', '#be185d'],
-    ['#fffbe6', '#ffeda6', '#a16207'],
-  ];
 
   return (
     <div className="kids-book-page">
@@ -200,22 +187,7 @@ export default function KidsCourseBook({
                 </div>
               </div>
               <Link to={primaryTo} className="kids-lesson-cover-wrap">
-                {hasIdenticalCovers ? (
-                  (() => {
-                    const cleanT = cleanLessonTitle(l.title);
-                    const words = cleanT.split(/\s+/).filter(Boolean);
-                    const keyword = (words.find((w) => w.length >= 3 && !/^abc$/i.test(w)) || words[0] || `#${idx + 1}`).slice(0, 10);
-                    const [bg1, bg2, fg] = coverPalette[idx % coverPalette.length];
-                    return (
-                      <div className="kids-lesson-badge-cover" style={{ background: `linear-gradient(145deg, ${bg1} 0%, ${bg2} 100%)`, color: fg }}>
-                        <span className="kids-lesson-big-glyph" style={{ fontSize: 34 }}>{keyword}</span>
-                        <span className="kids-lesson-badge-sub">{book.title.replace(/!.*$/, '')} · {String(idx + 1).padStart(2, '0')}</span>
-                      </div>
-                    );
-                  })()
-                ) : (
-                  <CourseImg src={l.snapshotUrl} fallbackSrc={l.snapshotFallbackUrl} alt={cleanLessonTitle(l.title)} />
-                )}
+                <CourseImg src={l.snapshotUrl} fallbackSrc={l.snapshotFallbackUrl} alt={cleanLessonTitle(l.title)} />
               </Link>
               <h2 className="kids-lesson-title" title={cleanLessonTitle(l.title)}>
                 {cleanLessonTitle(l.title)}
