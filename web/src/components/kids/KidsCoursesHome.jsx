@@ -95,7 +95,15 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
         </nav>
       </header>
 
-      <main className="kids-gallery" aria-label="横向学习画廊">
+      <main
+        className="kids-gallery"
+        aria-label="横向学习画廊"
+        onWheel={(e) => {
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            e.currentTarget.scrollLeft += e.deltaY;
+          }
+        }}
+      >
         <aside className="kids-profile-col">
           <div className="kids-profile-card">
             <div className="kids-profile-head">

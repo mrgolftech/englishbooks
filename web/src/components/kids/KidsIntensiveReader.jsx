@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { mediaUrl } from '../../api/client';
 import { loadKidsReaderPrefs, saveKidsReaderPrefs } from '../../lib/kidsReaderPrefs';
 import { registerNativeBackHandler } from '../../lib/native';
-import { markShelfPendingRestore } from '../../utils/shelfPosition';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -205,7 +204,7 @@ export default function KidsIntensiveReader({
       </div>
 
       <div className="kids-corner-tl" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
-        <Link to={backTarget} onClick={markShelfPendingRestore} className="kids-float-circle" aria-label="返回书架">
+        <Link to={backTarget} className="kids-float-circle" aria-label="返回书架">
           <ArrowLeftIcon size={22} />
         </Link>
         <div className="kids-mode-group">

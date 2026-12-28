@@ -1,32 +1,27 @@
 import { useEffect, useState } from 'react';
-import { getKidsUiOverride, isNativeApp, subscribeKidsUiOverride } from '../lib/native';
+import { isNativeApp } from '../lib/native';
 
 function readViewport() {
   const width = typeof window !== 'undefined' ? window.innerWidth : 1440;
   const height = typeof window !== 'undefined' ? window.innerHeight : 900;
   const shortSide = Math.min(width, height);
+  const isPortrait = height > width;
   const isPhone = width < 768 || shortSide < 540;
-  const device = isPhone ? 'phone' : width < 1200 ? 'tablet' : 'desktop';
-  const isLandscape = width > height;
+  const isPad = !isPhone && width < 1360;
+  const isDesktop = width >= 1360;
   const nativeApp = isNativeApp();
-  const uiOverride = getKidsUiOverride();
-  const autoKidsLandscape = nativeApp || (isLandscape && (isPhone || device === 'tablet' || (shortSide <= 860 && width <= 1280)));
-  const isKidsLandscape =
-    uiOverride === 'kids' ? true : uiOverride === 'standard' ? false : autoKidsLandscape;
 
   return {
     width,
     height,
     shortSide,
-    device,
+    isPortrait,
+    isLandscape: !isPortrait,
     isPhone,
-    isTablet: device === 'tablet',
-    isDesktop: device === 'desktop',
-    isLandscape,
-    isPhoneLandscape: isPhone && isLandscape,
+    isPad,
+    isTablet: isPad,
+    isDesktop,
     isNativeApp: nativeApp,
-    uiOverride,
-    isKidsLandscape,
   };
 }
 
@@ -37,11 +32,9 @@ export function useViewport() {
     const onResize = () => setVp(readViewport());
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
-    const unsub = subscribeKidsUiOverride(onResize);
     return () => {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
-      unsub();
     };
   }, []);
 

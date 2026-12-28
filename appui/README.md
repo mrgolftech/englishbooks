@@ -8,8 +8,9 @@
 
 | 文件 / 目录 | 内容说明 |
 |---|---|
+| [UI_DESIGN_SYSTEM_V2.md](UI_DESIGN_SYSTEM_V2.md) | **UI 整体设计规范 v2.0（现行真源）**：单主端横屏产品架构（手机横屏 + Pad 4:3/16:10 + PC 宽屏统一 UI + 独立 `/admin` 后台）、暖纸白单源 Token、统一 `10px` 轻圆角体系、4 档响应式断点矩阵、对照参考图纠偏与模块化 CSS 分层规范。 |
 | [APP_ARCHITECTURE_AND_SHELL_SPEC.md](APP_ARCHITECTURE_AND_SHELL_SPEC.md) | **套壳技术选型与原生防露馅规范**：基于同工作区 `english`（EchoClip）真机打磨的极简 Kotlin WebView 壳方案（~0.7–0.9 MB、`sensorLandscape` 原生锁横屏、Android 15 挖孔适配、四层零闪烁启动屏、弹窗零域名暴露、本地 `127.0.0.1` 回环 206 离线媒体、`WebAssetCache`、VPN 断网判定与 GitHub Actions 零 SDK 云端构建）。 |
-| [DESIGN_GUIDELINES_AND_CONSTRAINTS.md](DESIGN_GUIDELINES_AND_CONSTRAINTS.md) | **横版 App UI 设计准则与约束**：独立品牌与暖黄/浅蓝白双场景色板、儿童触控人机规范、手机横屏（`844×390`）与 Pad 横屏（`1024×768+`）自适应梯度、5 大核心页面布局规范、数据边界与验收红线。 |
+| [DESIGN_GUIDELINES_AND_CONSTRAINTS.md](DESIGN_GUIDELINES_AND_CONSTRAINTS.md) | **历史参考基准（v1.0）**：早期双轨并行阶段设计准则，保留归档以备溯源。 |
 | `references/` | **13 张横版参考交互截图**（按业务流程编号归档，仅作交互布局与视觉节奏参考，严禁直接复用第三方品牌、商标与版权 IP 图）。 |
 
 ---
@@ -34,11 +35,10 @@
 
 ---
 
-## 3. 分阶段实施路线（Phase L1–L4）
+## 3. 分阶段实施路线与当前状态
 
-| 阶段 | 交付目标 | 验收重点 |
+| 阶段 | 交付目标 | 状态与验收结果 |
 |---|---|---|
-| **Phase L1** | 横版布局壳（`KidsLandscapeShell`）+ 童趣首页 + 分类书架（含搜索弹窗）+ Unit 切换与横向课时大卡 | 手机横屏 `844×390`、Pad `1024×768`、PC `1440×900` 零退化，明暗双主题 |
-| **Phase L2** | 全屏沉浸式横屏绘本点读器（四角悬浮栏 + 设置弹窗 + 底部可折叠 `提示 ▲` 字幕抽屉） | 覆盖 129 册启蒙点读热区与 438 册精讲双音轨，翻页/倍速/中译持久化正常 |
-| **Phase L3** | 全书选词页 + 2×2 四选一图文练词（联动生词本与 SM-2）+ `MediaRecorder` 逐句录音对比回放 | 4,911 词典干扰项无重复，错词重练与生词收藏闭环，录音回放流畅 |
-| **Phase L4** | `android/` 极简 Kotlin 横屏 WebView 壳 + `LittleReadNative` Bridge + `WebAssetCache` + `LocalMediaServer` + GitHub Actions 云端 APK 构建 | 真机验证全部防露馅与离线铁律（锁横屏、挖孔、启动屏、弹窗零域名、VPN 断网零白屏） |
+| **Phase L1–L3** | 横版布局壳、童趣首页、分类书架、全屏搜索、课时大卡、全屏沉浸点读器、暖纸白黑胶熏听、配音/测验/选词练词与双栏子页 | **已完成**（全量自动化 + 真机/浏览器验收通过） |
+| **Phase L4** | `android/` 极简 Kotlin 横屏 WebView 壳 + `LittleReadNative` Bridge + `WebAssetCache` + Release 签名 GitHub Actions 云构建 | **已完成**（`app-v0.6.5` Release APK 覆盖升级与热更验证通过） |
+| **v2.0 架构减负** | 按 [UI_DESIGN_SYSTEM_V2.md](UI_DESIGN_SYSTEM_V2.md) 收口为「唯一横屏主端 + 独立 `/admin`」，清理 22 个旧双轨文件、拆分 CSS 模块化分层并优化 Pad 4:3 / PC 宽屏适配 | **已完成**（主 CSS 瘦身 26%，核心页面 JS 瘦身 37%–51%，`verify:all` 0 警告） |

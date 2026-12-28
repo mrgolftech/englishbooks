@@ -1,5 +1,3 @@
-const UI_MODE_KEY = 'lr_ui_mode';
-const UI_MODE_EVENT = 'lr-ui-mode-change';
 const backHandlers = [];
 
 export function isNativeApp() {
@@ -80,40 +78,4 @@ export function speakNative(text, rate = 1.0) {
     // ignore bridge error
   }
   return false;
-}
-
-export function getKidsUiOverride() {
-  if (typeof window === 'undefined') return 'auto';
-  try {
-    const raw = localStorage.getItem(UI_MODE_KEY);
-    if (raw === 'kids' || raw === 'standard' || raw === 'auto') return raw;
-  } catch {
-    // ignore storage error
-  }
-  return 'auto';
-}
-
-export function setKidsUiOverride(mode) {
-  const next = mode === 'kids' || mode === 'standard' ? mode : 'auto';
-  try {
-    if (next === 'auto') localStorage.removeItem(UI_MODE_KEY);
-    else localStorage.setItem(UI_MODE_KEY, next);
-  } catch {
-    // ignore storage error
-  }
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(UI_MODE_EVENT, { detail: next }));
-  }
-  return next;
-}
-
-export function subscribeKidsUiOverride(cb) {
-  if (typeof window === 'undefined') return () => {};
-  const handler = () => cb(getKidsUiOverride());
-  window.addEventListener(UI_MODE_EVENT, handler);
-  window.addEventListener('storage', handler);
-  return () => {
-    window.removeEventListener(UI_MODE_EVENT, handler);
-    window.removeEventListener('storage', handler);
-  };
 }

@@ -108,7 +108,15 @@ export default function KidsCourseBook({
         </div>
       )}
 
-      <main className="kids-lesson-strip" aria-label="课时横向卡片列表">
+      <main
+        className="kids-lesson-strip"
+        aria-label="课时横向卡片列表"
+        onWheel={(e) => {
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            e.currentTarget.scrollLeft += e.deltaY;
+          }
+        }}
+      >
         {visibleLessons.map((l, idx) => {
           const base = `/courses/${book.mediaId}/lessons/${l.lessonId}`;
           const actions = [];

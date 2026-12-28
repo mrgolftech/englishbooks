@@ -4,6 +4,7 @@ import AdminCoursesPanel from '../components/admin/AdminCoursesPanel';
 import AdminInvitesPanel from '../components/admin/AdminInvitesPanel';
 import { CreateUserModal, EditUserModal, ResetPasswordModal, UserDevicesModal } from '../components/admin/AdminModals';
 import { useViewport } from '../hooks/useViewport';
+import '../styles/admin.css';
 
 const ACTION_LABELS = {
   create_user: '后台建号',
@@ -29,7 +30,8 @@ function UserActions({ user, onEdit, onDevices, onReset, onToggle }) {
 }
 
 export default function Admin() {
-  const { isPhone, isKidsLandscape } = useViewport();
+  const { isDesktop } = useViewport();
+  const isCompactAdmin = !isDesktop;
   const [tab, setTab] = useState('users');
   const [overview, setOverview] = useState(null);
   const [users, setUsers] = useState([]);
@@ -170,8 +172,8 @@ export default function Admin() {
   };
 
   return (
-    <div className={isKidsLandscape ? 'kids-admin-fit' : 'page-wrap'}>
-      {isKidsLandscape ? (
+    <div className={isCompactAdmin ? 'kids-admin-fit' : 'page-wrap'}>
+      {isCompactAdmin ? (
         <aside className="kids-admin-side" aria-label="后台导航">
           <div className="kids-admin-mini-kpis">
             <div className="kids-admin-mini-kpi"><span>账号</span><strong>{overview?.totalUsers ?? '-'}</strong></div>
@@ -214,20 +216,20 @@ export default function Admin() {
           </div>
         </>
       )}
-      <div className={isKidsLandscape ? 'kids-admin-panel' : undefined} style={!isKidsLandscape ? { display: 'contents' } : undefined}>
-      {isKidsLandscape && feedback.text && <div className={feedback.type === 'ok' ? 'banner-ok' : 'banner-err'}>{feedback.text}</div>}
+      <div className={isCompactAdmin ? 'kids-admin-panel' : undefined} style={!isCompactAdmin ? { display: 'contents' } : undefined}>
+      {isCompactAdmin && feedback.text && <div className={feedback.type === 'ok' ? 'banner-ok' : 'banner-err'}>{feedback.text}</div>}
       {tab === 'users' && (
-        <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: isKidsLandscape ? 8 : 14 }}>
+        <section className="panel-card" style={{ display: 'flex', flexDirection: 'column', gap: isCompactAdmin ? 8 : 14 }}>
           <div className="filter-bar">
-            <input type="search" placeholder="按用户名、昵称、邮箱或 IP 搜索..." value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 200px', minHeight: isKidsLandscape ? 34 : 40, padding: '0 11px', borderRadius: 10, border: '1px solid var(--border-strong)', background: 'var(--bg-page)', fontSize: isKidsLandscape ? 12.5 : 13.5 }} />
+            <input type="search" placeholder="按用户名、昵称、邮箱或 IP 搜索..." value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 200px', minHeight: isCompactAdmin ? 34 : 40, padding: '0 11px', borderRadius: 10, border: '1px solid var(--border-strong)', background: 'var(--bg-page)', fontSize: isCompactAdmin ? 12.5 : 13.5 }} />
             <div className="status-pills">
               {[['all', '全部'], ['active', '启用中'], ['disabled', '已停用']].map(([v, l]) => (
                 <button key={v} type="button" className={`status-btn ${statusFilter === v ? 'active' : ''}`} onClick={() => setStatusFilter(v)}>{l}</button>
               ))}
             </div>
           </div>
-          {isPhone || isKidsLandscape ? (
-            <div className={isKidsLandscape ? 'kids-admin-user-grid' : 'admin-mobile-cards'}>
+          {isCompactAdmin ? (
+            <div className="kids-admin-user-grid">
               {users.map((u) => (
                 <div key={u.id} className="admin-user-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

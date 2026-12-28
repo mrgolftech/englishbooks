@@ -21,8 +21,9 @@
         ▼
   同机 Docker 容器：englishbooks
   - 镜像：ghcr.io/mrgolftech/englishbooks:<version>（linux/amd64，约 28 MiB 常驻内存）
-  - 挂载卷：/root/englishbooks/data  -> /app/data      (RW，SQLite WAL 数据库)
-  - 挂载卷：/root/englishbooks/media -> /app/media:ro  (RO，10,135 个静态媒体文件，约 1.53 GB)
+  - 挂载卷：/root/englishbooks/data  -> /app/data      (RW，含 `englishbooks.db` + `courses.db` 75 MB)
+  - 挂载卷：/root/englishbooks/media -> /app/media:ro  (RO，10,298 个静态媒体文件，约 1.53 GB)
+  - 课程媒体模式：`COURSE_MEDIA_MODE=cdn`（线上直连 CDN，支持 `/admin` 实时切换与探活）
 ```
 
 代码与镜像发布链路：
@@ -158,6 +159,10 @@ curl -sS -I -H "Range: bytes=0-1023" http://127.0.0.1:4100/media/animation-audio
 ### 场景 C：更新绘本内容/时间轴数据库
 - **严禁直接用本地 `englishbooks.db` 覆盖线上数据库**，否则会丢失线上真实用户的账号、阅读进度、收藏与生词本。
 - 正确做法：先在 `yt` 做在线热备，再通过增量 SQL 脚本仅更新内容表（`series` / `books` / `book_pages` / `book_anim_captions` / `dict_entries` / `dict_context_patches`），保持用户业务表（`users` / `devices` / `reading_progress` / `favorites` / `vocab_*`）原封不动。
+
+### 场景 D：Android Release 签名 APK 构建与 Web 热更新
+- **纯前端/Web 更新（推荐）**：按场景 A 升级 Docker 服务后，服务端会自动生成新的 `/app-shell-manifest.json` 清单；手机端已安装的「趣听绘本」App 重启后通过 `WebAssetCache` 自动拉取最新静态资源，**无需重新安装 APK**。
+- **原生壳变更（`android/` 目录）**：推送 `app-vX.Y.Z` 标签触发 `.github/workflows/build-android-apk.yml`，CI 自动读取 GitHub Actions 加密 Secrets 中的持久化 Release Keystore 完成正式签名构建与 Release 发布；新旧 Release 包证书一致，手机直接覆盖安装且**免重新登录**。
 
 ---
 

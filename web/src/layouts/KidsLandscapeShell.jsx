@@ -1,14 +1,14 @@
+import { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeftIcon } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
+import { useViewport } from '../hooks/useViewport';
 
 const SUBPAGE_TITLES = {
-  '/books': '动画精讲',
   '/favorites': '我的收藏',
   '/notebooks': '生词本',
   '/review': '智能复习',
   '/stats': '学习统计',
-  '/me': '个人中心',
   '/settings': '个人设置与设备',
   '/admin': '管理后台',
 };
@@ -19,10 +19,20 @@ function isFullBleedKidsRoute(pathname) {
 
 export default function KidsLandscapeShell() {
   const { user, evictionNotice, dismissEvictionNotice } = useAuth();
+  const { isPortrait, width, isNativeApp } = useViewport();
+  const [portraitDismissed, setPortraitDismissed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const fullBleed = isFullBleedKidsRoute(location.pathname);
   const title = SUBPAGE_TITLES[location.pathname] || '趣听绘本';
+  const showPortraitHint = !isNativeApp && isPortrait && width < 700 && !portraitDismissed;
+
+  const portraitBanner = showPortraitHint ? (
+    <div className="kids-portrait-banner" role="status">
+      <span>横屏使用绘本点读与熏听体验更佳，建议旋转手机横屏浏览</span>
+      <button type="button" onClick={() => setPortraitDismissed(true)}>知道了</button>
+    </div>
+  ) : null;
 
   if (fullBleed) {
     return (
@@ -51,6 +61,7 @@ export default function KidsLandscapeShell() {
           </div>
         )}
         <Outlet />
+        {portraitBanner}
       </div>
     );
   }
@@ -89,6 +100,7 @@ export default function KidsLandscapeShell() {
         )}
         <Outlet />
       </main>
+      {portraitBanner}
     </div>
   );
 }

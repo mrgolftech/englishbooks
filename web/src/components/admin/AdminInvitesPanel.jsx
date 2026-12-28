@@ -9,7 +9,8 @@ const STATUS_META = {
 };
 
 export default function AdminInvitesPanel({ invites, onCreate, onRevoke, onCopy }) {
-  const { isKidsLandscape } = useViewport();
+  const { isDesktop } = useViewport();
+  const isCompactAdmin = !isDesktop;
   const [note, setNote] = useState('');
   const [maxUses, setMaxUses] = useState('1');
   const [expiresInDays, setExpiresInDays] = useState('7');
@@ -57,7 +58,7 @@ export default function AdminInvitesPanel({ invites, onCreate, onRevoke, onCopy 
         </button>
       </form>
 
-      {isKidsLandscape ? (
+      {isCompactAdmin ? (
         invites.length === 0 ? (
           <div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: 18, fontSize: 13 }}>
             暂无邀请码，点击上方按钮即可生成

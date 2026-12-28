@@ -1,8 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/tokens.css';
-import './styles/pages.css';
-import './styles/kids-landscape.css';
+import './styles/base.css';
+import './styles/kids/shell.css';
+import './styles/kids/home.css';
+import './styles/kids/shelf.css';
+import './styles/kids/reader.css';
+import './styles/kids/stages.css';
+import './styles/kids/subpages.css';
 import { initNativeEnvironment } from './lib/native';
 import App from './App.jsx';
 

@@ -1,62 +1,28 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiFetch } from '../api/client';
-import BookCard from '../components/BookCard';
-import { useViewport } from '../hooks/useViewport';
-import { consumeShelfPosition, saveShelfPosition } from '../utils/shelfPosition';
+import { apiFetch, mediaUrl } from '../api/client';
+import CourseImg from '../components/CourseImg';
+import { HeartIcon } from '../components/Icons';
 
 export default function Favorites() {
-  const { isKidsLandscape } = useViewport();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-
-  const handleBeforeOpenBook = useCallback((book) => {
-    saveShelfPosition({
-      pathname: '/favorites',
-      search: '',
-      scrollY: window.scrollY,
-      bookId: book?.id || '',
-    });
-  }, []);
 
   useEffect(() => {
     let active = true;
     apiFetch('/api/user/favorites')
       .then((res) => {
-        if (!active) return;
-        setItems(
-          (res.items || []).map((r) => ({
-            ...r,
-            isFavorite: true,
-            progress: r.lastPage || r.completed ? { lastPage: r.lastPage, completed: r.completed } : null,
-          }))
-        );
+        if (active) setItems(res.items || []);
       })
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    if (loading) return;
-    const saved = consumeShelfPosition('/favorites', '');
-    if (!saved) return;
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => {
-        if (saved.scrollY > 0) window.scrollTo({ top: saved.scrollY, behavior: 'instant' });
-      });
-    });
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-    };
-  }, [loading]);
-
-  const handleToggle = async (book) => {
+  const handleRemove = async (e, book) => {
+    e.preventDefault();
+    e.stopPropagation();
     setItems((prev) => prev.filter((x) => x.id !== book.id));
     try {
       await apiFetch(`/api/user/favorites/${book.id}`, { method: 'DELETE' });
@@ -65,66 +31,53 @@ export default function Favorites() {
     }
   };
 
-  if (isKidsLandscape) {
-    return (
-      <div className="kids-subpage-fit">
-        <div className="kids-pane-head" style={{ padding: '0 2px' }}>
-          <span style={{ fontSize: 13, color: 'var(--kids-muted)', fontWeight: 700 }}>共收藏 {items.length} 册绘本，点击封面继续阅读</span>
-          <Link to="/books" className="btn-secondary btn-sm">去动画精讲</Link>
-        </div>
-        <div className="kids-pane-scroll">
-          {loading ? (
-            <div className="kids-loading-inline" role="status" aria-live="polite">
-              <span className="lr-spinner" aria-hidden="true" />
-              <span>正在加载收藏列表…</span>
-            </div>
-          ) : items.length === 0 ? (
-            <div className="shelf-empty">还没有收藏任何绘本，点击书架卡片右上角心形图标即可收藏。</div>
-          ) : (
-            <div className="books-grid">
-              {items.map((book) => (
-                <BookCard
-                  key={book.id}
-                  book={book}
-                  onToggleFavorite={handleToggle}
-                  linkState={{ backTo: '/favorites' }}
-                  onBeforeOpen={handleBeforeOpenBook}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="page-wrap">
-      <header className="page-head">
-        <div>
-          <h1>我的收藏</h1>
-          <p>共收藏 {items.length} 册绘本，点击封面即可继续阅读</p>
-        </div>
-        <Link to="/" className="btn-secondary">去书架逛逛</Link>
-      </header>
-
-      {loading ? (
-        <div className="panel-card">正在加载收藏列表...</div>
-      ) : items.length === 0 ? (
-        <div className="shelf-empty">还没有收藏任何绘本，点击书架卡片右上角心形图标即可收藏。</div>
-      ) : (
-        <div className="books-grid">
-          {items.map((book) => (
-            <BookCard
-              key={book.id}
-              book={book}
-              onToggleFavorite={handleToggle}
-              linkState={{ backTo: '/favorites' }}
-              onBeforeOpen={handleBeforeOpenBook}
-            />
-          ))}
-        </div>
-      )}
+    <div className="kids-subpage-fit">
+      <div className="kids-pane-head" style={{ padding: '0 2px' }}>
+        <span style={{ fontSize: 13, color: 'var(--kids-muted)', fontWeight: 700 }}>
+          共收藏 {items.length} 册绘本，点击封面继续阅读
+        </span>
+        <Link to="/courses?section=intensive-books" className="btn-secondary btn-sm">去动画精讲</Link>
+      </div>
+      <div className="kids-pane-scroll">
+        {loading ? (
+          <div className="kids-loading-inline" role="status" aria-live="polite">
+            <span className="lr-spinner" aria-hidden="true" />
+            <span>正在加载收藏列表…</span>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="shelf-empty">还没有收藏任何绘本，在阅读器点击右上角心形按钮即可收藏。</div>
+        ) : (
+          <div className="kids-shelf-grid">
+            {items.map((book) => (
+              <Link
+                key={book.id}
+                to={`/read/${book.id}`}
+                state={{ backTo: '/favorites' }}
+                className="kids-book-tile"
+              >
+                <div className="kids-book-cover-wrap">
+                  <CourseImg src={mediaUrl(book.coverPath)} alt={book.title} />
+                  <button
+                    type="button"
+                    className="kids-book-corner"
+                    style={{ top: 8, right: 8, bottom: 'auto', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                    onClick={(e) => handleRemove(e, book)}
+                    aria-label="取消收藏"
+                    title="取消收藏"
+                  >
+                    <HeartIcon size={12} filled />
+                  </button>
+                  <span className="kids-book-corner">
+                    {book.completed ? '已读完' : book.lastPage ? `第 ${book.lastPage} 页` : '精讲'}
+                  </span>
+                </div>
+                <div className="kids-book-tile-title">#{book.number} {book.title}</div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 # EnglishBooks 启蒙课程中心技术与页面架构方案
 
 > 版本：v1.0（Phase C1–C3 已全部开发完成并通过自动化与多端实机验收）  
+> **前端演进注记（2026-12-28）**：本文档中的后端双库架构（`englishbooks.db` + `courses.db`）、API 设计与媒体容灾方案继续有效；前端 UI 架构已于 v2.0 收口为「唯一横屏主端 + 独立 `/admin`」，并将原「精讲绘本馆」统一更名为「动画精讲」，最新前端规范请以 [UI_DESIGN_SYSTEM_V2.md](../appui/UI_DESIGN_SYSTEM_V2.md) 与 [AGENTS.md](../AGENTS.md) 为准。  
 > 适用项目：`E:\agent-space\2026-12\englishbooks`（`趣听绘本 · LittleRead`）  
 > 数据源：`F:\袋鼠培优\data-export`（方案 A1 统一书仓；本阶段首批接入 `preschool` 学龄前 129 本 / 5,297 课，底层结构原生兼容后续扩展 `curated` 2–12 岁 330 本）  
 > 关联文档：[TECHNICAL_PLAN.md](./TECHNICAL_PLAN.md) · [AGENTS.md](../AGENTS.md)

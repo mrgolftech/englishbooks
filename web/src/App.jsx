@@ -1,19 +1,16 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import AppShell from './layouts/AppShell';
+import KidsLandscapeShell from './layouts/KidsLandscapeShell';
 import { notifyNativeAppReady } from './lib/native';
 
 const Admin = lazy(() => import('./pages/Admin'));
-const Bookshelf = lazy(() => import('./pages/Bookshelf'));
 const CourseBook = lazy(() => import('./pages/CourseBook'));
-const CourseCollection = lazy(() => import('./pages/CourseCollection'));
 const CourseLesson = lazy(() => import('./pages/CourseLesson'));
 const CourseWordsTrainer = lazy(() => import('./pages/CourseWordsTrainer'));
 const Courses = lazy(() => import('./pages/Courses'));
 const Favorites = lazy(() => import('./pages/Favorites'));
 const Login = lazy(() => import('./pages/Login'));
-const Me = lazy(() => import('./pages/Me'));
 const Notebooks = lazy(() => import('./pages/Notebooks'));
 const Reader = lazy(() => import('./pages/Reader'));
 const Register = lazy(() => import('./pages/Register'));
@@ -52,6 +49,21 @@ function PublicOnly({ children }) {
   return token && user ? <Navigate to="/" replace /> : children;
 }
 
+function BooksRedirect() {
+  const [sp] = useSearchParams();
+  const series = sp.get('series');
+  const target = series
+    ? `/courses?section=intensive-books&col=${encodeURIComponent(series)}`
+    : '/courses?section=intensive-books';
+  return <Navigate to={target} replace />;
+}
+
+function CollectionRedirect() {
+  const { slug } = useParams();
+  const target = slug ? `/courses?section=all&col=${encodeURIComponent(slug)}` : '/courses';
+  return <Navigate to={target} replace />;
+}
+
 function AppRoutes() {
   return (
     <Suspense fallback={<PageLoader />}>
@@ -61,17 +73,17 @@ function AppRoutes() {
         <Route path="/read/:bookId" element={<RequireAuth><Reader /></RequireAuth>} />
         <Route path="/courses/:mediaId/words" element={<RequireAuth><CourseWordsTrainer /></RequireAuth>} />
         <Route path="/courses/:mediaId/lessons/:lessonId" element={<RequireAuth><CourseLesson /></RequireAuth>} />
-        <Route path="/" element={<RequireAuth><AppShell /></RequireAuth>}>
+        <Route path="/" element={<RequireAuth><KidsLandscapeShell /></RequireAuth>}>
           <Route index element={<Navigate to="/courses" replace />} />
           <Route path="courses" element={<Courses />} />
-          <Route path="courses/collection/:slug" element={<CourseCollection />} />
+          <Route path="courses/collection/:slug" element={<CollectionRedirect />} />
           <Route path="courses/:mediaId" element={<CourseBook />} />
-          <Route path="books" element={<Bookshelf />} />
+          <Route path="books" element={<BooksRedirect />} />
           <Route path="favorites" element={<Favorites />} />
           <Route path="notebooks" element={<Notebooks />} />
           <Route path="review" element={<Review />} />
           <Route path="stats" element={<Stats />} />
-          <Route path="me" element={<Me />} />
+          <Route path="me" element={<Navigate to="/settings" replace />} />
           <Route path="settings" element={<Settings />} />
           <Route path="admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
         </Route>

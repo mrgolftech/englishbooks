@@ -1,101 +1,68 @@
-# EnglishBooks 有声绘本馆
+# 趣听绘本 · LittleRead（EnglishBooks）
 
-面向手机、平板、电脑三端自适应的全栈分级英语绘本有声书平台，内置 6 套 438 册分级绘本、双音轨同步朗读、离线词典与语境补丁、生词本、SM-2 间隔复习与管理员受控账号后台。
+面向 **3–6 岁儿童自主学习 + 家长陪伴** 的全栈横屏英语启蒙平台与 Android 原生套壳 App，集成 **129 册启蒙课程（5,297 课时）** 与 **438 册动画精讲双音轨绘本**，覆盖磨耳朵、看动画、分级点读、自然拼读、趣味配音、词卡测验、SM-2 智能复习与受控家庭账号管理。
 
 ## 核心特性
-- **三端原生级自适应**：
-  - 电脑端（`>=1200px`）：可折叠侧栏、5–6 列书架、精装双页对开 + 常驻右侧词句精讲栏、全键盘快捷键（`←/→`、`Space`、`R`、`1/2/3`、`S`、`F`、`Esc`）。
-  - 平板端（`768–1199px`）：68px 窄图标栏、竖屏单页大图 / 横屏默认双页对开（Spread）+ 抽屉精讲。
-  - 手机端（`<768px` 或短边 `<540px`）：底部固定 4 Tab 栏、2 列书架、竖屏上图下字 / 横屏左图右字幕、一键全屏沉浸模式（兼容安卓原生 Fullscreen API 与 iOS Safari 沉浸降级）。
-- **高质量绘本阅读器**：
-  - 纯旁白（豆包 TTS）+ 动画原声双音轨无缝切换、HTTP `Range 206` 精准跳转、自动翻页/单页停播、0.75×–1.25× 语速、无对齐册与无声页优雅降级、Space Patrol 17:12 印刷封面切换。
-  - 英文正文任意点词查音标/中文/离线美音与原声切词，优先命中 60 条本页语境补丁，支持一键加入生词本。
-- **学习闭环与受控账号体系**：
-  - 收藏、多生词本、SM-2 间隔复习、跨端阅读进度/偏好/时长统计。
-  - **仅管理员后台创建账号**（零公开注册）；`JWT + token_version + devices.revoked_at` 双层实时校验，改密、停用或踢出设备即时 `401` 下线。
-- **完全自包含**：10,135 个纯成品媒体文件独立归档于 `media/`，SQLite（`better-sqlite3` WAL 模式）落盘于 `data/englishbooks.db`。
+- **「1 + 1」统一横屏产品架构**（详见 [appui/UI_DESIGN_SYSTEM_V2.md](appui/UI_DESIGN_SYSTEM_V2.md)）：
+  - **统一主端（手机横屏 / Pad 4:3 / PC 宽屏）**：暖纸白 + 品牌暖橙单主题，横向学习画廊（支持触控横滑与鼠标滚轮横滑）、左侧系列分类书架、横向课时大卡、全屏搜索与单屏子页；手机竖屏浏览器自动展示轻量化横屏引导提示。
+  - **独立运营后台（`/admin`）**：懒加载隔离样式，宽屏展示完整数据表格，窄横屏自适应卡片布局，提供账号管理、邀请码注册、设备上限与强踢、审计日志、课程 CDN 容灾切换与探活。
+- **全场景儿童学习舞台**：
+  - **全屏沉浸点读器**：同时支持 129 册启蒙教材归一化热区点读与 438 册动画精讲双音轨绘本，轻触画布显隐四角悬浮控（3.8 秒自动隐藏）、可折叠字幕提示抽屉、逐句录音对比、倍速/中译持久化。
+  - **暖纸白黑胶熏听（「快乐听」）**：旋转黑胶唱片 + 金属唱针 + 同步双语歌词 + 定时关闭/顺序连播，播放时自动隐藏上下按键。
+  - **趣味配音、全书选词与 2×2 练词、离线测验**：内置 4,911 词典、2,179 套离线测验题、逐句伴奏配音与 SM-2 生词间隔复习。
+- **极简 Android 原生套壳（`android/`）**：
+  - Kotlin 原生横屏 WebView 壳（`sensorLandscape` + 挖孔全屏 + 零闪烁启动屏 + 禁用系统密码保存弹窗 + `WebAssetCache` 静态资源热更新），GitHub Actions 云端 Release 签名构建，支持覆盖升级免重新登录。
 
 ## 目录结构
 ```text
 englishbooks/
+├── AGENTS.md                        # Agent 开发、UI 规范与发布 SOP
+├── appui/
+│   ├── UI_DESIGN_SYSTEM_V2.md       # 现行 UI 整体设计规范 v2.0（单主端横屏架构）
+│   ├── APP_ARCHITECTURE_AND_SHELL_SPEC.md # Android 套壳架构与防露馅铁律
+│   └── references/                  # 13 张横版交互视觉参考图
 ├── docs/
-│   ├── TECHNICAL_PLAN.md        # 系统架构设计与终态变更记录（v1.1）
-│   ├── API_CONTRACT.md          # 全部 39 个 API 与媒体端点契约及错误码速查
-│   ├── TESTING_AND_SECURITY.md  # 本机测试服务、测试账号、白盒审计地图与黑盒漏洞扫描指南
-│   └── DEPLOYMENT.md            # Docker 生产部署、双 VPS 反代与持续升级 SOP
-├── scripts/           # archive-media.ts / import-books.ts / verify-phase1.ts / start-prod.mjs
-├── media/             # 10,135 个纯成品图片与音频（不进 Git）
-├── data/              # englishbooks.db SQLite 数据库（不进 Git）
-├── server/            # Express + TypeScript + better-sqlite3 后端与单端口托管
-└── web/               # React 19 + React Router 7 + Vite 前端
+│   ├── COURSES_ARCHITECTURE_PLAN.md # 启蒙课程中心与双库融合架构设计
+│   ├── API_CONTRACT.md              # API 与媒体端点契约速查
+│   ├── DEPLOYMENT.md                # Docker 生产部署、无损升级与 APK 发布 SOP
+│   ├── TECHNICAL_PLAN.md            # 初代系统架构设计归档（v1.1）
+│   └── TESTING_AND_SECURITY.md      # 本机测试、白盒审计与安全回归指南
+├── android/                         # Android 原生横屏 WebView 壳工程
+├── server/                          # Express + TypeScript + better-sqlite3 单端口后端
+├── web/                             # React 19 + React Router 7 + Vite 模块化前端
+├── media/                           # 10,298 个本地精讲绘本成品媒体（不进 Git）
+└── data/                            # englishbooks.db + courses.db（不进 Git）
 ```
 
 ## 快速启动
 
-### 1. 首次初始化（依赖 + 媒体归档 + 数据入库 + 初始管理员）
+### 1. 首次初始化
 ```bash
-cp .env.example .env          # 生产部署请务必修改 JWT_SECRET 与 ADMIN_PASSWORD
+cp .env.example .env          # 生产部署务必修改强随机 JWT_SECRET 与 ADMIN_PASSWORD
 npm run install:all
-npm run archive:media         # 从 ../FivePictureBooks 精准归档 10,135 个纯成品媒体
-npm run import:books          # 写入 6 套 438 册绘本、词典与补丁到 data/englishbooks.db
+npm run archive:media         # 归档本地动画精讲媒体至 media/
+npm run import:books          # 导入 6 套 438 册绘本、词典与补丁至 data/englishbooks.db
 npm run server:seed           # 幂等创建初始管理员账号
 ```
 
 ### 2. 开发模式（热更新）
 ```bash
-# 终端 1：启动后端 API（4100）
-npm run server:dev
-# 终端 2：启动 Vite 前端（5173，自动代理 /api 与 /media）
-npm run web:dev
+npm run server:dev            # 后端 API（4100）
+npm run web:dev               # 前端 Vite（5173，自动代理 /api 与 /media）
 ```
 
-### 3. 生产单端口模式（推荐日常与局域网使用）
+### 3. 生产单端口模式 & Docker 部署
 ```bash
-npm run build                 # 编译后端 TS 并打包前端至 web/dist
-npm run start:prod            # 单端口 4100 同源托管页面 + API + 媒体流
+npm run build && npm run start:prod   # 本机/局域网单端口 4100 启动
 ```
-启动后会直接打印本机地址（`http://127.0.0.1:4100`）与局域网地址（`http://<LAN_IP>:4100`），同 Wi-Fi 下的手机和平板浏览器直接打开即可使用。
-
-### 4. Docker 部署（推荐 VPS / 生产环境）
-镜像仅包含前后端运行产物，不包含 `media/` 静态媒体与 `data/` 数据库，部署时通过挂载卷注入：
+Docker 生产部署（通过宿主机卷挂载 `./data` 与只读 `./media`）：
 ```bash
-cp .env.example .env          # 修改强 JWT_SECRET，反代场景设置 TRUST_PROXY=1
-docker pull ghcr.io/mrgolftech/englishbooks:v0.1
+docker pull ghcr.io/mrgolftech/englishbooks:v0.6.6
 docker compose up -d
 ```
-默认将宿主机 `./data` 挂载至 `/app/data`（必须挂整个目录以兼容 SQLite WAL），并将 `./media` 只读挂载至 `/app/media:ro`。
 
-## 外网访问与反向代理
-
-### 方式 A：Cloudflare Tunnel（免公网 IP）
-```bash
-# 若代理网络拦截 UDP QUIC 7844 端口，请显式指定 --protocol http2
-cloudflared tunnel --protocol http2 --url http://127.0.0.1:4100
-```
-
-### 方式 B：Linux VPS + Nginx / Nginx Proxy Manager
-反向代理至 `127.0.0.1:4100` 时，务必保留 `Range` 头与关闭响应缓冲，以保证移动端音频拖动和按页跳转毫秒级响应：
-```nginx
-location / {
-    proxy_pass http://127.0.0.1:4100;
-    proxy_http_version 1.1;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_set_header Range $http_range;
-    proxy_set_header If-Range $http_if_range;
-    proxy_buffering off;
-}
-```
-
-## 全量回归验证命令
+## 全量回归校验
 ```bash
 npm run verify:all
 ```
-依次校验：媒体归档与 DB 完整性（Phase 1）→ 后端 `typecheck` / `build` / 隔离库集成测试 → 前端 `lint` / `build`。
-
-## 生产安全与维护清单
-1. 公网部署前，务必在 `.env` 中替换随机强 `JWT_SECRET`，并登录管理员账号修改默认密码。
-2. 所有新成员账号在 `/admin` 后台统一创建，离开家庭设备时可在「管理后台 → 设备」中一键强踢。
-3. 用户阅读进度、生词本与复习记录全部集中在 `data/englishbooks.db`，定期备份该文件即可无损迁移。
+依次校验：Phase 1 媒体与外键完整性 → 后端 `typecheck`/`build`/19 项集成与安全回归测试 → 前端 `oxlint`（0 warnings/0 errors）与 `vite build`。

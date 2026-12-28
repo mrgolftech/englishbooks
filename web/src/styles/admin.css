@@ -1,0 +1,351 @@
+.page-wrap {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.page-head h1 {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.page-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.panel-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .stat-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+.stat-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.stat-value {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.stat-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.admin-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.admin-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.admin-table th {
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.admin-mobile-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-user-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.invite-create-form {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) repeat(2, minmax(105px, 0.7fr)) minmax(150px, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.invite-submit-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .invite-create-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .invite-create-form .invite-note-field,
+  .invite-create-form .invite-submit-btn {
+    grid-column: 1 / -1;
+  }
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.status-pills {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: none;
+}
+
+.status-btn {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.status-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.kids-admin-fit {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 12px;
+  overflow: hidden;
+}
+
+.kids-admin-side {
+  min-height: 0;
+  background: var(--kids-surface);
+  border: 1px solid var(--kids-border);
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: var(--kids-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.kids-admin-side .kids-settings-tab {
+  min-height: 27px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+.kids-admin-mini-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.kids-admin-mini-kpi {
+  background: var(--bg-page);
+  border: 1px solid var(--kids-border);
+  border-radius: 8px;
+  padding: 3px 6px;
+  display: flex;
+  flex-direction: column;
+}
+
+.kids-admin-mini-kpi span {
+  font-size: 10px;
+  color: var(--kids-muted);
+}
+
+.kids-admin-mini-kpi strong {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.kids-admin-fit .status-btn {
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.kids-admin-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.kids-admin-panel .panel-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.kids-admin-fit .admin-table th,
+.kids-admin-fit .admin-table td {
+  padding: 7px 9px;
+  font-size: 12px;
+}
+
+.kids-admin-fit .btn-primary,
+.kids-admin-fit .btn-secondary,
+.kids-admin-fit .btn-danger {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.kids-admin-fit .btn-sm {
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+
+.kids-admin-user-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kids-admin-user-grid .admin-user-card {
+  padding: 9px 11px;
+  gap: 6px;
+  border-radius: 10px;
+}
+
+.kids-admin-user-grid .admin-card-actions {
+  gap: 5px;
+}
+
+.kids-admin-panel .invite-create-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.7fr) minmax(0, 0.85fr);
+  gap: 8px;
+  align-items: end;
+}
+
+.kids-admin-panel .invite-create-form .field {
+  min-width: 0;
+  gap: 3px;
+  font-size: 11.5px;
+}
+
+.kids-admin-panel .invite-create-form .field > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-admin-panel .invite-create-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 9px;
+  border-radius: 9px;
+  font-size: 12.5px;
+}
+
+.kids-admin-panel .invite-create-form .invite-code-field {
+  grid-column: 1 / span 2;
+}
+
+.kids-admin-panel .invite-submit-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  border-radius: 9px;
+  width: 100%;
+}
+
+.kids-admin-panel .admin-table-wrap {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}

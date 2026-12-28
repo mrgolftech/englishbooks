@@ -1,0 +1,219 @@
+/* Native WebView anti-giveaway selection & overscroll lock */
+html.is-native-app,
+html.is-native-app body {
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html.is-native-app input,
+html.is-native-app textarea,
+html.is-native-app [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+@media (pointer: coarse) {
+  img {
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* Kids Landscape Theme Tokens — unified with Web warm paper + brand orange */
+.kids-root {
+  --kids-home-bg: linear-gradient(155deg, #fbf7ef 0%, #f6efe2 55%, #f2e8d7 100%);
+  --kids-page-bg: linear-gradient(165deg, #faf8f4 0%, #f5efe5 100%);
+  --kids-surface: #ffffff;
+  --kids-surface-soft: rgba(255, 255, 255, 0.86);
+  --kids-panel-cream: rgba(255, 255, 255, 0.82);
+  --kids-border: #e7e0d4;
+  --kids-shadow: 0 4px 16px rgba(90, 62, 34, 0.08);
+  --kids-blue: #e56a2c;
+  --kids-blue-soft: #fdf0e7;
+  --kids-blue-deep: #c55118;
+  --kids-ribbon: linear-gradient(180deg, #ef7c40 0%, #d85c21 100%);
+  --kids-ink: #1e232c;
+  --kids-muted: #5c6573;
+  --kids-safe-l: 0px;
+  --kids-safe-r: 0px;
+  --kids-safe-t: 0px;
+  --kids-safe-b: 0px;
+  min-height: 100dvh;
+  width: 100%;
+  color: var(--kids-ink);
+  background: var(--kids-page-bg);
+}
+
+.kids-shell-subpage {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  padding: 0;
+}
+
+.kids-sub-header {
+  flex: 0 0 auto;
+  height: 46px;
+  padding: 0 max(16px, var(--kids-safe-r)) 0 max(16px, var(--kids-safe-l));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--kids-surface-soft);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--kids-border);
+  position: relative;
+  z-index: 20;
+}
+
+.kids-sub-body {
+  flex: 1;
+  min-height: 0;
+  padding: 10px max(16px, var(--kids-safe-r)) 12px max(16px, var(--kids-safe-l));
+  overflow-y: auto;
+}
+
+.kids-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px 0 8px;
+  border-radius: 10px;
+  border: 1px solid var(--kids-border);
+  background: var(--kids-surface);
+  color: var(--kids-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+
+/* ===== 8. Single-Page 100dvh Stages (Words, Exam, Video, Dubbing) ===== */
+.kids-sp-shell {
+  height: 100dvh;
+  width: 100vw;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--kids-page-bg);
+  color: var(--kids-ink);
+  padding: 0;
+}
+
+.kids-sp-bar {
+  flex: 0 0 auto;
+  height: 46px;
+  padding: 0 max(14px, var(--kids-safe-r)) 0 max(14px, var(--kids-safe-l));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--kids-border);
+  background: var(--kids-surface-soft);
+  backdrop-filter: blur(8px);
+}
+
+.kids-sp-bar-left,
+.kids-sp-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kids-sp-title {
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-sp-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--kids-blue-soft);
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.kids-sp-mode-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--kids-muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.kids-sp-mode-btn.active {
+  background: var(--kids-blue);
+  color: #fff;
+}
+
+
+/* ===== 10. Loading Screen + Compact Settings & Admin (Landscape App UI) ===== */
+.kids-loading-screen {
+  height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--kids-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.kids-loading-inline {
+  min-height: 180px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--kids-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Portrait mobile browser gentle landscape hint */
+.kids-portrait-banner {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 65;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(30, 35, 44, 0.92);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
+}
+
+.kids-portrait-banner button {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}

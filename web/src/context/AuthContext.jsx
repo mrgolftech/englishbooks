@@ -8,17 +8,9 @@ import {
   setStoredToken,
   setUnauthorizedHandler,
 } from '../api/client';
-import { isNativeApp, syncNativeTheme } from '../lib/native';
+import { syncNativeTheme } from '../lib/native';
 
 const AuthContext = createContext(null);
-
-function resolveTheme(mode) {
-  if (mode === 'dark' || mode === 'light') return mode;
-  if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    return 'dark';
-  }
-  return 'light';
-}
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(getStoredToken);
@@ -36,11 +28,9 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(Boolean(getStoredToken()));
   const [evictionNotice, setEvictionNotice] = useState('');
 
-  const applyThemeDom = useCallback((mode) => {
-    const forceLight = isNativeApp();
-    const resolved = forceLight ? 'light' : resolveTheme(mode);
-    document.documentElement.dataset.theme = resolved;
-    syncNativeTheme(forceLight ? 'light' : mode, resolved === 'dark');
+  const applyThemeDom = useCallback(() => {
+    document.documentElement.dataset.theme = 'light';
+    syncNativeTheme('light', false);
   }, []);
 
   const clearSession = useCallback(() => {
@@ -56,8 +46,8 @@ export function AuthProvider({ children }) {
   }, [clearSession]);
 
   useEffect(() => {
-    applyThemeDom(preferences.theme);
-  }, [preferences.theme, applyThemeDom]);
+    applyThemeDom();
+  }, [applyThemeDom]);
 
   const refreshMe = useCallback(async (overrideToken) => {
     const activeToken = overrideToken ?? getStoredToken();

@@ -1,0 +1,404 @@
+/* ===== 2. Category Shelf (Left Sidebar + Right 4-col Grid) ===== */
+.kids-shelf-page {
+  height: 100dvh;
+  display: flex;
+  background: var(--kids-page-bg);
+  padding: 0;
+  overflow: hidden;
+}
+
+.kids-shelf-left {
+  flex: 0 0 calc(172px + var(--kids-safe-l));
+  background: var(--kids-surface);
+  border-top-right-radius: 22px;
+  border-bottom-right-radius: 22px;
+  box-shadow: var(--kids-shadow);
+  display: flex;
+  flex-direction: column;
+  padding: max(10px, var(--kids-safe-t)) 10px max(12px, var(--kids-safe-b)) max(10px, var(--kids-safe-l));
+  gap: 6px;
+  overflow: hidden;
+}
+
+.kids-shelf-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--kids-ink);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.kids-shelf-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scrollbar-width: none;
+}
+
+.kids-shelf-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.kids-shelf-nav-item {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--kids-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-shelf-nav-item.active {
+  background: var(--kids-blue-soft);
+  color: var(--kids-blue);
+  font-weight: 800;
+}
+
+.kids-shelf-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: max(10px, var(--kids-safe-t)) max(18px, var(--kids-safe-r)) max(14px, var(--kids-safe-b)) 16px;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.kids-shelf-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.kids-shelf-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-pill-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.kids-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--kids-border);
+  background: var(--kids-surface);
+  color: var(--kids-ink);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(30, 75, 145, 0.06);
+  white-space: nowrap;
+}
+
+.kids-pill-btn.active {
+  background: var(--kids-blue);
+  border-color: var(--kids-blue);
+  color: #fff;
+}
+
+.kids-pill-btn.icon-only {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+.kids-shelf-grid-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.kids-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding-bottom: 12px;
+}
+
+.kids-book-tile {
+  display: flex;
+  flex-direction: column;
+  background: var(--kids-surface);
+  border-radius: 16px;
+  padding: 8px 8px 10px;
+  box-shadow: var(--kids-shadow);
+  gap: 8px;
+}
+
+.kids-book-cover-box {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--kids-blue-soft);
+}
+
+.kids-book-cover-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kids-corner-tag {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 2px 8px;
+  border-top-left-radius: 10px;
+  background: linear-gradient(135deg, #f28344 0%, #e56a2c 100%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.kids-book-tile-title {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ===== 3. Book Lessons Horizontal Cards + Unit Tabs ===== */
+.kids-book-page {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--kids-page-bg);
+  padding: 0;
+  overflow: hidden;
+}
+
+.kids-book-top {
+  flex: 0 0 auto;
+  height: 54px;
+  padding: max(6px, var(--kids-safe-t)) max(18px, var(--kids-safe-r)) 4px max(18px, var(--kids-safe-l));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kids-book-left-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kids-book-left-title h1 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-unit-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px max(18px, var(--kids-safe-r)) 8px max(18px, var(--kids-safe-l));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.kids-unit-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.kids-unit-pill {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 15px;
+  border-radius: 10px;
+  border: 1px solid var(--kids-border);
+  background: var(--kids-surface);
+  color: var(--kids-ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.kids-unit-pill.active {
+  background: var(--kids-blue);
+  border-color: var(--kids-blue);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(229, 106, 44, 0.24);
+}
+
+.kids-lesson-strip {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px max(18px, var(--kids-safe-r)) max(14px, var(--kids-safe-b)) max(18px, var(--kids-safe-l));
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.kids-lesson-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.kids-lesson-card {
+  position: relative;
+  flex: 0 0 256px;
+  height: min(100%, 300px);
+  background: var(--kids-surface);
+  border-radius: 20px;
+  padding: 10px 10px 12px;
+  box-shadow: var(--kids-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scroll-snap-align: start;
+}
+
+.kids-lesson-seq {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--kids-surface);
+  color: var(--kids-ink);
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  z-index: 2;
+}
+
+.kids-lesson-cover-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--kids-blue-soft);
+}
+
+.kids-lesson-cover-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kids-lesson-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-lesson-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.kids-act-btn {
+  position: relative;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--kids-blue-soft);
+  color: var(--kids-blue-deep);
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.kids-act-done {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: var(--kids-blue);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+
+@media (max-height: 450px) {
+  .kids-shelf-left { flex-basis: 156px; }
+  .kids-shelf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .kids-lesson-card { flex-basis: 238px; height: 100%; }
+}
+
+@media (min-width: 960px) and (min-height: 580px) {
+  .kids-shelf-page { padding: 14px 28px 14px 32px; gap: 18px; }
+  .kids-shelf-left { flex-basis: 216px; }
+  .kids-shelf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .kids-lesson-card { flex-basis: 296px; height: min(100%, 440px); }
+}
+
+@media (min-width: 1360px) and (min-height: 700px) {
+  .kids-shelf-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; }
+  .kids-lesson-card { flex-basis: 312px; height: min(100%, 480px); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kids-book-tile:hover,
+  .kids-lesson-card:hover {
+    transform: translateY(-2px);
+    transition: transform 0.15s ease;
+  }
+  .kids-pill-btn:hover,
+  .kids-unit-pill:hover,
+  .kids-act-btn:hover {
+    filter: brightness(0.97);
+  }
+}
