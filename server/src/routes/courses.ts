@@ -435,7 +435,7 @@ export function createCoursesRouter(): Router {
 
       const rows = cdb
         .prepare(
-          `SELECT l.lesson_id, l.chapter_id, l.seq, l.title, p.words_json
+          `SELECT l.lesson_id, l.chapter_id, l.seq, l.title, l.snapshot_local, l.snapshot_cdn, p.words_json
            FROM course_lessons l
            JOIN course_lesson_payloads p ON p.lesson_id = l.lesson_id
            WHERE l.media_id = ? AND l.word_count > 0
@@ -462,11 +462,14 @@ export function createCoursesRouter(): Router {
                 picture: resolveCourseMedia(w.pictureLocal, w.pictureCdn, mode, localOk),
               };
             });
+          const snap = resolveCourseMedia(r.snapshot_local, r.snapshot_cdn, mode, localOk);
           return {
             lessonId: r.lesson_id,
             chapterId: r.chapter_id || '',
             seq: r.seq,
             title: r.title,
+            snapshotUrl: snap.url,
+            snapshotFallbackUrl: snap.fallbackUrl,
             words,
           };
         })

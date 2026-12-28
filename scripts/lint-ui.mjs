@@ -1,0 +1,149 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const webSrc = path.join(root, 'web', 'src');
+const violations = [];
+
+function walk(dir, extFilter) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(full, extFilter));
+    else if (extFilter.test(entry.name)) out.push(full);
+  }
+  return out;
+}
+
+function report(file, line, rule, message) {
+  const rel = path.relative(root, file).replace(/\\/g, '/');
+  violations.push({ rel, line, rule, message });
+}
+
+function checkCssFile(file) {
+  const rel = path.relative(root, file).replace(/\\/g, '/');
+  const text = fs.readFileSync(file, 'utf8');
+  const lines = text.split(/\r?\n/);
+  const isAdmin = rel.endsWith('styles/admin.css');
+
+  let braceDiff = 0;
+  let inHoverMedia = false;
+  let hoverDepth = 0;
+  let inComment = false;
+
+  lines.forEach((raw, idx) => {
+    const lineNo = idx + 1;
+    let line = raw;
+    if (inComment) {
+      const endIdx = line.indexOf('*/');
+      if (endIdx === -1) return;
+      line = line.slice(endIdx + 2);
+      inComment = false;
+    }
+    line = line.replace(/\/\*.*?\*\//g, '');
+    const startC = line.indexOf('/*');
+    if (startC !== -1) {
+      line = line.slice(0, startC);
+      inComment = true;
+    }
+
+    const opens = (line.match(/\{/g) || []).length;
+    const closes = (line.match(/\}/g) || []).length;
+    braceDiff += opens - closes;
+
+    if (!isAdmin) {
+      if (/@media[^{]*hover\s*:\s*hover/.test(line)) {
+        inHoverMedia = true;
+        hoverDepth = opens - closes;
+      } else if (inHoverMedia) {
+        hoverDepth += opens - closes;
+        if (hoverDepth <= 0) inHoverMedia = false;
+      } else if (/:hover\b/.test(line)) {
+        report(
+          file,
+          lineNo,
+          'no-bare-hover',
+          '主端 CSS 禁止裸 :hover（触屏粘滞），请包裹在 @media (hover: hover) and (pointer: fine) { ... } 内。',
+        );
+      }
+
+      if (/rgba\(\s*(24\s*,\s*(48|54)\s*,\s*(92|108)|30\s*,\s*75\s*,\s*145)|#1e78ff|#2f80ed/i.test(line)) {
+        report(
+          file,
+          lineNo,
+          'no-legacy-blue',
+          '禁止在主端混入孤立亮蓝阴影或交互色，请改用 styles/tokens.css 的暖纸白/暖橙语义 Token。',
+        );
+      }
+    }
+  });
+
+  if (braceDiff !== 0) {
+    report(file, lines.length, 'css-brace-balance', `CSS 花括号不平衡 (diff=${braceDiff})，请检查拆分或嵌套边界。`);
+  }
+
+  if (rel.startsWith('web/src/styles/kids/') && lines.length > 1050) {
+    report(
+      file,
+      lines.length,
+      'css-max-lines',
+      `模块化样式文件超过 1050 行 (${lines.length})，请按功能子域继续拆分，避免退化为巨石样式表。`,
+    );
+  }
+}
+
+function checkJsFile(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  const lines = text.split(/\r?\n/);
+
+  lines.forEach((line, idx) => {
+    const lineNo = idx + 1;
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+
+    if (/\.scrollIntoView\s*\(/.test(line)) {
+      report(
+        file,
+        lineNo,
+        'no-scroll-into-view',
+        'Android WebView 内禁止调用 Element.scrollIntoView()（会触发外层 100dvh 视口整体上移），请改用 container.scrollTo()。',
+      );
+    }
+
+    if (/\bisKidsLandscape\b/.test(line)) {
+      report(
+        file,
+        lineNo,
+        'no-dual-track-branch',
+        '单轨 v2.0 架构禁止重新引入 isKidsLandscape 双轨分支，请用响应式 CSS 或 useViewport() 的 isDesktop（仅 /admin）控制。',
+      );
+    }
+
+    if (/layouts\/AppShell|\bAppShell\b/.test(line)) {
+      report(
+        file,
+        lineNo,
+        'no-legacy-appshell',
+        '禁止重新引入已废弃的 AppShell，主端统一使用 KidsLandscapeShell。',
+      );
+    }
+  });
+}
+
+const cssFiles = walk(webSrc, /\.css$/);
+const jsFiles = walk(webSrc, /\.(js|jsx|ts|tsx)$/);
+
+cssFiles.forEach(checkCssFile);
+jsFiles.forEach(checkJsFile);
+
+if (violations.length > 0) {
+  console.error(`\n[lint:ui] FAILED with ${violations.length} UI guardrail violation(s):\n`);
+  for (const v of violations) {
+    console.error(`  - ${v.rel}:${v.line} [${v.rule}] ${v.message}`);
+  }
+  console.error('\nFix all violations above before committing (see appui/UI_DESIGN_SYSTEM_V2.md).\n');
+  process.exit(1);
+}
+
+console.log(`[lint:ui] OK (${cssFiles.length} CSS files, ${jsFiles.length} JS/JSX files, 0 guardrail violations)`);

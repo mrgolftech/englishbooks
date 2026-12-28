@@ -3,11 +3,9 @@ import { Link } from 'react-router-dom';
 import CourseImg from '../CourseImg';
 import {
   ArrowLeftIcon,
-  BookmarkIcon,
-  ListMusicIcon,
   SearchIcon,
-  SparklesIcon,
 } from '../Icons';
+import { KidsStageIcon } from './KidsStageIcons';
 import KidsSearchModal from './KidsSearchModal';
 
 export default function KidsCourseBook({
@@ -36,10 +34,13 @@ export default function KidsCourseBook({
     <div className="kids-book-page">
       <header className="kids-book-top">
         <div className="kids-book-left-title">
-          <Link to={backUrl} className="kids-back-btn" style={{ padding: '0 10px 0 6px' }} aria-label="返回">
+          <Link to={backUrl} className="kids-book-back-circle" aria-label="返回">
             <ArrowLeftIcon size={20} />
           </Link>
-          <h1>{book.title}</h1>
+          <div className="kids-book-title-stack">
+            <h1>{book.title}</h1>
+            <span className="kids-book-count-tag">共 {totalCount} 课</span>
+          </div>
           {localFilter && (
             <button type="button" className="kids-pill-btn" onClick={() => setLocalFilter('')}>
               筛选：{localFilter} ×
@@ -51,33 +52,33 @@ export default function KidsCourseBook({
           {listenLessonId && (
             <Link
               to={`/courses/${book.mediaId}/lessons/${listenLessonId}?autoplay=1&radio=1`}
-              className="kids-pill-btn"
+              className="kids-book-tool-btn"
             >
-              <ListMusicIcon size={16} style={{ color: 'var(--kids-blue)' }} />
+              <KidsStageIcon kind="audio" size={16} />
               <span>快乐听</span>
             </Link>
           )}
           {firstExamLesson && (
             <Link
               to={`/courses/${book.mediaId}/lessons/${firstExamLesson.lessonId}?mode=exam`}
-              className="kids-pill-btn"
+              className="kids-book-tool-btn"
             >
-              <SparklesIcon size={16} style={{ color: '#f59e0b' }} />
+              <KidsStageIcon kind="exam" size={16} />
               <span>同步练</span>
             </Link>
           )}
           {firstWordsLesson && (
             <Link
               to={`/courses/${book.mediaId}/words`}
-              className="kids-pill-btn"
+              className="kids-book-tool-btn"
             >
-              <BookmarkIcon size={16} style={{ color: '#ef4444' }} />
+              <KidsStageIcon kind="words" size={16} />
               <span>背单词</span>
             </Link>
           )}
           <button
             type="button"
-            className="kids-pill-btn icon-only"
+            className="kids-book-tool-btn icon-only"
             onClick={() => setSearchOpen(true)}
             aria-label="搜索课时"
           >
@@ -139,25 +140,44 @@ export default function KidsCourseBook({
           if (l.linkedBookId && actions.length < 3) {
             actions.push({ key: 'linked', label: '精讲', to: `/read/${l.linkedBookId}`, done: false });
           }
+          const seqLabel = `${String(idx + 1).padStart(2, '0')} / ${totalCount}`;
+          const isCompleted = Boolean(l.progress?.completed);
           return (
-            <article key={l.lessonId} className="kids-lesson-card">
-              <span className="kids-lesson-seq">
-                {idx + 1}/{totalCount}
-              </span>
+            <article key={l.lessonId} className={`kids-lesson-card ${isCompleted ? 'is-done' : ''}`}>
+              <div className="kids-lesson-meta">
+                <span className="kids-lesson-seq">{seqLabel}</span>
+                <div className="kids-lesson-badges">
+                  {isCompleted && <span className="kids-lesson-badge done">✓ 已学</span>}
+                  {l.hasExam && <span className="kids-lesson-badge exam">含测评</span>}
+                </div>
+              </div>
               <Link to={actions[0].to} className="kids-lesson-cover-wrap">
                 <CourseImg src={l.snapshotUrl} fallbackSrc={l.snapshotFallbackUrl} alt={l.title} />
-                {l.hasExam && <span className="kids-corner-tag">测评</span>}
               </Link>
               <h2 className="kids-lesson-title" title={l.title}>
                 {l.title}
               </h2>
               <div className="kids-lesson-actions">
-                {actions.slice(0, 3).map((act) => (
-                  <Link key={act.key} to={act.to} className="kids-act-btn">
-                    <span>{act.label}</span>
-                    {act.done && <span className="kids-act-done">✓</span>}
-                  </Link>
-                ))}
+                {actions.slice(0, 3).map((act, actIdx) => {
+                  const isPrimary = actIdx === 0;
+                  const iconKind = isPrimary
+                    ? (l.hasPages ? 'read-light' : 'video-light')
+                    : act.key === 'read'
+                      ? (l.hasPages ? 'read' : 'video')
+                      : act.key === 'linked'
+                        ? 'study'
+                        : act.key;
+                  return (
+                    <Link
+                      key={act.key}
+                      to={act.to}
+                      className={`kids-act-btn ${isPrimary ? 'primary' : ''}`}
+                    >
+                      <KidsStageIcon kind={iconKind} size={15} />
+                      <span>{act.label}</span>
+                    </Link>
+                  );
+                })}
               </div>
             </article>
           );

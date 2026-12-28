@@ -135,10 +135,12 @@
   transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
 
-.auth-theme-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-soft);
+@media (hover: hover) and (pointer: fine) {
+  .auth-theme-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 
 .auth-card-body {
@@ -265,9 +267,11 @@
   transition: color 0.15s, background 0.15s;
 }
 
-.pwd-toggle:hover {
-  color: var(--text-primary);
-  background: var(--bg-subtle);
+@media (hover: hover) and (pointer: fine) {
+  .pwd-toggle:hover {
+    color: var(--text-primary);
+    background: var(--bg-subtle);
+  }
 }
 
 .login-error {
@@ -294,9 +298,11 @@
   transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
 }
 
-.login-submit:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 14px 26px rgba(229, 94, 36, 0.36);
+@media (hover: hover) and (pointer: fine) {
+  .login-submit:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 14px 26px rgba(229, 94, 36, 0.36);
+  }
 }
 
 .login-submit:active:not(:disabled) {
@@ -330,9 +336,11 @@
   transition: opacity 0.15s;
 }
 
-.auth-switch-link:hover {
-  opacity: 0.8;
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .auth-switch-link:hover {
+    opacity: 0.8;
+    text-decoration: underline;
+  }
 }
 
 .auth-trust-note {

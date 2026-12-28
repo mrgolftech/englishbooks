@@ -1,9 +1,10 @@
-/* ===== 1. Kids Landscape Home (Warm Cream-Yellow Dashboard) ===== */
+/* ===== 1. Kids Landscape Home (Warm Paper Tactile Playful Dashboard) ===== */
 .kids-home {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--kids-home-bg);
+  background: var(--paper-dots), var(--kids-home-bg);
+  background-size: 20px 20px, auto;
   padding: 0;
   overflow: hidden;
 }
@@ -11,11 +12,11 @@
 .kids-home-top {
   flex: 0 0 auto;
   height: 62px;
-  padding: max(6px, var(--kids-safe-t)) max(24px, var(--kids-safe-r)) 2px max(32px, var(--kids-safe-l));
+  padding: max(6px, var(--kids-safe-t)) max(24px, var(--kids-safe-r)) 4px max(32px, var(--kids-safe-l));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
 }
 
 .kids-brand-pill {
@@ -25,37 +26,51 @@
   padding: 2px 0;
   background: transparent;
   box-shadow: none;
+  flex-shrink: 0;
 }
 
 .kids-brand-logo {
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  filter: drop-shadow(0 3px 8px rgba(229, 106, 44, 0.24));
-}
-
-.kids-brand-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  filter: drop-shadow(0 3px 8px rgba(229, 106, 44, 0.26));
 }
 
 .kids-brand-name {
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  color: var(--kids-ink);
+  white-space: nowrap;
 }
 
-.kids-brand-tag {
-  display: inline-flex;
+.kids-home-goal-chip {
+  display: none;
   align-items: center;
-  width: fit-content;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--kids-blue);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
+  gap: 8px;
+  margin-right: auto;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid #efe3d2;
+  box-shadow: 0 2px 0 #eadbc7;
+  font-size: 13px;
+  font-weight: 800;
+  color: #5b4634;
+  white-space: nowrap;
+}
+
+.kids-goal-spark {
+  color: #f59e0b;
+  font-size: 15px;
+}
+
+.kids-goal-streak {
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--kids-blue-soft);
+  color: var(--kids-blue);
+  font-size: 12px;
 }
 
 .kids-top-shortcuts {
@@ -63,36 +78,36 @@
   align-items: center;
   gap: 12px;
   overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.kids-top-shortcuts::-webkit-scrollbar {
-  display: none;
 }
 
 .kids-shortcut-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   min-width: 52px;
   padding: 2px 4px;
   border: none;
   background: transparent;
   color: var(--kids-ink);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
+  transition: transform 0.14s ease;
+}
+
+.kids-shortcut-item:active {
+  transform: translateY(2px);
 }
 
 .kids-shortcut-ico {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 10px;
   display: grid;
   place-items: center;
   color: #fff;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
 }
 
 .kids-gallery {
@@ -101,19 +116,14 @@
   display: flex;
   align-items: stretch;
   gap: 16px;
-  padding: 6px max(24px, var(--kids-safe-r)) max(14px, var(--kids-safe-b)) max(32px, var(--kids-safe-l));
+  padding: 6px max(24px, var(--kids-safe-r)) max(16px, var(--kids-safe-b)) max(32px, var(--kids-safe-l));
+  scroll-padding-left: max(32px, var(--kids-safe-l));
   overflow-x: auto;
   overflow-y: hidden;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-}
-
-.kids-gallery::-webkit-scrollbar {
-  display: none;
 }
 
 .kids-profile-col {
-  flex: 0 0 220px;
+  flex: 0 0 226px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -121,15 +131,17 @@
 }
 
 .kids-profile-card {
-  flex: 1;
+  flex: 1.08;
   min-height: 0;
   background: var(--kids-surface);
-  border-radius: 18px;
-  padding: 12px;
-  box-shadow: var(--kids-shadow);
+  border: 1.5px solid var(--kids-border);
+  border-radius: 20px;
+  padding: 12px 13px;
+  box-shadow: var(--shadow-tactile);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 8px;
 }
 
 .kids-profile-head {
@@ -139,36 +151,88 @@
 }
 
 .kids-avatar {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ffd17a 0%, #ff9352 100%);
-  color: #fff;
-  font-weight: 800;
-  font-size: 18px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  box-shadow: 0 3px 0 #e9c496, 0 5px 10px rgba(217, 119, 54, 0.2);
+}
+
+.kids-profile-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kids-profile-name {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--kids-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .kids-profile-link {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  margin-top: 3px;
-  padding: 2px 8px;
-  border-radius: 6px;
+  gap: 3px;
+  width: fit-content;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
   background: var(--kids-blue-soft);
-  color: var(--kids-blue);
-  font-size: 11px;
-  font-weight: 700;
+  color: var(--kids-blue-deep);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.kids-week-strip {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fdf8f0;
+  border: 1px solid #f0e4d3;
+}
+
+.kids-week-lbl {
+  font-size: 12px;
+  font-weight: 800;
+  color: #7c6752;
+}
+
+.kids-week-dots {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.kids-week-dot {
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  background: #efe6d8;
+  color: #c7b8a3;
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+}
+
+.kids-week-dot.done {
+  background: linear-gradient(145deg, #ffd15c, #f59e0b);
+  color: #fff;
+  box-shadow: 0 2px 0 #d97706;
 }
 
 .kids-profile-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   padding-top: 8px;
-  border-top: 1px dashed var(--kids-border);
+  border-top: 1.5px dashed #efe4d5;
   text-align: center;
 }
 
@@ -180,23 +244,26 @@
 }
 
 .kids-stat-val {
-  font-size: 14px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.1;
   color: var(--kids-ink);
 }
 
 .kids-stat-lbl {
-  font-size: 10px;
+  font-size: 10.5px;
+  font-weight: 700;
   color: var(--kids-muted);
 }
 
 .kids-quick-grid {
-  flex: 1;
+  flex: 0.92;
   min-height: 0;
   background: var(--kids-surface);
-  border-radius: 18px;
+  border: 1.5px solid var(--kids-border);
+  border-radius: 20px;
   padding: 10px;
-  box-shadow: var(--kids-shadow);
+  box-shadow: var(--shadow-tactile);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
@@ -208,15 +275,32 @@
   justify-content: center;
   gap: 6px;
   border-radius: 12px;
-  background: var(--kids-blue-soft);
-  color: var(--kids-ink);
-  font-size: 12px;
-  font-weight: 700;
-  padding: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 6px 8px;
   min-height: 44px;
+  transition: transform 0.14s ease;
 }
 
-/* Blue vertical ribbon section container */
+.kids-quick-tile:active {
+  transform: translateY(2px);
+}
+
+.kids-qt-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.kids-quick-tile.tone-pink { background: #fff0f3; color: #c43256; box-shadow: 0 3px 0 #f6cfd9; }
+.kids-quick-tile.tone-amber { background: #fff4e5; color: #b9580e; box-shadow: 0 3px 0 #f4d8b3; }
+.kids-quick-tile.tone-violet { background: #f3f0ff; color: #5b3ec0; box-shadow: 0 3px 0 #dcd3fa; }
+.kids-quick-tile.tone-sky { background: #ecf7ff; color: #1964a8; box-shadow: 0 3px 0 #cbe4f8; }
+
 .kids-ribbon-box {
   position: relative;
   flex: 0 0 auto;
@@ -224,23 +308,24 @@
   align-items: stretch;
   gap: 10px;
   background: var(--kids-panel-cream);
-  border-radius: 20px;
-  padding: 10px 12px 10px 30px;
-  box-shadow: var(--kids-shadow);
+  border: 1.5px solid var(--kids-border);
+  border-radius: 22px;
+  padding: 10px 12px 12px 32px;
+  box-shadow: var(--shadow-tactile);
   scroll-snap-align: start;
 }
 
 .kids-ribbon {
   position: absolute;
   left: -8px;
-  top: 10px;
+  top: 12px;
   width: 30px;
   padding: 10px 4px;
   border-radius: 10px;
   background: var(--kids-ribbon);
   color: #fff;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 900;
   line-height: 1.25;
   letter-spacing: 1px;
   writing-mode: vertical-rl;
@@ -248,33 +333,53 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(229, 106, 44, 0.28);
+  box-shadow: 0 3px 0 #b84a14, 0 6px 12px rgba(229, 106, 44, 0.28);
   z-index: 2;
+}
+
+.kids-ribbon::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.72);
+  margin-bottom: 5px;
 }
 
 .kids-home-grid {
   display: grid;
   grid-auto-flow: column;
   grid-template-rows: repeat(2, minmax(0, 1fr));
-  grid-auto-columns: 148px;
+  grid-auto-columns: 156px;
   gap: 10px;
 }
 
 .kids-home-card {
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
+  border-radius: 15px;
   overflow: hidden;
   background: var(--kids-surface);
-  box-shadow: 0 2px 8px rgba(24, 48, 92, 0.08);
+  border: 1.5px solid #efe5d7;
+  box-shadow: 0 3px 0 #e6d9c7, 0 6px 14px rgba(120, 82, 44, 0.09);
   min-height: 0;
+  transition: transform 0.14s ease;
+}
+
+.kids-home-card:active {
+  transform: translateY(2px);
+}
+
+.kids-home-card.tall {
+  grid-row: 1 / span 2;
 }
 
 .kids-home-card-media {
   position: relative;
   flex: 1;
   min-height: 0;
-  background: var(--kids-blue-soft);
+  background: #fff;
+  border-bottom: 1px solid rgba(120, 85, 55, 0.08);
   overflow: hidden;
 }
 
@@ -284,32 +389,51 @@
   object-fit: cover;
 }
 
-.kids-home-card-badge {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: rgba(20, 28, 44, 0.72);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
+.kids-home-card-media.is-contain img {
+  object-fit: contain;
+}
+
+.kids-home-card-media.is-top-align img {
+  object-position: center top;
+}
+
+.kids-home-card-foot {
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  background: var(--kids-surface);
 }
 
 .kids-home-card-title {
-  flex: 0 0 auto;
-  padding: 6px 8px;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 700;
+  min-width: 0;
+  flex: 1;
+  font-size: 11.5px;
+  font-weight: 800;
   color: var(--kids-ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.kids-home-card.tall {
-  grid-row: 1 / span 2;
+.kids-home-count {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 7px;
+  background: #f5ede1;
+  color: #7d6751;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.kids-home-count.accent {
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--kids-blue);
+  color: #fff;
 }
 
 .kids-home-hero-art {
@@ -325,87 +449,297 @@
   text-align: center;
 }
 
-.kids-today-summary {
-  padding: 8px 7px;
+.kids-home-hero-art.tone-orange {
+  background: linear-gradient(145deg, #ffa447 0%, #ef6b2d 100%);
 }
 
-.kids-today-mini-grid {
-  width: 100%;
+.kids-home-hero-art.tone-sky {
+  background: linear-gradient(145deg, #56b8ff 0%, #2a85ea 100%);
+}
+
+.kids-home-hero-art.tone-violet {
+  background: linear-gradient(145deg, #9f86ff 0%, #6d5ce7 100%);
+}
+
+.kids-hero-sub {
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.95;
+  white-space: nowrap;
+}
+
+.kids-ring-wrap {
+  position: relative;
+  width: 66px;
+  height: 66px;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+  place-items: center;
 }
 
-.kids-today-mini-grid span {
-  display: inline-flex;
+.kids-ring-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.kids-ring-center {
+  position: absolute;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  line-height: 1;
+}
+
+.kids-ring-center strong {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.kids-ring-center span {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.kids-flashcard-art {
+  position: relative;
+  width: 66px;
+  height: 52px;
+  margin-bottom: 2px;
+}
+
+.kids-fc-back {
+  position: absolute;
+  inset: 4px 2px 0 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.34);
+  transform: rotate(7deg);
+}
+
+.kids-fc-front {
+  position: absolute;
+  inset: 0 8px 4px 2px;
+  border-radius: 10px;
+  background: #fffdf8;
+  color: #5b3ec0;
+  box-shadow: 0 3px 0 rgba(70, 44, 150, 0.28);
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 4px 3px;
+  gap: 1px;
+}
+
+.kids-fc-word {
+  font-family: var(--font-en);
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.kids-fc-stars {
+  font-size: 8px;
+  color: #f59e0b;
+  letter-spacing: 1px;
+}
+
+.kids-fc-badge {
+  position: absolute;
+  top: -5px;
+  right: 0;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.22);
+  background: #ff6b4a;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 0 #c93d1f;
+}
+
+.kids-today-summary {
+  background: linear-gradient(155deg, #ecf9f1 0%, #ddf4e8 100%);
+  color: var(--kids-ink);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
+  align-items: stretch;
+}
+
+.kids-today-pill {
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 10px;
+  padding: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  box-shadow: 0 2px 0 rgba(36, 122, 84, 0.14);
+}
+
+.kids-today-pill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: 10.5px;
   font-weight: 800;
   white-space: nowrap;
-  letter-spacing: -0.2px;
 }
 
+.kids-today-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--kids-ink);
+}
+
+.kids-today-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.kids-today-num {
+  color: var(--kids-muted);
+}
+
+.kids-today-num strong {
+  color: var(--kids-ink);
+}
+
+.kids-today-bar {
+  height: 5px;
+  border-radius: 4px;
+  background: #ece6dc;
+  overflow: hidden;
+}
+
+.kids-today-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.kids-today-pill.c-sky .kids-today-dot,
+.kids-today-pill.c-sky .kids-today-bar i { background: #38a3f1; }
+.kids-today-pill.c-pink .kids-today-dot,
+.kids-today-pill.c-pink .kids-today-bar i { background: #f26188; }
+.kids-today-pill.c-orange .kids-today-dot,
+.kids-today-pill.c-orange .kids-today-bar i { background: #ef7430; }
+.kids-today-pill.c-mint .kids-today-dot,
+.kids-today-pill.c-mint .kids-today-bar i { background: #26b379; }
+
 .kids-view-all-strip {
-  flex: 0 0 34px;
+  flex: 0 0 36px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6px;
   border-radius: 14px;
-  color: var(--kids-ink);
+  background: #fff7ec;
+  border: 1.5px solid #f2e0c9;
+  color: #6b4e33;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   writing-mode: vertical-rl;
   text-orientation: upright;
   letter-spacing: 2px;
 }
 
 .kids-view-all-dot {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--kids-blue);
   color: #fff;
   display: grid;
   place-items: center;
   writing-mode: horizontal-tb;
+  box-shadow: 0 2px 0 var(--kids-blue-deep);
 }
 
-
 @media (max-height: 450px) {
-  .kids-home-top { height: 52px; padding-left: max(30px, var(--kids-safe-l)); padding-right: max(22px, var(--kids-safe-r)); }
-  .kids-gallery { padding-left: max(30px, var(--kids-safe-l)); padding-right: max(22px, var(--kids-safe-r)); }
+  .kids-home-top { height: 54px; padding-left: max(30px, var(--kids-safe-l)); padding-right: max(22px, var(--kids-safe-r)); }
+  .kids-gallery { padding-left: max(30px, var(--kids-safe-l)); padding-right: max(22px, var(--kids-safe-r)); padding-bottom: 12px; scroll-padding-left: max(30px, var(--kids-safe-l)); }
   .kids-brand-logo { width: 32px; height: 32px; }
-  .kids-shortcut-ico { width: 26px; height: 26px; border-radius: 8px; }
-  .kids-profile-col { flex-basis: 204px; gap: 8px; }
-  .kids-home-grid { grid-auto-columns: 136px; gap: 8px; }
+  .kids-brand-name { font-size: 16px; }
+  .kids-shortcut-ico { width: 28px; height: 28px; border-radius: 8px; }
+  .kids-profile-col { flex-basis: 214px; gap: 8px; }
+  .kids-home-grid { grid-auto-columns: 184px; gap: 8px; }
+  .kids-home-card-title { font-size: 11px; }
+  .kids-ring-wrap { width: 54px; height: 54px; }
+  .kids-ring-center strong { font-size: 15px; }
+  .kids-today-pill { padding: 4px 5px; }
+  .kids-today-pill-top { font-size: 9.5px; gap: 2px; }
 }
 
 @media (min-width: 960px) and (min-height: 580px) {
-  .kids-home-top { height: 64px; padding-left: max(36px, var(--kids-safe-l)); padding-right: max(28px, var(--kids-safe-r)); }
-  .kids-gallery { align-items: center; padding-left: max(36px, var(--kids-safe-l)); padding-right: max(28px, var(--kids-safe-r)); gap: 20px; }
-  .kids-profile-col { flex-basis: 268px; height: min(100%, 540px); gap: 14px; }
+  .kids-home-top { height: 68px; padding: 8px max(28px, var(--kids-safe-r)) 4px max(36px, var(--kids-safe-l)); gap: 16px; }
+  .kids-home-goal-chip { display: inline-flex; }
+  .kids-brand-logo { width: 42px; height: 42px; }
+  .kids-brand-name { font-size: 20px; }
+  .kids-shortcut-ico { width: 38px; height: 38px; border-radius: 11px; }
+  .kids-shortcut-item { font-size: 12px; min-width: 58px; gap: 4px; }
+  .kids-gallery { align-items: stretch; padding: 12px max(28px, var(--kids-safe-r)) 20px max(36px, var(--kids-safe-l)); scroll-padding-left: max(36px, var(--kids-safe-l)); gap: 20px; }
+  .kids-profile-col { flex-basis: 274px; height: 100%; max-height: 660px; gap: 14px; }
   .kids-profile-card { padding: 18px; }
-  .kids-ribbon-box { height: min(100%, 540px); padding: 16px 18px 16px 36px; }
-  .kids-home-grid { grid-auto-columns: 204px; gap: 14px; }
+  .kids-avatar { width: 56px; height: 56px; }
+  .kids-avatar svg { width: 56px; height: 56px; }
+  .kids-profile-name { font-size: 18px; }
+  .kids-profile-link { min-height: 30px; font-size: 12.5px; padding: 0 12px; }
+  .kids-week-strip { display: flex; }
+  .kids-stat-val { font-size: 20px; }
+  .kids-stat-lbl { font-size: 12px; }
+  .kids-quick-tile { font-size: 14.5px; flex-direction: row; gap: 10px; }
+  .kids-qt-ico { width: 38px; height: 38px; border-radius: 10px; }
+  .kids-ribbon-box { height: 100%; max-height: 660px; padding: 14px 16px 16px 38px; gap: 14px; }
+  .kids-ribbon { width: 34px; font-size: 14px; padding: 14px 5px; }
+  .kids-home-grid { grid-auto-columns: 248px; gap: 14px; }
+  .kids-home-card-foot { padding: 8px 11px; }
+  .kids-home-card-title { font-size: 13.5px; }
+  .kids-home-count { font-size: 11px; padding: 2px 8px; }
+  .kids-ring-wrap { width: 116px; height: 116px; }
+  .kids-ring-center strong { font-size: 28px; }
+  .kids-ring-center span { font-size: 13px; }
+  .kids-hero-sub { font-size: 13.5px; }
+  .kids-flashcard-art { width: 104px; height: 80px; }
+  .kids-fc-word { font-size: 28px; }
+  .kids-today-summary { padding: 12px; gap: 10px; }
+  .kids-today-pill { padding: 10px 11px; gap: 8px; border-radius: 12px; justify-content: center; }
+  .kids-today-pill-top { flex-direction: row; align-items: baseline; justify-content: space-between; font-size: 13px; }
+  .kids-today-num strong { font-size: 18px; margin-right: 1px; }
+  .kids-today-bar { height: 8px; }
 }
 
 @media (min-width: 1360px) and (min-height: 700px) {
-  .kids-home-top { height: 66px; padding-left: max(40px, var(--kids-safe-l)); padding-right: max(32px, var(--kids-safe-r)); }
+  .kids-home-top { padding-left: max(40px, var(--kids-safe-l)); padding-right: max(32px, var(--kids-safe-r)); }
   .kids-gallery { padding-left: max(40px, var(--kids-safe-l)); padding-right: max(32px, var(--kids-safe-r)); }
-  .kids-profile-col { flex-basis: 280px; height: min(100%, 580px); }
-  .kids-ribbon-box { height: min(100%, 580px); }
-  .kids-home-grid { grid-auto-columns: 218px; gap: 16px; }
+  .kids-profile-col { flex-basis: 290px; height: min(100%, 640px); }
+  .kids-ribbon-box { height: min(100%, 640px); }
+  .kids-home-grid { grid-auto-columns: 262px; gap: 16px; }
+}
+
+@media (orientation: portrait) and (max-width: 700px) {
+  .kids-home { height: auto; min-height: 100dvh; overflow-y: auto; }
+  .kids-home-top { height: auto; padding: 12px 14px 8px; flex-wrap: wrap; gap: 10px; }
+  .kids-top-shortcuts { width: 100%; justify-content: space-between; gap: 6px; }
+  .kids-gallery { flex-direction: column; overflow-x: hidden; overflow-y: visible; padding: 6px 14px 24px; gap: 14px; }
+  .kids-profile-col { flex: none; width: 100%; }
+  .kids-ribbon-box { width: 100%; padding: 12px 12px 12px 30px; flex-direction: column; }
+  .kids-home-grid { grid-auto-flow: row; grid-template-rows: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-columns: auto; }
+  .kids-home-card-media { aspect-ratio: 4 / 3; }
+  .kids-view-all-strip { writing-mode: horizontal-tb; flex-direction: row; width: 100%; min-height: 36px; letter-spacing: 0; }
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .kids-home-card:hover {
+  .kids-home-card:hover,
+  .kids-quick-tile:hover {
     transform: translateY(-2px);
-    transition: transform 0.15s ease;
   }
 }

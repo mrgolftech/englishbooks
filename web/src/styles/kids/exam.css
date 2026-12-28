@@ -1,0 +1,310 @@
+/* ===== Playful Single-Page Exam Stage (F08) ===== */
+.kids-ex-shell {
+  background: var(--paper-dots), var(--kids-home-bg);
+  background-size: 20px 20px, auto;
+}
+
+.kids-ex-top {
+  flex: 0 0 auto;
+  height: 56px;
+  padding: max(6px, var(--kids-safe-t)) max(22px, var(--kids-safe-r)) 4px max(22px, var(--kids-safe-l));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kids-ex-prog-pill,
+.kids-ex-score-pill {
+  padding: 6px 13px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1.5px solid #efe4d5;
+  color: var(--kids-blue-deep);
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: var(--shadow-btn-lip);
+  white-space: nowrap;
+}
+
+.kids-ex-score-pill {
+  background: #fff3e6;
+  border-color: rgba(229, 106, 44, 0.45);
+}
+
+.kids-ex-main {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.12fr);
+  gap: 16px;
+  padding: 6px 22px 10px;
+  overflow: hidden;
+}
+
+.kids-ex-stem {
+  min-height: 0;
+  background: var(--kids-surface);
+  border: 1.5px solid #efe4d5;
+  border-radius: 22px;
+  padding: 14px 16px;
+  box-shadow: 0 5px 0 #eadbc6, 0 12px 24px rgba(120, 82, 44, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.kids-ex-opts-panel {
+  min-height: 0;
+  padding: 2px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.kids-ex-stem-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kids-ex-quest-tag {
+  padding: 4px 11px;
+  border-radius: 9px;
+  background: #fff3e6;
+  border: 1px solid #f6d5b4;
+  color: var(--kids-blue-deep);
+  font-size: 12.5px;
+  font-weight: 900;
+}
+
+.kids-ex-speak-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1.5px solid #d95d1e;
+  background: linear-gradient(180deg, #f58644 0%, #e56a2c 100%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 3px 0 #bf4d14;
+}
+
+.kids-ex-stem-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--kids-ink);
+  line-height: 1.45;
+}
+
+.kids-ex-stem-stage {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #faf5eb;
+  border: 1.5px solid #efe2ce;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.kids-ex-blank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 28px;
+  padding: 0 10px;
+  margin: 0 4px;
+  border-radius: 8px;
+  border: 2px dashed #e56a2c;
+  background: #fff4e8;
+  color: var(--kids-blue-deep);
+  font-weight: 900;
+  vertical-align: middle;
+}
+
+.kids-ex-img-frame {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border-radius: 16px;
+  background: #fffaf2;
+  border: 1.5px solid #f0e2ce;
+}
+
+.kids-ex-stem-img {
+  max-height: 132px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.kids-ex-feedback {
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
+.kids-ex-feedback.ok { background: #ecfdf5; color: #15803d; border: 1px solid #bbf7d0; }
+.kids-ex-feedback.err { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+.kids-ex-opts-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--kids-muted);
+}
+
+.kids-ex-stem-body .cl-exam-html { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.kids-ex-stem-body .cl-exam-html img { max-width: 100%; max-height: 150px; width: auto; object-fit: contain; mix-blend-mode: multiply; border-radius: 10px; }
+
+.kids-ex-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  flex: 1;
+  align-content: center;
+}
+
+.kids-ex-grid.count-3 { grid-template-columns: 1fr; gap: 7px; }
+.kids-ex-grid.count-3 .kids-ex-opt { min-height: 48px; padding: 6px 11px; }
+
+.kids-ex-opt {
+  min-height: 58px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  border: 2px solid #efe2d0;
+  background: #fffcf7;
+  color: var(--kids-ink);
+  box-shadow: 0 4px 0 #eadbc6;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  font-size: 14.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.kids-ex-opt.active {
+  border-color: var(--kids-blue);
+  background: #fff3e6;
+  color: var(--kids-blue-deep);
+  box-shadow: 0 4px 0 #e6b892;
+}
+
+.kids-ex-opt-badge {
+  flex: 0 0 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #fff1e4;
+  color: var(--kids-blue-deep);
+  font-size: 13px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+}
+
+.kids-ex-opt.tone-1 .kids-ex-opt-badge { background: #e0f2fe; color: #0369a1; }
+.kids-ex-opt.tone-2 .kids-ex-opt-badge { background: #dcfce7; color: #15803d; }
+.kids-ex-opt.tone-3 .kids-ex-opt-badge { background: #f3e8ff; color: #7e22ce; }
+.kids-ex-opt.active .kids-ex-opt-badge { background: var(--kids-blue); color: #fff; }
+.kids-ex-opt-content { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+
+.kids-ex-opt-speak {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.5px solid #f4d3b0;
+  background: #fff3e6;
+  color: var(--kids-blue-deep);
+  box-shadow: 0 2px 0 #ebd1b4;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.kids-ex-opt-img { max-height: 58px; max-width: 82px; object-fit: contain; border-radius: 8px; }
+
+.kids-ex-foot {
+  flex: 0 0 auto;
+  height: 54px;
+  padding: 0 max(22px, var(--kids-safe-r)) max(6px, var(--kids-safe-b)) max(22px, var(--kids-safe-l));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kids-ex-dots { display: flex; align-items: center; gap: 7px; overflow-x: auto; }
+.kids-wc-dot.done { background: #22c55e; }
+.kids-ex-foot-right { display: flex; align-items: center; gap: 8px; }
+
+.kids-ex-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 10px;
+  border: 1.5px solid #efe4d5;
+  background: #fff;
+  color: #5b4634;
+  font-size: 13.5px;
+  font-weight: 800;
+  box-shadow: var(--shadow-btn-lip);
+}
+
+.kids-ex-nav-btn.primary {
+  border-color: #d95d1e;
+  background: linear-gradient(180deg, #f58644 0%, #e56a2c 100%);
+  color: #fff;
+  box-shadow: 0 3px 0 #bf4d14;
+}
+
+.kids-ex-nav-btn:disabled { opacity: 0.42; box-shadow: none; }
+
+@media (min-width: 960px) and (min-height: 580px) {
+  .kids-ex-top { height: 66px; padding: 10px 30px 6px; }
+  .kids-ex-main { max-width: 960px; grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: center; gap: 22px; padding: 10px 30px 14px; }
+  .kids-ex-stem { min-height: 290px; max-height: 330px; padding: 20px 26px; gap: 14px; border-radius: 26px; }
+  .kids-ex-opts-panel { gap: 12px; }
+  .kids-ex-opts-hint { font-size: 15px; }
+  .kids-ex-quest-tag { font-size: 14.5px; padding: 6px 14px; }
+  .kids-ex-speak-btn { min-height: 46px; padding: 0 18px; font-size: 15px; }
+  .kids-ex-stem-body { font-size: 26px; gap: 14px; }
+  .kids-ex-stem-body .cl-exam-html img { max-height: 196px; min-height: 152px; }
+  .kids-ex-stem-img { max-height: 200px; }
+  .kids-ex-grid { gap: 16px; }
+  .kids-ex-grid.count-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .kids-ex-grid.count-3 .kids-ex-opt, .kids-ex-opt { min-height: 116px; padding: 16px 20px; font-size: 21px; border-radius: 18px; }
+  .kids-ex-opt-badge { flex: 0 0 42px; height: 42px; font-size: 17px; border-radius: 11px; }
+  .kids-ex-opt-speak { width: 46px; height: 46px; }
+  .kids-ex-opt-img { max-height: 96px; max-width: 120px; }
+  .kids-ex-foot { height: 68px; padding: 0 30px 12px; }
+  .kids-ex-nav-btn { min-height: 46px; padding: 0 20px; font-size: 15px; }
+}

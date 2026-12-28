@@ -9,6 +9,7 @@ import {
   SkipBackIcon,
   SkipForwardIcon,
 } from '../Icons';
+import { KidsStageIcon } from './KidsStageIcons';
 
 const SLEEP_OPTIONS = [0, 10, 20, 30];
 const RATES = [0.75, 1, 1.15, 1.25];
@@ -177,6 +178,7 @@ export default function KidsVideoStage({
 
   if (audioOnly) {
     const coverSrc = lesson.snapshot?.url || lesson.snapshot?.fallbackUrl || book.coverUrl || '';
+    const progPct = duration > 0 ? Math.min(100, Math.max(0, (curTime / duration) * 100)) : 0;
     const toggleControls = () => {
       setControlsVisible((v) => {
         const next = !v;
@@ -205,15 +207,21 @@ export default function KidsVideoStage({
 
         <header className="ncm-top" onClick={(e) => { e.stopPropagation(); bumpControls(); }}>
           <div className="kids-sp-bar-left">
-            <Link to={`/courses/${book.mediaId}`} className="ncm-glass-btn">
-              <ArrowLeftIcon size={15} />
-              <span>目录</span>
+            <Link to={`/courses/${book.mediaId}`} className="ncm-back-circle" aria-label="返回课程目录">
+              <ArrowLeftIcon size={20} />
             </Link>
-            {availableModes.filter((m) => m.key !== 'video').map((m) => (
-              <button key={m.key} type="button" className="ncm-glass-btn" onClick={() => onSelectMode(m.key)}>
-                {shortLabel[m.key] || m.label}
+            <div className="ncm-mode-bar">
+              {availableModes.filter((m) => m.key !== 'video').map((m) => (
+                <button key={m.key} type="button" className="ncm-mode-chip" onClick={() => onSelectMode(m.key)}>
+                  <KidsStageIcon kind={m.key} size={16} />
+                  <span>{shortLabel[m.key] || m.label}</span>
+                </button>
+              ))}
+              <button type="button" className="ncm-mode-chip active" aria-current="page">
+                <KidsStageIcon kind="audio" size={16} />
+                <span>快乐听</span>
               </button>
-            ))}
+            </div>
             {canVideo && (
               <button type="button" className="ncm-glass-btn" onClick={() => setAudioOnly(false)}>
                 切视频
@@ -222,21 +230,21 @@ export default function KidsVideoStage({
           </div>
           <div className="kids-sp-bar-right">
             <button type="button" className={`ncm-glass-btn ${autoNext ? 'active' : ''}`} onClick={() => setAutoNext((v) => !v)}>
-              连播
+              <KidsStageIcon kind="queue" size={16} />
+              <span>连播</span>
             </button>
             <button
               type="button"
               className={`ncm-glass-btn ${sleepMins > 0 ? 'active' : ''}`}
               onClick={() => setSleepMins((m) => SLEEP_OPTIONS[(SLEEP_OPTIONS.indexOf(m) + 1) % SLEEP_OPTIONS.length])}
             >
-              <ClockIcon size={13} /> {sleepMins > 0 ? `${sleepMins}分` : '定时'}
-            </button>
-            <button type="button" className="ncm-glass-btn" onClick={() => setRate((r) => RATES[(RATES.indexOf(r) + 1) % RATES.length])}>
-              {rate}×
+              <KidsStageIcon kind="clock" size={16} />
+              <span>{sleepMins > 0 ? `${sleepMins}分` : '定时'}</span>
             </button>
             {lyricLines.length > 0 && (
               <button type="button" className={`ncm-glass-btn ${captionMode !== 'off' ? 'active' : ''}`} onClick={() => setCaptionMode((m) => (m === 'bilingual' ? 'en' : m === 'en' ? 'off' : 'bilingual'))}>
-                {captionMode === 'bilingual' ? '双语' : captionMode === 'en' ? '英文' : '纯享'}
+                <KidsStageIcon kind="bilingual" size={16} />
+                <span>{captionMode === 'bilingual' ? '双语' : captionMode === 'en' ? '英文' : '纯享'}</span>
               </button>
             )}
           </div>
@@ -251,63 +259,85 @@ export default function KidsVideoStage({
               togglePlay();
             }}
           >
-            <div className="ncm-vinyl-wrap">
-              <svg
-                className={`ncm-arm-svg ${playing ? 'playing' : ''}`}
-                viewBox="0 0 96 108"
-                fill="none"
-                aria-hidden="true"
-              >
-                <defs>
-                  <linearGradient id="ncmArmMetal" x1="14" y1="14" x2="74" y2="76" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#d8cfc3" />
-                    <stop offset="55%" stopColor="#a79c8e" />
-                    <stop offset="100%" stopColor="#776d61" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M14 14 L63 45 L71 70"
-                  stroke="url(#ncmArmMetal)"
-                  strokeWidth="4.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <rect
-                  x="64"
-                  y="65"
-                  width="12"
-                  height="18"
-                  rx="3"
-                  transform="rotate(-16 70 74)"
-                  fill="#2c2927"
-                  stroke="#e7dfd3"
-                  strokeWidth="1.6"
-                />
-                <circle cx="71" cy="77" r="2.2" fill="#e56a2c" />
-                <circle cx="14" cy="14" r="10.5" fill="#fffaf3" stroke="#cbbba6" strokeWidth="1.6" />
-                <circle cx="14" cy="14" r="4.5" fill="#8b7f72" />
-              </svg>
-              <div className="ncm-disc-ring">
-                <div className={`ncm-disc ${playing ? 'playing' : ''}`}>
-                  {coverSrc && <img src={coverSrc} alt={lesson.title} className="ncm-disc-cover" referrerPolicy="no-referrer" />}
+            <div className="ncm-vinyl-stage">
+              <div className="ncm-vinyl-wrap">
+                <svg
+                  className={`ncm-arm-svg ${playing ? 'playing' : ''}`}
+                  viewBox="0 0 92 136"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <linearGradient id="ncmArmMetal" x1="68" y1="20" x2="24" y2="112" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#f5ece0" />
+                      <stop offset="48%" stopColor="#cbb59a" />
+                      <stop offset="100%" stopColor="#8c755d" />
+                    </linearGradient>
+                    <radialGradient id="ncmPivotGrad" cx="40%" cy="35%" r="65%">
+                      <stop offset="0%" stopColor="#fffdf9" />
+                      <stop offset="100%" stopColor="#dfd0bd" />
+                    </radialGradient>
+                  </defs>
+                  <circle cx="68" cy="20" r="16" fill="rgba(120,82,44,0.12)" />
+                  <circle cx="68" cy="20" r="14" fill="url(#ncmPivotGrad)" stroke="#d1bea5" strokeWidth="1.8" />
+                  <path
+                    d="M68 20 L54 82 L35 108"
+                    stroke="rgba(80,56,30,0.22)"
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    transform="translate(2, 3)"
+                  />
+                  <path
+                    d="M68 20 L54 82 L35 108"
+                    stroke="url(#ncmArmMetal)"
+                    strokeWidth="5.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <rect
+                    x="22"
+                    y="100"
+                    width="15"
+                    height="22"
+                    rx="4.5"
+                    transform="rotate(34 29 111)"
+                    fill="#2b2725"
+                    stroke="#f3e6d6"
+                    strokeWidth="1.6"
+                  />
+                  <circle cx="27" cy="114" r="2.6" fill="#e56a2c" />
+                  <circle cx="68" cy="20" r="6" fill="#e56a2c" />
+                  <circle cx="66.5" cy="18.5" r="2" fill="#ffd9bc" />
+                </svg>
+                <div className="ncm-disc-ring">
+                  <div className={`ncm-disc ${playing ? 'playing' : ''}`}>
+                    <div className="ncm-disc-cover-wrap">
+                      {coverSrc && <img src={coverSrc} alt={lesson.title} className="ncm-disc-cover" referrerPolicy="no-referrer" />}
+                      <span className="ncm-disc-hole" aria-hidden="true" />
+                    </div>
+                  </div>
                 </div>
               </div>
+              <span className="ncm-deck-hint">♪ {playing ? '磨耳朵播放中' : '轻触唱片开始播放'}</span>
             </div>
           </div>
 
           <div className="ncm-lyric-col">
-            <div>
-              <h1 className="ncm-track-title">{String(lesson.seq).padStart(2, '0')}. {lesson.title}</h1>
-              <div className="ncm-track-sub">{book.title} · 快乐听磨耳朵</div>
+            <div className="ncm-lyric-head">
+              <div className="ncm-title-row">
+                <h1 className="ncm-track-title">{String(lesson.seq).padStart(2, '0')}. {lesson.title}</h1>
+                <span className="ncm-book-chip">{book.title}</span>
+              </div>
             </div>
             <div ref={lyricsBoxRef} className="ncm-lyrics" aria-label="同步歌词">
               {lyricLines.length > 0 && captionMode !== 'off' ? (
                 lyricLines.map((line, i) => {
-                  const isAct = i === activeIdx;
+                  const isAct = i === activeIdx || (activeIdx < 0 && i === 0);
                   return (
                     <button
                       key={`${line.start}-${i}`}
-                      ref={isAct ? activeLineRef : undefined}
+                      ref={i === activeIdx ? activeLineRef : undefined}
                       type="button"
                       className={`ncm-line ${isAct ? 'active' : ''}`}
                       onClick={(e) => {
@@ -336,27 +366,28 @@ export default function KidsVideoStage({
 
         <footer className="ncm-foot" onClick={(e) => { e.stopPropagation(); bumpControls(); }}>
           <div className="ncm-prog-row">
-            <span style={{ minWidth: 34 }}>{fmtTime(curTime)}</span>
+            <span className="ncm-time">{fmtTime(curTime)}</span>
             <input
               type="range"
+              className="ncm-range"
               min={0}
               max={Math.max(1, duration)}
               step={0.2}
               value={Math.min(curTime, Math.max(1, duration))}
+              style={{ '--prog': `${progPct}%` }}
               onChange={(e) => {
                 bumpControls();
                 const t = Number(e.target.value);
                 if (mediaRef.current) mediaRef.current.currentTime = t;
                 setCurTime(t);
               }}
-              style={{ flex: 1, accentColor: '#e56a2c', height: 4 }}
               aria-label="播放进度"
             />
-            <span style={{ minWidth: 34, textAlign: 'right' }}>{fmtTime(duration)}</span>
+            <span className="ncm-time right">{fmtTime(duration)}</span>
           </div>
           <div className="ncm-ctrl-row">
             <button type="button" className={`ncm-icon-btn ${loopOne ? 'active' : ''}`} onClick={() => setLoopOne((v) => !v)} aria-label="单曲循环">
-              <RepeatIcon size={17} />
+              <RepeatIcon size={18} />
             </button>
             <button
               type="button"
@@ -365,10 +396,10 @@ export default function KidsVideoStage({
               onClick={() => prevLesson && onNavigateLesson?.(prevLesson.lessonId, { autoplay: true, radio: isSongMode })}
               aria-label="上一集"
             >
-              <SkipBackIcon size={18} />
+              <SkipBackIcon size={19} />
             </button>
             <button type="button" className="ncm-play-btn" onClick={togglePlay} aria-label={playing ? '暂停' : '播放'}>
-              {playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}
+              {playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
             </button>
             <button
               type="button"
@@ -377,15 +408,15 @@ export default function KidsVideoStage({
               onClick={() => nextLesson && onNavigateLesson?.(nextLesson.lessonId, { autoplay: true, radio: isSongMode })}
               aria-label="下一集"
             >
-              <SkipForwardIcon size={18} />
+              <SkipForwardIcon size={19} />
             </button>
             <button
               type="button"
-              className={`ncm-icon-btn ${sleepMins > 0 ? 'active' : ''}`}
-              onClick={() => setSleepMins((m) => SLEEP_OPTIONS[(SLEEP_OPTIONS.indexOf(m) + 1) % SLEEP_OPTIONS.length])}
-              aria-label="定时关闭"
+              className={`ncm-icon-btn ncm-rate-btn ${rate !== 1 ? 'active' : ''}`}
+              onClick={() => setRate((r) => RATES[(RATES.indexOf(r) + 1) % RATES.length])}
+              aria-label="切换语速"
             >
-              <ClockIcon size={17} />
+              {rate}×
             </button>
           </div>
         </footer>

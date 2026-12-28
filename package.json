@@ -17,9 +17,10 @@
     "web:dev": "npm --prefix web run dev",
     "web:build": "npm --prefix web run build",
     "web:lint": "npm --prefix web run lint",
+    "lint:ui": "node scripts/lint-ui.mjs",
     "build": "npm run server:build && npm run web:build",
     "start": "node scripts/start-prod.mjs",
     "start:prod": "node scripts/start-prod.mjs",
-    "verify:all": "npm run verify:phase1 && npm run server:typecheck && npm run server:build && npm run server:test && npm run web:lint && npm run web:build"
+    "verify:all": "npm run verify:phase1 && npm run server:typecheck && npm run server:build && npm run server:test && npm run web:lint && npm run lint:ui && npm run web:build"
   }
 }

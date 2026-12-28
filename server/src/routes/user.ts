@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getCatalog } from '../db/catalogCache';
 import { stmt } from '../db/stmtCache';
 import { flushDeviceTouches, invalidateAuthDevice, requireAuth } from '../middleware/auth';
+import { getCourseMediaMode, isLocalCourseMediaReady, resolveCourseMedia } from '../utils/courseMedia';
 import { resolveEffectiveMaxDevices } from '../utils/devices';
 import { AppError, asyncHandler } from '../utils/errors';
 
@@ -205,28 +206,70 @@ export function createUserRouter(): Router {
          FROM course_progress WHERE user_id = ? ORDER BY last_studied_at DESC LIMIT 8`
       ).all(uid) as Array<Record<string, any>>;
 
+      const mediaMode = getCourseMediaMode(req.db);
+      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+
       const courseRecent = courseRecentRaw.map((r) => {
         const meta = req.coursesDb
           ? (req.coursesDb
               .prepare(
-                `SELECT l.title AS lesson_title, l.seq, b.title AS book_title
+                `SELECT l.title AS lesson_title, l.seq, l.snapshot_local, l.snapshot_cdn,
+                        b.title AS book_title, b.cover_local, b.cover_cdn
                  FROM course_lessons l JOIN course_books b ON b.media_id = l.media_id
                  WHERE l.lesson_id = ?`
               )
-              .get(r.lesson_id) as { lesson_title: string; seq: number; book_title: string } | undefined)
+              .get(r.lesson_id) as Record<string, any> | undefined)
           : undefined;
+        const snap = resolveCourseMedia(
+          meta?.snapshot_local || meta?.cover_local || '',
+          meta?.snapshot_cdn || meta?.cover_cdn || '',
+          mediaMode,
+          localOk
+        );
         return {
           lessonId: r.lesson_id,
           mediaId: r.media_id,
           bookTitle: meta?.book_title || r.media_id,
           lessonTitle: meta?.lesson_title || r.lesson_id,
           seq: meta?.seq || 0,
+          snapshotUrl: snap.url,
+          snapshotFallbackUrl: snap.fallbackUrl,
           lastMode: r.last_mode,
           completed: r.completed === 1,
           bestExamScore: r.best_exam_score,
           lastStudiedAt: r.last_studied_at,
         };
       });
+
+      const dayRows = stmt(
+        req.db,
+        `SELECT d, SUM(sec) AS sec, COUNT(*) AS cnt FROM (
+           SELECT date(last_studied_at) AS d, total_duration_sec AS sec
+           FROM course_progress WHERE user_id = ? AND last_studied_at >= date('now', '-6 days')
+           UNION ALL
+           SELECT date(last_read_at) AS d, total_duration_sec AS sec
+           FROM reading_progress WHERE user_id = ? AND last_read_at >= date('now', '-6 days')
+         ) GROUP BY d`
+      ).all(uid, uid) as Array<{ d: string; sec: number; cnt: number }>;
+      const dayMap = new Map(dayRows.map((x) => [x.d, x]));
+      const weekLabels = ['日', '一', '二', '三', '四', '五', '六'];
+      const dailyTrend: Array<{ date: string; label: string; mins: number; count: number; isToday: boolean }> = [];
+      const now = new Date();
+      for (let i = 6; i >= 0; i -= 1) {
+        const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        const key = `${y}-${m}-${dd}`;
+        const hit = dayMap.get(key);
+        dailyTrend.push({
+          date: key,
+          label: i === 0 ? '今日' : `周${weekLabels[dt.getDay()]}`,
+          mins: hit ? Math.max(hit.cnt > 0 ? 1 : 0, Math.round((hit.sec || 0) / 60)) : 0,
+          count: hit?.cnt || 0,
+          isToday: i === 0,
+        });
+      }
 
       res.json({
         stats: {
@@ -247,6 +290,7 @@ export function createUserRouter(): Router {
           examsPassed: cs?.exams_passed || 0,
           recent: courseRecent,
         },
+        dailyTrend,
       });
     })
   );

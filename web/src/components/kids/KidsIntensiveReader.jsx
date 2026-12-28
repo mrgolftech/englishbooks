@@ -6,20 +6,14 @@ import { registerNativeBackHandler } from '../../lib/native';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
-  BookOpenIcon,
   CloseIcon,
-  FilmIcon,
-  HeartIcon,
-  LayersIcon,
-  MicIcon,
   PauseIcon,
   PlayIcon,
   ReplayIcon,
-  SettingsIcon,
-  VolumeIcon,
 } from '../Icons';
 import KidsReaderSettingsModal from './KidsReaderSettingsModal';
 import KidsRecorderBar from './KidsRecorderBar';
+import { KidsStageIcon } from './KidsStageIcons';
 
 const INTENSIVE_MODES = [
   { key: 'point', label: '自动连读', hint: '读完本页自动翻页', bg: 'linear-gradient(135deg,#fff3e6,#ffedd5)' },
@@ -94,11 +88,11 @@ export default function KidsIntensiveReader({
 
   useEffect(() => {
     clearTimeout(hideTimerRef.current);
-    if (controlsVisible && !settingsOpen && !tocOpen && !recOpen) {
+    if (player.isPlaying && controlsVisible && !settingsOpen && !tocOpen && !recOpen) {
       hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3800);
     }
     return () => clearTimeout(hideTimerRef.current);
-  }, [controlsVisible, settingsOpen, tocOpen, recOpen]);
+  }, [player.isPlaying, controlsVisible, settingsOpen, tocOpen, recOpen]);
 
   useEffect(() => () => clearTimeout(toastTimerRef.current), []);
 
@@ -161,7 +155,7 @@ export default function KidsIntensiveReader({
   const pokeControls = () => {
     setControlsVisible(true);
     clearTimeout(hideTimerRef.current);
-    if (!settingsOpen && !tocOpen && !recOpen) {
+    if (player.isPlaying && !settingsOpen && !tocOpen && !recOpen) {
       hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3800);
     }
   };
@@ -209,15 +203,15 @@ export default function KidsIntensiveReader({
         </Link>
         <div className="kids-mode-group">
           <button type="button" className={`kids-mode-tile ${!recOpen ? 'active' : ''}`} onClick={() => setRecOpen(false)}>
-            <BookOpenIcon size={17} />
+            <KidsStageIcon kind="read" size={18} />
             <span>阅读</span>
           </button>
           <button type="button" className={`kids-mode-tile ${recOpen ? 'active' : ''}`} onClick={() => setRecOpen((v) => !v)}>
-            <MicIcon size={17} />
+            <KidsStageIcon kind="mic" size={18} />
             <span>录音</span>
           </button>
           <button type="button" className="kids-mode-tile" onClick={onOpenStudy}>
-            <LayersIcon size={17} />
+            <KidsStageIcon kind="study" size={18} />
             <span>精讲</span>
           </button>
           {book.linkedCourse && (
@@ -226,14 +220,10 @@ export default function KidsIntensiveReader({
               className="kids-mode-tile"
               onClick={() => navigate(`/courses/${book.linkedCourse.mediaId}/lessons/${book.linkedCourse.lessonId}`)}
             >
-              <FilmIcon size={17} />
+              <KidsStageIcon kind="video" size={18} />
               <span>动画</span>
             </button>
           )}
-          <button type="button" className={`kids-mode-tile ${isFavorite ? 'active' : ''}`} onClick={onToggleFavorite}>
-            <HeartIcon size={17} filled={isFavorite} />
-            <span>收藏</span>
-          </button>
         </div>
       </div>
 
@@ -244,19 +234,24 @@ export default function KidsIntensiveReader({
         </button>
         {canToggleTrack && (
           <button type="button" className="kids-float-tile" onClick={onToggleTrack} aria-label="切换音轨">
-            {track === 'anim' ? <VolumeIcon size={17} /> : <MicIcon size={17} />}
+            <KidsStageIcon kind={track === 'anim' ? 'audio' : 'mic'} size={18} />
             <span>{track === 'anim' ? '原声' : '旁白'}</span>
           </button>
         )}
+        <button type="button" className={`kids-float-tile ${isFavorite ? 'active' : ''}`} onClick={onToggleFavorite} aria-label="收藏绘本">
+          <KidsStageIcon kind="fav" size={18} />
+          <span>收藏</span>
+        </button>
         <button type="button" className="kids-float-tile" onClick={() => setSettingsOpen(true)} aria-label="阅读设置">
-          <SettingsIcon size={18} />
+          <KidsStageIcon kind="settings" size={18} />
           <span>设置</span>
         </button>
       </div>
 
       <div className="kids-corner-bl" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
         <button type="button" className="kids-float-circle" onClick={() => setTocOpen(true)} aria-label="页码目录">
-          <LayersIcon size={19} />
+          <KidsStageIcon kind="toc" size={16} />
+          <span>目录</span>
         </button>
         <button type="button" className="kids-float-circle" onClick={player.replayCurrent} aria-label="复读本页">
           <ReplayIcon size={15} />
@@ -264,9 +259,14 @@ export default function KidsIntensiveReader({
         </button>
       </div>
 
-      <div className="kids-page-indicator">
-        {current.kind === 'cover' ? '封面' : current.kind === 'back' ? '封底' : `第 ${current.pageNo} 页`} · {slideIndex + 1}/{slides.length}
-      </div>
+      <button
+        type="button"
+        className="kids-page-indicator"
+        onClick={(e) => { e.stopPropagation(); pokeControls(); }}
+        aria-label="页码与呼出控制栏"
+      >
+        {current.kind === 'cover' ? '封面' : current.kind === 'back' ? '封底' : `第 ${slideIndex + 1}/${slides.length} 页`}
+      </button>
 
       {!hintOpen ? (
         <div className="kids-corner-br" onClick={(e) => e.stopPropagation()}>

@@ -6,21 +6,14 @@ import { registerNativeBackHandler } from '../../lib/native';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
-  BookmarkIcon,
-  BookOpenIcon,
-  CheckCircleIcon,
   CloseIcon,
-  FilmIcon,
-  LayersIcon,
-  MicIcon,
   PauseIcon,
   PlayIcon,
   ReplayIcon,
-  SettingsIcon,
-  SparklesIcon,
 } from '../Icons';
 import KidsReaderSettingsModal from './KidsReaderSettingsModal';
 import KidsRecorderBar from './KidsRecorderBar';
+import { KidsStageIcon } from './KidsStageIcons';
 
 function renderClickableText(text, onWordClick) {
   if (!text) return null;
@@ -63,7 +56,7 @@ export default function KidsCourseReader({
     loadKidsReaderPrefs(preferences.playbackRate || 1.0, preferences.captionMode !== 'en')
   );
   const [playing, setPlaying] = useState(false);
-  const [showHotspots, setShowHotspots] = useState(true);
+  const [showHotspots, setShowHotspots] = useState(false);
   const [hintOpen, setHintOpen] = useState(() => loadKidsReaderPrefs().readMode === 'sentence');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tocOpen, setTocOpen] = useState(false);
@@ -87,9 +80,9 @@ export default function KidsCourseReader({
 
   const scheduleHideControls = useCallback(() => {
     clearTimeout(hideTimerRef.current);
-    if (settingsOpen || tocOpen || recOpen) return;
+    if (!playing || settingsOpen || tocOpen || recOpen) return;
     hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3800);
-  }, [settingsOpen, tocOpen, recOpen]);
+  }, [playing, settingsOpen, tocOpen, recOpen]);
 
   const pokeControls = useCallback(() => {
     setControlsVisible(true);
@@ -97,13 +90,13 @@ export default function KidsCourseReader({
   }, [scheduleHideControls]);
 
   useEffect(() => {
-    if (controlsVisible && !settingsOpen && !tocOpen && !recOpen) {
+    if (playing && controlsVisible && !settingsOpen && !tocOpen && !recOpen) {
       scheduleHideControls();
     } else {
       clearTimeout(hideTimerRef.current);
     }
     return () => clearTimeout(hideTimerRef.current);
-  }, [controlsVisible, settingsOpen, tocOpen, recOpen, scheduleHideControls]);
+  }, [playing, controlsVisible, settingsOpen, tocOpen, recOpen, scheduleHideControls]);
 
   useEffect(() => () => clearTimeout(toastTimerRef.current), []);
 
@@ -235,7 +228,7 @@ export default function KidsCourseReader({
   };
 
   const modeShortLabel = { read: '阅读', dub: '录音', video: '视频', words: '单词', exam: '练习' };
-  const modeIcon = { read: BookOpenIcon, dub: MicIcon, video: FilmIcon, words: BookmarkIcon, exam: CheckCircleIcon };
+  const modeIconKind = { read: 'read', dub: 'dub', video: 'video', words: 'words', exam: 'exam' };
 
   if (!current) return null;
   const displayEn = activePr?.en || current.en || lesson.title;
@@ -321,26 +314,23 @@ export default function KidsCourseReader({
           <ArrowLeftIcon size={22} />
         </Link>
         <div className="kids-mode-group">
-          {availableModes.slice(0, 3).map((m) => {
-            const Icon = modeIcon[m.key] || BookOpenIcon;
-            return (
-              <button
-                key={m.key}
-                type="button"
-                className={`kids-mode-tile ${activeMode === m.key && !recOpen ? 'active' : ''}`}
-                onClick={() => { setRecOpen(false); onSelectMode(m.key); }}
-              >
-                <Icon size={17} />
-                <span>{modeShortLabel[m.key] || m.label}</span>
-              </button>
-            );
-          })}
+          {availableModes.slice(0, 3).map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              className={`kids-mode-tile ${activeMode === m.key && !recOpen ? 'active' : ''}`}
+              onClick={() => { setRecOpen(false); onSelectMode(m.key); }}
+            >
+              <KidsStageIcon kind={modeIconKind[m.key] || 'read'} size={18} />
+              <span>{modeShortLabel[m.key] || m.label}</span>
+            </button>
+          ))}
           <button
             type="button"
             className={`kids-mode-tile ${recOpen ? 'active' : ''}`}
             onClick={() => setRecOpen((v) => !v)}
           >
-            <MicIcon size={17} />
+            <KidsStageIcon kind="mic" size={18} />
             <span>录音</span>
           </button>
         </div>
@@ -356,23 +346,24 @@ export default function KidsCourseReader({
         {hasHotspots && (
           <button
             type="button"
-            className={`kids-float-tile ${showHotspots ? '' : 'muted'}`}
+            className={`kids-float-tile ${showHotspots ? 'active' : ''}`}
             onClick={() => setShowHotspots((v) => !v)}
             aria-label="切换点读框"
           >
-            <SparklesIcon size={17} />
-            <span>{showHotspots ? '点读' : '隐框'}</span>
+            <KidsStageIcon kind="tap" size={18} />
+            <span>点读</span>
           </button>
         )}
         <button type="button" className="kids-float-tile" onClick={() => setSettingsOpen(true)} aria-label="点读设置">
-          <SettingsIcon size={18} />
+          <KidsStageIcon kind="settings" size={18} />
           <span>设置</span>
         </button>
       </div>
 
       <div className="kids-corner-bl" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
         <button type="button" className="kids-float-circle" onClick={() => setTocOpen(true)} aria-label="页面目录">
-          <LayersIcon size={19} />
+          <KidsStageIcon kind="toc" size={16} />
+          <span>目录</span>
         </button>
         {hasAudio && (
           <button
@@ -387,9 +378,14 @@ export default function KidsCourseReader({
         )}
       </div>
 
-      <div className="kids-page-indicator">
+      <button
+        type="button"
+        className="kids-page-indicator"
+        onClick={(e) => { e.stopPropagation(); pokeControls(); }}
+        aria-label="页码与呼出控制栏"
+      >
         {imgAr > 1.5 ? `进度 ${pageIdx + 1}/${pages.length}` : `第 ${pageIdx + 1}/${pages.length} 页`}
-      </div>
+      </button>
 
       {!hintOpen ? (
         <div className="kids-corner-br" onClick={(e) => e.stopPropagation()}>

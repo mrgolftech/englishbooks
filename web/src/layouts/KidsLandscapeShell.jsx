@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeftIcon } from '../components/Icons';
+import { KidAnimalAvatar, getSavedKidAvatar } from '../components/kids/KidsAvatars';
+import { KidsStageIcon } from '../components/kids/KidsStageIcons';
 import { useAuth } from '../context/AuthContext';
 import { useViewport } from '../hooks/useViewport';
 
 const SUBPAGE_TITLES = {
   '/favorites': '我的收藏',
   '/notebooks': '生词本',
-  '/review': '智能复习',
-  '/stats': '学习统计',
-  '/settings': '个人设置与设备',
+  '/review': '单词复习',
+  '/stats': '成长手帐',
+  '/settings': '宝贝与家长',
   '/admin': '管理后台',
 };
 
@@ -28,15 +30,41 @@ export default function KidsLandscapeShell() {
   const showPortraitHint = !isNativeApp && isPortrait && width < 700 && !portraitDismissed;
 
   const portraitBanner = showPortraitHint ? (
-    <div className="kids-portrait-banner" role="status">
-      <span>横屏使用绘本点读与熏听体验更佳，建议旋转手机横屏浏览</span>
-      <button type="button" onClick={() => setPortraitDismissed(true)}>知道了</button>
+    <div className="kids-portrait-gate" role="dialog" aria-label="横屏体验提示">
+      <div className="kids-portrait-brand">
+        <img src="/logo-mark.svg" alt="趣听绘本" width={36} height={36} />
+        <span>趣听绘本</span>
+      </div>
+      <div className="kids-portrait-card">
+        <div className="kids-portrait-hero-row">
+          <KidAnimalAvatar id={getSavedKidAvatar()} size={56} />
+          <div className="kids-portrait-art" aria-hidden="true">
+            <svg width="46" height="46" viewBox="0 0 56 56" fill="none">
+              <rect x="11" y="16" width="34" height="24" rx="6" fill="#fff" stroke="#e56a2c" strokeWidth="3" />
+              <circle cx="40" cy="28" r="2" fill="#e56a2c" />
+              <path d="M18 11c5-4 13-4 18 0" stroke="#f59e0b" strokeWidth="2.8" strokeLinecap="round" />
+              <path d="M33 7l4 4-5 1.5" stroke="#f59e0b" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M38 45c-5 4-13 4-18 0" stroke="#e56a2c" strokeWidth="2.8" strokeLinecap="round" />
+              <path d="M23 49l-4-4 5-1.5" stroke="#e56a2c" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+        </div>
+        <h2 className="kids-portrait-title">横过来，看绘本更棒哦！</h2>
+        <p className="kids-portrait-desc">
+          专为横屏点读、黑胶熏听与趣味识词打造，
+          <br />
+          请将手机旋转至横屏体验。
+        </p>
+        <button type="button" className="kids-portrait-continue" onClick={() => setPortraitDismissed(true)}>
+          先继续竖屏看看
+        </button>
+      </div>
     </div>
   ) : null;
 
   if (fullBleed) {
     return (
-      <div className="kids-root">
+      <div className={`kids-root ${showPortraitHint ? 'has-portrait-gate' : ''}`}>
         {evictionNotice && (
           <div
             className="banner-ok"
@@ -69,19 +97,25 @@ export default function KidsLandscapeShell() {
   return (
     <div className="kids-root kids-shell-subpage">
       <header className="kids-sub-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="kids-sub-header-left">
           {!user?.mustChangePassword && (
-            <button type="button" className="kids-back-btn" onClick={() => navigate('/courses')}>
-              <ArrowLeftIcon size={18} />
-              <span>返回首页</span>
+            <button type="button" className="kids-book-back-circle" onClick={() => navigate('/courses')} aria-label="返回首页">
+              <ArrowLeftIcon size={20} />
             </button>
           )}
-          <strong style={{ fontSize: 16 }}>{title}</strong>
+          <h1 className="kids-sub-title">{title}</h1>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="kids-sub-header-right">
+          {location.pathname !== '/stats' && !user?.mustChangePassword && (
+            <Link to="/stats" className="kids-book-tool-btn">
+              <KidsStageIcon kind="journal" size={17} />
+              <span>成长手帐</span>
+            </Link>
+          )}
           {location.pathname !== '/settings' && !user?.mustChangePassword && (
-            <Link to="/settings" className="kids-pill-btn" style={{ minHeight: 34, padding: '0 12px' }}>
-              设置
+            <Link to="/settings" className="kids-book-tool-btn">
+              <KidsStageIcon kind="gear-warm" size={17} />
+              <span>设置</span>
             </Link>
           )}
         </div>

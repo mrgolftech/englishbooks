@@ -1,8 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../api/client';
-import { getTypeLabel, gradeQuestion, parseType5Blanks } from '../course/examHelpers';
+import { gradeQuestion, parseType5Blanks } from '../course/examHelpers';
 import { ArrowLeftIcon, ArrowRightIcon, CheckCircleIcon, ReplayIcon, VolumeIcon } from '../Icons';
+import { KidsStageIcon } from './KidsStageIcons';
+
+const KID_TYPE_LABEL = {
+  '1': '选一选',
+  '2': '多选一选',
+  '3': '判一判',
+  '4': '连词成句',
+  '5': '拼一拼',
+  '6': '排一排',
+  '10': '选词填空',
+  '11': '看图匹配',
+  '801': '读一读',
+};
+
+function stripToSpeech(html) {
+  return String(html || '')
+    .replace(/#\[:(.*?):\]#/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/_{2,}/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function beautifyQuestionHtml(html, isBlankType) {
+  let out = String(html || '');
+  if (isBlankType) {
+    out = out.replace(/#\[:(.*?):\]#/g, '<span class="kids-ex-blank">?</span>');
+  }
+  out = out.replace(/_{3,}/g, '<span class="kids-ex-blank">?</span>');
+  return out;
+}
 
 function SafeHtml({ html }) {
   const ref = useRef(null);
@@ -76,7 +108,43 @@ export default function KidsLessonExamStage({
 
   const curQ = visibleQuestions[Math.min(qIdx, Math.max(0, visibleQuestions.length - 1))] || null;
   const gradedCur = submitted && curQ ? gradeQuestion(curQ, answers[curQ.id]) : null;
-  const shortLabel = { read: '阅读', dub: '配音', video: '动画', words: '单词', exam: '练习' };
+  const shortLabel = { read: '阅读', dub: '配音', video: '动画', words: '单词', exam: '练习', audio: '快乐听' };
+
+  const playQuestionAudio = useCallback((q) => {
+    if (!q) return;
+    if (q.audio?.url && audioRef.current) {
+      audioRef.current.src = q.audio.url;
+      audioRef.current.play().catch(() => {});
+      return;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const text = stripToSpeech(`${q.titleRaw || q.titleHtml || ''} ${q.contentHtml || ''}`);
+      if (!text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = /[a-zA-Z]/.test(text) ? 'en-US' : 'zh-CN';
+        utt.rate = 0.88;
+        window.speechSynthesis.speak(utt);
+      } catch {
+        // ignore speech synthesis errors
+      }
+    }
+  }, []);
+
+  const speakOption = useCallback((text) => {
+    const clean = stripToSpeech(text);
+    if (!clean || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utt = new SpeechSynthesisUtterance(clean);
+      utt.lang = /[a-zA-Z]/.test(clean) ? 'en-US' : 'zh-CN';
+      utt.rate = 0.88;
+      window.speechSynthesis.speak(utt);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const handleSubmit = async () => {
     if (!questions.length) return;
@@ -121,23 +189,47 @@ export default function KidsLessonExamStage({
     const setVal = (v) => setAnswers((prev) => ({ ...prev, [q.id]: v }));
 
     if (type === '1' || type === '3' || type === '801') {
+      const opts = q.options || [];
       return (
-        <div className="kids-ex-grid">
-          {(q.options || []).map((opt) => (
-            <button
-              key={opt.key}
-              type="button"
-              disabled={submitted}
-              className={`kids-ex-opt ${val === opt.key ? 'active' : ''}`}
-              onClick={() => setVal(opt.key)}
-            >
-              <span className="cl-exam-opt-key">{opt.key}</span>
-              <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
-                {opt.image?.url && <img src={opt.image.url} alt={opt.key} referrerPolicy="no-referrer" className="kids-ex-opt-img" />}
-                {opt.html ? <SafeHtml html={opt.html} /> : <span>{opt.text}</span>}
+        <div className={`kids-ex-grid count-${opts.length}`}>
+          {opts.map((opt, oIdx) => {
+            const hasSpeech = Boolean(stripToSpeech(opt.html || opt.text));
+            return (
+              <div
+                key={opt.key}
+                role="button"
+                tabIndex={submitted ? -1 : 0}
+                aria-disabled={submitted}
+                className={`kids-ex-opt tone-${oIdx % 4} ${val === opt.key ? 'active' : ''}`}
+                onClick={() => !submitted && setVal(opt.key)}
+                onKeyDown={(e) => {
+                  if (!submitted && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    setVal(opt.key);
+                  }
+                }}
+              >
+                <span className="kids-ex-opt-badge">{opt.key}</span>
+                <div className="kids-ex-opt-content">
+                  {opt.image?.url && <img src={opt.image.url} alt={opt.key} referrerPolicy="no-referrer" className="kids-ex-opt-img" />}
+                  {opt.html ? <SafeHtml html={opt.html} /> : <span>{opt.text}</span>}
+                </div>
+                {hasSpeech && (
+                  <button
+                    type="button"
+                    className="kids-ex-opt-speak"
+                    aria-label={`朗读选项 ${opt.key}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakOption(opt.html || opt.text);
+                    }}
+                  >
+                    <VolumeIcon size={15} />
+                  </button>
+                )}
               </div>
-            </button>
-          ))}
+            );
+          })}
         </div>
       );
     }
@@ -235,125 +327,159 @@ export default function KidsLessonExamStage({
     return <div style={{ fontSize: 13, color: 'var(--kids-muted)' }}>本小题为拓展题型，交卷后可查看参考答案。</div>;
   };
 
-  const answeredCount = questions.filter((q) => {
+  const isQuestionAnswered = (q) => {
+    if (!q) return false;
     const v = answers[q.id];
     if (Array.isArray(v)) return v.some((x) => String(x || '').trim() !== '');
     if (v && typeof v === 'object') return Object.keys(v).length > 0;
     return v !== undefined && v !== '';
-  }).length;
+  };
+
+  const answeredCount = questions.filter(isQuestionAnswered).length;
+  const currentAnswered = isQuestionAnswered(curQ);
 
   return (
-    <div className="kids-root kids-sp-shell">
+    <div className="kids-root kids-sp-shell kids-ex-shell">
       <audio ref={audioRef} preload="none" referrerPolicy="no-referrer" />
-      <header className="kids-sp-bar">
+      <header className="kids-ex-top">
         <div className="kids-sp-bar-left">
-          <Link to={`/courses/${book.mediaId}`} className="kids-back-btn">
-            <ArrowLeftIcon size={17} />
-            <span>目录</span>
+          <Link to={`/courses/${book.mediaId}`} className="kids-book-back-circle" aria-label="返回课程目录">
+            <ArrowLeftIcon size={20} />
           </Link>
-          <span className="kids-sp-title">{lesson.title}</span>
-          <div className="kids-sp-modes">
+          <div className="ncm-mode-bar" role="tablist" aria-label="学习模式">
             {availableModes.map((m) => (
-              <button key={m.key} type="button" className={`kids-sp-mode-btn ${m.key === 'exam' ? 'active' : ''}`} onClick={() => onSelectMode(m.key)}>
-                {shortLabel[m.key] || m.label}
+              <button
+                key={m.key}
+                type="button"
+                role="tab"
+                aria-selected={m.key === 'exam'}
+                className={`ncm-mode-chip ${m.key === 'exam' ? 'active' : ''}`}
+                onClick={() => onSelectMode(m.key)}
+              >
+                <KidsStageIcon kind={m.key} size={15} />
+                <span>{shortLabel[m.key] || m.label}</span>
               </button>
             ))}
           </div>
         </div>
         <div className="kids-sp-bar-right">
           {papers.length > 1 && papers.map((p, i) => (
-            <button key={p.label} type="button" className={`kids-sp-mode-btn ${paperIdx === i ? 'active' : ''}`} onClick={() => { setPaperIdx(i); setAnswers({}); setSubmitted(false); setWrongOnly(false); setQIdx(0); }}>
+            <button key={p.label} type="button" className={`kids-book-tool-btn ${paperIdx === i ? 'active' : ''}`} onClick={() => { setPaperIdx(i); setAnswers({}); setSubmitted(false); setWrongOnly(false); setQIdx(0); }}>
               {p.label}
             </button>
           ))}
           {submitted && scoreInfo ? (
-            <span className="kids-pill-btn active" style={{ minHeight: 32, padding: '0 12px' }}>
-              得分 {scoreInfo.score} 分（{scoreInfo.correct}/{scoreInfo.total}）
+            <span className="kids-ex-score-pill">
+              ★ {scoreInfo.score} 分（{scoreInfo.correct}/{scoreInfo.total}）
             </span>
           ) : (
-            <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--kids-blue)' }}>
-              第 {visibleQuestions.length ? qIdx + 1 : 0} / {visibleQuestions.length} 题
+            <span className="kids-ex-prog-pill">
+              闯关 {visibleQuestions.length ? qIdx + 1 : 0} / {visibleQuestions.length}
             </span>
           )}
         </div>
       </header>
 
       {loading ? (
-        <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--kids-muted)' }}>正在加载课后测验...</div>
+        <div className="kids-loading-inline">
+          <span className="lr-spinner" aria-hidden="true" />
+          <span>正在准备闯关小游戏…</span>
+        </div>
       ) : error || !curQ ? (
-        <div style={{ flex: 1, display: 'grid', placeItems: 'center', color: 'var(--kids-muted)' }}>{error || '本课暂无测验题'}</div>
+        <div className="kids-loading-inline">{error || '本课暂无测验题'}</div>
       ) : (
         <main className="kids-ex-main">
           <section className="kids-ex-stem">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <span className="course-tag-chip accent">第 {curQ.index} 题 · {getTypeLabel(curQ.type)}</span>
-              {curQ.audio?.url && (
-                <button
-                  type="button"
-                  className="kids-pill-btn"
-                  style={{ minHeight: 32, padding: '0 10px' }}
-                  onClick={() => { if (audioRef.current) { audioRef.current.src = curQ.audio.url; audioRef.current.play().catch(() => {}); } }}
-                >
-                  <VolumeIcon size={15} style={{ color: 'var(--kids-blue)' }} />
-                  <span>听题目</span>
-                </button>
-              )}
+            <div className="kids-ex-stem-head">
+              <span className="kids-ex-quest-tag">★ 第 {curQ.index} 关 · {KID_TYPE_LABEL[String(curQ.type)] || '玩一玩'}</span>
+              <button
+                type="button"
+                className="kids-ex-speak-btn"
+                onClick={() => playQuestionAudio(curQ)}
+                aria-label="听题目朗读"
+              >
+                <VolumeIcon size={18} />
+                <span>听题目</span>
+              </button>
             </div>
-            {curQ.contentHtml && <SafeHtml html={curQ.contentHtml} />}
-            {curQ.titleHtml && (
-              <SafeHtml html={curQ.type === '5' ? curQ.titleHtml.replace(/#\[:(.*?):\]#/g, ' ____ ') : curQ.titleHtml} />
-            )}
-            {curQ.image?.url && <img src={curQ.image.url} alt={`第 ${curQ.index} 题`} referrerPolicy="no-referrer" className="kids-ex-stem-img" />}
+            <div className="kids-ex-stem-body">
+              <div className="kids-ex-stem-stage">
+                {curQ.contentHtml && <SafeHtml html={beautifyQuestionHtml(curQ.contentHtml, false)} />}
+                {curQ.titleHtml && (
+                  <SafeHtml html={beautifyQuestionHtml(curQ.titleHtml, String(curQ.type) === '5')} />
+                )}
+                {curQ.image?.url && (
+                  <div className="kids-ex-img-frame">
+                    <img src={curQ.image.url} alt={`第 ${curQ.index} 题`} referrerPolicy="no-referrer" className="kids-ex-stem-img" />
+                  </div>
+                )}
+              </div>
+            </div>
             {submitted && gradedCur && (
-              <div style={{ fontSize: 13, fontWeight: 700, color: gradedCur.isCorrect ? 'var(--success)' : 'var(--danger)' }}>
-                {gradedCur.isCorrect ? '✓ 回答正确！' : `✗ 参考答案：${gradedCur.expectedLabel}`}
+              <div className={`kids-ex-feedback ${gradedCur.isCorrect ? 'ok' : 'err'}`}>
+                {gradedCur.isCorrect ? '🎉 太棒了，答对啦！' : `💡 正确答案是：${gradedCur.expectedLabel}`}
               </div>
             )}
           </section>
 
           <section className="kids-ex-opts-panel">
+            <div className="kids-ex-opts-hint">
+              <KidsStageIcon kind="tap" size={16} />
+              <span>轻点卡片，选出正确答案</span>
+            </div>
             {renderOptions(curQ)}
           </section>
         </main>
       )}
 
       <footer className="kids-ex-foot">
-        <button type="button" className="kids-pill-btn" style={{ minHeight: 34 }} disabled={qIdx <= 0} onClick={() => setQIdx((i) => Math.max(0, i - 1))}>
-          <ArrowLeftIcon size={15} /> 上一题
+        <button type="button" className="kids-ex-nav-btn" disabled={qIdx <= 0} onClick={() => setQIdx((i) => Math.max(0, i - 1))}>
+          <ArrowLeftIcon size={16} />
+          <span>上一题</span>
         </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto' }}>
+        <div className="kids-ex-dots">
           {visibleQuestions.map((q, i) => (
             <button
               key={q.id}
               type="button"
-              className={`kids-wc-dot ${i === qIdx ? 'active' : ''}`}
-              style={answers[q.id] && i !== qIdx ? { background: 'var(--success)' } : undefined}
+              className={`kids-wc-dot ${i === qIdx ? 'active' : isQuestionAnswered(q) ? 'done' : ''}`}
               onClick={() => setQIdx(i)}
               aria-label={`跳到第 ${i + 1} 题`}
             />
           ))}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="kids-ex-foot-right">
           {submitted ? (
             <>
               {scoreInfo && scoreInfo.correct < scoreInfo.total && (
-                <button type="button" className="kids-pill-btn active" style={{ minHeight: 34 }} onClick={() => resetExam(true)}>
-                  <ReplayIcon size={14} /> 重做错题
+                <button type="button" className="kids-ex-nav-btn primary" onClick={() => resetExam(true)}>
+                  <ReplayIcon size={15} />
+                  <span>重做错题</span>
                 </button>
               )}
-              <button type="button" className="kids-pill-btn" style={{ minHeight: 34 }} onClick={() => resetExam(false)}>
-                整卷重练
+              <button type="button" className="kids-ex-nav-btn" onClick={() => resetExam(false)}>
+                <span>再玩一遍</span>
               </button>
             </>
           ) : qIdx < visibleQuestions.length - 1 ? (
-            <button type="button" className="kids-pill-btn active" style={{ minHeight: 34 }} onClick={() => setQIdx((i) => Math.min(visibleQuestions.length - 1, i + 1))}>
-              下一题 <ArrowRightIcon size={15} />
+            <button
+              type="button"
+              className={`kids-ex-nav-btn ${currentAnswered ? 'primary' : ''}`}
+              onClick={() => setQIdx((i) => Math.min(visibleQuestions.length - 1, i + 1))}
+            >
+              <span>下一题</span>
+              <ArrowRightIcon size={16} />
             </button>
           ) : (
-            <button type="button" className="kids-pill-btn active" style={{ minHeight: 34 }} onClick={handleSubmit}>
-              <CheckCircleIcon size={15} /> 交卷 ({answeredCount}/{questions.length})
+            <button
+              type="button"
+              className={`kids-ex-nav-btn ${answeredCount > 0 ? 'primary' : ''}`}
+              onClick={handleSubmit}
+            >
+              <CheckCircleIcon size={16} />
+              <span>提交 ({answeredCount}/{questions.length})</span>
             </button>
           )}
         </div>

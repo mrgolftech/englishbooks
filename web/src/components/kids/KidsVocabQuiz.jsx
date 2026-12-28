@@ -4,22 +4,49 @@ import { useAuth } from '../../context/AuthContext';
 import CourseImg from '../CourseImg';
 import { ArrowLeftIcon, HeartIcon, VolumeIcon } from '../Icons';
 
+function parseKidMeaning(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return { pos: '', zh: '' };
+  s = s
+    .replace(/【[^】]*】/g, '')
+    .replace(/〈[^〉]*〉/g, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/（[^）]*）/g, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/([a-zA-Z]{1,4}\.)(?=[^\s])/g, '$1 ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const parts = s
+    .split(/[；;]/)
+    .map((p) => p.trim())
+    .filter((p) => p && !/双鱼座|星座|化学|物理|数学|医学|法律|宗教|解剖|重要的部分|有趣的部分/.test(p));
+  const first = parts[0] || s;
+  const posMatch = first.match(/^([a-zA-Z]{1,4}\.)\s*(.*)$/);
+  const pos = posMatch ? posMatch[1] : '';
+  let zh = posMatch ? posMatch[2].trim() : first;
+  const clauses = zh.split(/[，,]/).map((p) => p.trim()).filter(Boolean);
+  if (clauses.length > 2) zh = clauses.slice(0, 2).join('，');
+  if (zh.length > 14) zh = `${zh.slice(0, 13)}…`;
+  return { pos, zh: zh || first.slice(0, 14) };
+}
+
 function formatKidMeaning(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  let clean = s.length > 18 ? s.replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '') : s;
-  clean = clean.replace(/\s+/g, ' ').trim();
-  const parts = clean.split(/[；;]/).map((p) => p.trim()).filter(Boolean);
-  if (!parts.length) return s.slice(0, 22);
-  let out = parts[0];
-  if (parts.length > 1 && out.length + parts[1].length <= 22) {
-    out = `${out}；${parts[1]}`;
-  }
-  if (out.length > 26) {
-    const sub = out.split(/[，,]/).map((p) => p.trim()).filter(Boolean);
-    out = sub.slice(0, 2).join('，');
-  }
-  return out.length > 28 ? `${out.slice(0, 27)}…` : out;
+  const { pos, zh } = parseKidMeaning(raw);
+  return pos ? `${pos} ${zh}` : zh;
+}
+
+function renderHighlightedSample(sample, targetWord) {
+  if (!sample || !targetWord) return sample;
+  const escaped = targetWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(\\b${escaped}\\w*\\b)`, 'gi');
+  const parts = String(sample).split(re);
+  return parts.map((p, i) =>
+    i % 2 === 1 ? (
+      <strong key={i} className="kids-quiz-sample-hl">{p}</strong>
+    ) : (
+      <span key={i}>{p}</span>
+    )
+  );
 }
 
 const CHOICE_LETTERS = ['A', 'B', 'C', 'D'];
@@ -169,60 +196,62 @@ export default function KidsVocabQuiz({ words = [], distractorPool = [], mediaId
     <div className="kids-root kids-vocab-page">
       <audio ref={audioRef} preload="none" referrerPolicy="no-referrer" />
       <header className="kids-book-top">
-        <button type="button" className="kids-back-btn" onClick={onExit}>
-          <ArrowLeftIcon size={18} />
-          <span>需学习 {queue.length}</span>
-        </button>
+        <div className="kids-book-left-title">
+          <button type="button" className="kids-book-back-circle" onClick={onExit} aria-label="返回选词">
+            <ArrowLeftIcon size={20} />
+          </button>
+          <span className="kids-quiz-remain-tag">还剩 {queue.length} 词</span>
+        </div>
         <div className="kids-quiz-prog-wrap" aria-label="练习进度">
           <div className="kids-quiz-prog-track">
-            <div className="kids-quiz-prog-fill" style={{ width: `${pct}%` }} />
+            <div className="kids-quiz-prog-fill" style={{ width: `${Math.max(pct, 6)}%` }} />
           </div>
-          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--kids-muted)', whiteSpace: 'nowrap' }}>
+          <span className="kids-quiz-prog-num">
             {doneCount}/{words.length}
           </span>
         </div>
         <button
           type="button"
-          className={`kids-pill-btn ${isSaved ? 'active' : ''}`}
+          className={`kids-book-tool-btn ${isSaved ? 'active' : ''}`}
           onClick={() => handleSaveWord(current)}
-          aria-label="加入生词本"
+          aria-label={isSaved ? '已加入生词本' : '收藏当前单词'}
         >
-          <HeartIcon size={17} filled={isSaved} />
-          <span>{isSaved ? '已入生词本' : '生词本'}</span>
+          <HeartIcon size={16} filled={isSaved} style={{ color: isSaved ? '#f43f5e' : '#9c846b' }} />
+          <span>{isSaved ? '已收藏' : '收藏词'}</span>
         </button>
       </header>
 
       <main className="kids-quiz-stage">
         <div className="kids-quiz-card">
           {hasPic && (
-            <CourseImg src={current.picture.url} fallbackSrc={current.picture.fallbackUrl} alt={current.word} className="kids-quiz-pic" />
+            <div className="kids-quiz-pic-frame">
+              <CourseImg src={current.picture.url} fallbackSrc={current.picture.fallbackUrl} alt={current.word} className="kids-quiz-pic" />
+            </div>
           )}
-          <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="kids-quiz-word-info">
             <div className="kids-quiz-word-row">
               <h1 className="kids-quiz-word">{current.word}</h1>
               {current.phonetic && <span className="kids-quiz-ipa">{current.phonetic}</span>}
               <button
                 type="button"
-                className="kids-pill-btn icon-only"
-                style={{ width: 34, minHeight: 34 }}
+                className="kids-quiz-speak-btn"
                 onClick={() => playAudio(current.audio)}
                 aria-label="朗读单词"
               >
-                <VolumeIcon size={17} style={{ color: 'var(--kids-blue)' }} />
+                <VolumeIcon size={20} />
               </button>
             </div>
             {current.sample && (
               <div className="kids-quiz-sample">
-                <span>{current.sample}</span>
+                <span>{renderHighlightedSample(current.sample, current.word)}</span>
                 {(current.sampleAudio?.url || current.sampleAudio?.fallbackUrl) && (
                   <button
                     type="button"
-                    className="kids-pill-btn icon-only"
-                    style={{ width: 30, minHeight: 30 }}
+                    className="kids-quiz-sample-btn"
                     onClick={() => playAudio(current.sampleAudio)}
                     aria-label="朗读例句"
                   >
-                    <VolumeIcon size={14} style={{ color: 'var(--kids-blue)' }} />
+                    <VolumeIcon size={15} />
                   </button>
                 )}
               </div>
@@ -234,6 +263,7 @@ export default function KidsVocabQuiz({ words = [], distractorPool = [], mediaId
           {choices.map((opt, idx) => {
             const isPicked = picked === opt.raw;
             const isCorrect = opt.raw === current.chinese;
+            const parsed = parseKidMeaning(opt.raw);
             const cls = picked
               ? isCorrect
                 ? 'correct'
@@ -246,11 +276,14 @@ export default function KidsVocabQuiz({ words = [], distractorPool = [], mediaId
                 key={opt.raw}
                 type="button"
                 title={opt.raw}
-                className={`kids-choice-btn ${cls}`}
+                className={`kids-choice-btn tone-${idx % 4} ${cls}`}
                 onClick={() => handleChoose(opt.raw)}
               >
                 <span className="kids-choice-badge">{CHOICE_LETTERS[idx] || idx + 1}</span>
-                <span style={{ flex: 1, minWidth: 0 }}>{opt.label}</span>
+                <span className="kids-choice-text">
+                  {parsed.pos && <span className="kids-choice-pos">{parsed.pos}</span>}
+                  <span className="kids-choice-zh">{parsed.zh}</span>
+                </span>
               </button>
             );
           })}
