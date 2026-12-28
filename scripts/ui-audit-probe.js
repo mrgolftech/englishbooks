@@ -68,7 +68,7 @@
     if (r.right > vw + 2 || r.bottom > vh + 2 || r.left < -2 || r.top < -2) {
       offscreenControls.push({ label: label || cls, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] });
     }
-    if (el.scrollWidth > el.clientWidth + 4 && cs.overflowX !== 'auto' && cs.overflowX !== 'scroll') {
+    if (el.scrollWidth > el.clientWidth + 1 && cs.overflowX !== 'auto' && cs.overflowX !== 'scroll') {
       clippedControls.push({ label: label || cls, sw: el.scrollWidth, cw: el.clientWidth });
     }
   }

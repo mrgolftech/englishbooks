@@ -1,16 +1,28 @@
 /* ===== Playful Single-Page Exam Stage (F08) ===== */
 .kids-ex-shell {
+  position: relative;
   background: var(--paper-dots), var(--kids-home-bg);
   background-size: 20px 20px, auto;
 }
 
 .kids-ex-top {
-  flex: 0 0 auto;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
   padding: max(10px, var(--kids-safe-t)) max(12px, var(--kids-safe-r)) 4px max(12px, var(--kids-safe-l));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
+.kids-ex-shell.controls-hidden .kids-ex-top {
+  opacity: 0;
+  transform: translateY(-14px);
+  pointer-events: none;
 }
 
 .kids-ex-prog-pill,
@@ -35,12 +47,14 @@
   flex: 1;
   min-height: 0;
   width: 100%;
-  max-width: 1080px;
+  height: 100%;
+  max-width: 1120px;
   margin: 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.12fr);
+  align-items: center;
   gap: 16px;
-  padding: 6px 22px 10px;
+  padding: 18px max(20px, var(--kids-safe-r)) 18px max(20px, var(--kids-safe-l));
   overflow: hidden;
 }
 
@@ -250,13 +264,24 @@
 .kids-ex-opt-img { max-height: 58px; max-width: 82px; object-fit: contain; border-radius: 8px; }
 
 .kids-ex-foot {
-  flex: 0 0 auto;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
   height: 54px;
-  padding: 0 max(22px, var(--kids-safe-r)) max(6px, var(--kids-safe-b)) max(22px, var(--kids-safe-l));
+  padding: 0 max(20px, var(--kids-safe-r)) max(8px, var(--kids-safe-b)) max(20px, var(--kids-safe-l));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
+.kids-ex-shell.controls-hidden .kids-ex-foot {
+  opacity: 0;
+  transform: translateY(14px);
+  pointer-events: none;
 }
 
 .kids-ex-dots { display: flex; align-items: center; gap: 7px; overflow-x: auto; }
@@ -270,12 +295,14 @@
   min-height: 40px;
   padding: 0 15px;
   border-radius: 10px;
-  border: 1.5px solid #efe4d5;
-  background: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.8);
+  background: rgba(255, 253, 249, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #5b4634;
   font-size: 13.5px;
   font-weight: 800;
-  box-shadow: var(--shadow-btn-lip);
+  box-shadow: 0 3px 0 rgba(214, 194, 168, 0.5);
 }
 
 .kids-ex-nav-btn.primary {
@@ -288,8 +315,8 @@
 .kids-ex-nav-btn:disabled { opacity: 0.42; box-shadow: none; }
 
 @media (min-width: 960px) and (min-height: 580px) {
-  .kids-ex-top { height: 66px; padding: 10px 30px 6px; }
-  .kids-ex-main { max-width: 960px; grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: center; gap: 22px; padding: 10px 30px 14px; }
+  .kids-ex-top { padding: 12px 30px 6px; }
+  .kids-ex-main { max-width: 960px; height: 100%; grid-template-columns: 1fr; grid-template-rows: auto auto; align-content: center; gap: 22px; padding: 16px 30px; }
   .kids-ex-stem { min-height: 290px; max-height: 330px; padding: 20px 26px; gap: 14px; border-radius: 26px; }
   .kids-ex-opts-panel { gap: 12px; }
   .kids-ex-opts-hint { font-size: 15px; }
@@ -304,6 +331,6 @@
   .kids-ex-opt-badge { flex: 0 0 42px; height: 42px; font-size: 17px; border-radius: 11px; }
   .kids-ex-opt-speak { width: 46px; height: 46px; }
   .kids-ex-opt-img { max-height: 96px; max-width: 120px; }
-  .kids-ex-foot { height: 68px; padding: 0 30px 12px; }
+  .kids-ex-foot { padding: 0 30px 14px; }
   .kids-ex-nav-btn { min-height: 46px; padding: 0 20px; font-size: 15px; }
 }

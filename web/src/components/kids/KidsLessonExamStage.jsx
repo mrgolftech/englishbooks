@@ -73,7 +73,24 @@ export default function KidsLessonExamStage({
   const [scoreInfo, setScoreInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [controlsVisible, setControlsVisible] = useState(true);
   const audioRef = useRef(null);
+  const hideTimerRef = useRef(null);
+
+  const scheduleHide = useCallback(() => {
+    clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3800);
+  }, []);
+
+  const pokeControls = useCallback(() => {
+    setControlsVisible(true);
+    scheduleHide();
+  }, [scheduleHide]);
+
+  useEffect(() => {
+    if (controlsVisible) scheduleHide();
+    return () => clearTimeout(hideTimerRef.current);
+  }, [controlsVisible, scheduleHide]);
 
   useEffect(() => {
     let active = true;
@@ -339,9 +356,12 @@ export default function KidsLessonExamStage({
   const currentAnswered = isQuestionAnswered(curQ);
 
   return (
-    <div className="kids-root kids-sp-shell kids-ex-shell">
+    <div
+      className={`kids-root kids-sp-shell kids-ex-shell ${controlsVisible ? '' : 'controls-hidden'}`}
+      onClick={() => setControlsVisible((v) => !v)}
+    >
       <audio ref={audioRef} preload="none" referrerPolicy="no-referrer" />
-      <header className="kids-ex-top">
+      <header className="kids-ex-top" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
         <div className="kids-sp-bar-left">
           <Link to={`/courses/${book.mediaId}`} className="kids-float-circle" aria-label="返回课程目录">
             <ArrowLeftIcon size={22} />
@@ -432,7 +452,7 @@ export default function KidsLessonExamStage({
         </main>
       )}
 
-      <footer className="kids-ex-foot">
+      <footer className="kids-ex-foot" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
         <button type="button" className="kids-ex-nav-btn" disabled={qIdx <= 0} onClick={() => setQIdx((i) => Math.max(0, i - 1))}>
           <ArrowLeftIcon size={16} />
           <span>上一题</span>

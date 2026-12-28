@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -18,7 +18,24 @@ export default function KidsLessonWordsStage({
   const [idx, setIdx] = useState(0);
   const [quizOpen, setQuizOpen] = useState(false);
   const [savedSet, setSavedSet] = useState(() => new Set());
+  const [controlsVisible, setControlsVisible] = useState(true);
   const audioRef = useRef(null);
+  const hideTimerRef = useRef(null);
+
+  const scheduleHide = useCallback(() => {
+    clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3800);
+  }, []);
+
+  const pokeControls = useCallback(() => {
+    setControlsVisible(true);
+    scheduleHide();
+  }, [scheduleHide]);
+
+  useEffect(() => {
+    if (controlsVisible) scheduleHide();
+    return () => clearTimeout(hideTimerRef.current);
+  }, [controlsVisible, scheduleHide]);
 
   const playSound = (media) => {
     const src = media?.url || media?.fallbackUrl;
@@ -84,9 +101,9 @@ export default function KidsLessonWordsStage({
   const modeIconKind = { read: 'read', dub: 'mic', video: 'audio', words: 'words', exam: 'exam' };
 
   return (
-    <div className="kids-root kids-sp-shell kids-ex-shell">
+    <div className={`kids-root kids-sp-shell kids-wc-shell ${controlsVisible ? '' : 'controls-hidden'}`}>
       <audio ref={audioRef} preload="none" referrerPolicy="no-referrer" />
-      <header className="kids-ex-top">
+      <header className="kids-ex-top" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
         <div className="kids-sp-bar-left">
           <Link to={`/courses/${book.mediaId}`} className="kids-float-circle" aria-label="返回课程目录">
             <ArrowLeftIcon size={22} />
@@ -121,22 +138,22 @@ export default function KidsLessonWordsStage({
         </div>
       </header>
 
-      <main className="kids-wc-main">
+      <main className="kids-wc-main" onClick={() => setControlsVisible((v) => !v)}>
         {!current ? (
           <div style={{ color: 'var(--kids-muted)' }}>本课暂无词卡</div>
         ) : (
           <>
             <button
               type="button"
-              className="kids-float-circle"
+              className="kids-float-circle kids-wc-flip prev"
               disabled={idx <= 0}
-              onClick={() => setIdx((i) => Math.max(0, i - 1))}
+              onClick={(e) => { e.stopPropagation(); pokeControls(); setIdx((i) => Math.max(0, i - 1)); }}
               aria-label="上一个词"
             >
               <ArrowLeftIcon size={22} />
             </button>
 
-            <article className="kids-wc-card">
+            <article className="kids-wc-card" onClick={(e) => { e.stopPropagation(); setControlsVisible((v) => !v); }}>
               {(current.picture?.url || current.picture?.fallbackUrl) && (
                 <CourseImg src={current.picture.url} fallbackSrc={current.picture.fallbackUrl} alt={current.word} className="kids-wc-pic" />
               )}
@@ -171,9 +188,9 @@ export default function KidsLessonWordsStage({
 
             <button
               type="button"
-              className="kids-float-circle"
+              className="kids-float-circle kids-wc-flip next"
               disabled={idx >= words.length - 1}
-              onClick={() => setIdx((i) => Math.min(words.length - 1, i + 1))}
+              onClick={(e) => { e.stopPropagation(); pokeControls(); setIdx((i) => Math.min(words.length - 1, i + 1)); }}
               aria-label="下一个词"
             >
               <ArrowRightIcon size={22} />
