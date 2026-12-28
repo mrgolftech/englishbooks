@@ -111,6 +111,33 @@ function checkCssFile(file) {
     }
   }
 
+  if (rel === 'web/src/styles/kids/vinyl.css') {
+    const activeBefore = text.match(/\.ncm-line\.active::before\s*\{([^}]*)\}/);
+    if (activeBefore && /\bwidth\s*:/.test(activeBefore[1])) {
+      report(file, 1, 'vinyl-no-active-left-bar', '快乐听高亮字幕禁止添加行首竖线，仅保留暖白光带与暖橙加粗文字。');
+    }
+    const rateBtn = text.match(/(?:^|\n)\.ncm-rate-btn\s*\{([^}]*)\}/);
+    if (rateBtn && (!/width\s*:\s*auto/.test(rateBtn[1]) || !/white-space\s*:\s*nowrap/.test(rateBtn[1]))) {
+      report(file, 1, 'vinyl-rate-btn-auto-width', '.ncm-rate-btn 必须声明 width: auto 与 white-space: nowrap，防止 1.25× 倍速按钮溢出。');
+    }
+  }
+
+  if (rel === 'web/src/styles/kids/exam.css') {
+    const topM = text.match(/(?:^|\n)\.kids-ex-top\s*\{([^}]*)\}/);
+    const footM = text.match(/(?:^|\n)\.kids-ex-foot\s*\{([^}]*)\}/);
+    if ((topM && !/position\s*:\s*absolute/.test(topM[1])) || (footM && !/position\s*:\s*absolute/.test(footM[1]))) {
+      report(file, 1, 'stage-floating-chrome', '练习页顶栏/底栏必须 position: absolute 悬浮不占内容高度，与绘本阅读页保持全屏一致。');
+    }
+  }
+
+  if (rel === 'web/src/styles/kids/stages.css') {
+    const wcTop = text.match(/\.kids-wc-shell\s+\.kids-ex-top\s*\{([^}]*)\}/);
+    const wcDots = text.match(/(?:^|\n)\.kids-wc-dots\s*\{([^}]*)\}/);
+    if ((wcTop && !/position\s*:\s*absolute/.test(wcTop[1])) || (wcDots && !/position\s*:\s*absolute/.test(wcDots[1]))) {
+      report(file, 1, 'stage-floating-chrome', '单词页顶栏/页点必须 position: absolute 悬浮不占内容高度，与绘本阅读页保持全屏一致。');
+    }
+  }
+
   if (rel === 'web/src/styles/kids/shelf.css') {
     const heroTagMatch = text.match(/\.kids-hero-tag\s*\{([^}]*)\}/s);
     if (heroTagMatch && !/white-space\s*:\s*nowrap/.test(heroTagMatch[1])) {
@@ -133,6 +160,9 @@ function checkJsFile(file) {
   }
   if (/web\/src\/components\/kids\/(KidsCourseReader|KidsIntensiveReader)\.jsx$/.test(rel) && /\bkids-zh-btn\b/.test(text)) {
     report(file, 1, 'reader-hint-minimal', '绘本阅读页右下提示框不得重复放置 A/中 语言切换按钮（统一在设置中切换），收起仅保留单箭头 ▼。');
+  }
+  if (/web\/src\/components\/kids\/(KidsLessonWordsStage|KidsLessonExamStage)\.jsx$/.test(rel) && !/controls-hidden/.test(text)) {
+    report(file, 1, 'stage-auto-hide', '单词/练习舞台必须支持 controls-hidden 自动隐藏与轻触显隐，与绘本阅读页保持一致。');
   }
   const lines = text.split(/\r?\n/);
 

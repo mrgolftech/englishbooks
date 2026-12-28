@@ -142,13 +142,17 @@
   const pageInd = document.querySelector('.kids-page-indicator');
   const hintDrawer = document.querySelector('.kids-hint-drawer');
   const discCol = document.querySelector('.ncm-disc-col');
+  const stageTop = document.querySelector('.kids-ex-top');
+  const rateBtn = document.querySelector('.ncm-rate-btn');
   const navConsistency = modeGroup
     ? {
         usesUnifiedGroup: true,
         frostedGlassOk: /blur\(/.test(getComputedStyle(modeGroup).backdropFilter || getComputedStyle(modeGroup).webkitBackdropFilter || ''),
+        stageChromeFloating: !stageTop || getComputedStyle(stageTop).position === 'absolute',
         pageIndicatorTopOk: !pageInd || pageInd.getBoundingClientRect().top < vh * 0.22,
         hintHasNoLangBtn: !hintDrawer || !hintDrawer.querySelector('.kids-zh-btn'),
         hasPlaylistBtn: !discCol || Boolean(document.querySelector('[aria-label="播放列表"]')),
+        rateBtnNoOverflow: !rateBtn || rateBtn.scrollWidth <= rateBtn.clientWidth + 1,
         tapHighlightTransparent: !discCol || getComputedStyle(discCol).webkitTapHighlightColor === 'rgba(0, 0, 0, 0)',
       }
     : null;
