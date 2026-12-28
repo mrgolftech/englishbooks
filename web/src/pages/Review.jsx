@@ -52,9 +52,9 @@ export default function Review() {
     <div className="kids-subpage-fit">
       <audio ref={audioRef} preload="none" referrerPolicy="no-referrer" />
       <div className="kids-pane-head" style={{ padding: '0 2px' }}>
-        <div className="kids-sp-modes" role="tablist">
-          <Link to="/notebooks" className="kids-sp-mode-btn" style={{ lineHeight: '30px' }}>生词本</Link>
-          <Link to="/review" className="kids-sp-mode-btn active" style={{ lineHeight: '30px' }}>间隔复习</Link>
+        <div className="kids-seg-tabs" role="tablist">
+          <Link to="/notebooks" className="kids-seg-tab" style={{ display: 'inline-flex', alignItems: 'center' }}>生词本</Link>
+          <Link to="/review" className="kids-seg-tab active" style={{ display: 'inline-flex', alignItems: 'center' }}>每日复习</Link>
         </div>
         <span style={{ fontSize: 12.5, color: 'var(--kids-muted)', fontWeight: 700 }}>
           {current ? `进度 ${idx + 1} / ${queue.length} · 已巩固 ${current.repetitions} 次 · 本次完成 ${doneCount} 词` : `本次已完成 ${doneCount} 词`}

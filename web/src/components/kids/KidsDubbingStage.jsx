@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { ArrowLeftIcon, ArrowRightIcon, MicIcon, PauseIcon, PlayIcon, VolumeIcon } from '../Icons';
+import { KidsStageIcon } from './KidsStageIcons';
+import KidsStageTopBar from './KidsStageTopBar';
 
 export default function KidsDubbingStage({
   book,
@@ -124,10 +125,9 @@ export default function KidsDubbingStage({
 
   const curLine = lines[Math.min(lineIdx, Math.max(0, lines.length - 1))] || null;
   const myUrl = recordings[lineIdx];
-  const shortLabel = { read: '阅读', dub: '配音', video: '动画', words: '单词', exam: '练习' };
 
   return (
-    <div className="kids-root kids-sp-shell">
+    <div className="kids-root kids-sp-shell kids-dub-shell">
       {hasBgAudio && (
         <audio
           ref={bgRef}
@@ -139,37 +139,37 @@ export default function KidsDubbingStage({
       )}
       <audio ref={playbackRef} preload="none" />
 
-      <header className="kids-sp-bar">
-        <div className="kids-sp-bar-left">
-          <Link to={`/courses/${book.mediaId}`} className="kids-back-btn">
-            <ArrowLeftIcon size={17} />
-            <span>目录</span>
-          </Link>
-          <span className="kids-sp-title">{lesson.title}</span>
-          {availableModes.length > 1 && (
-            <div className="kids-sp-modes">
-              {availableModes.map((m) => (
-                <button key={m.key} type="button" className={`kids-sp-mode-btn ${m.key === 'dub' ? 'active' : ''}`} onClick={() => onSelectMode(m.key)}>
-                  {shortLabel[m.key] || m.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="kids-sp-bar-right">
-          <button type="button" className={`kids-sp-mode-btn ${trackMode === 'orig' ? 'active' : ''}`} onClick={() => { stopAll(); setTrackMode('orig'); }}>
-            <VolumeIcon size={13} /> 原声
-          </button>
-          {hasBgAudio && (
-            <button type="button" className={`kids-sp-mode-btn ${trackMode === 'bg' ? 'active' : ''}`} onClick={() => { stopAll(); setTrackMode('bg'); }}>
-              <MicIcon size={13} /> 伴奏
+      <KidsStageTopBar
+        backTo={`/courses/${book.mediaId}`}
+        availableModes={availableModes}
+        activeMode="dub"
+        onSelectMode={onSelectMode}
+        right={
+          <>
+            <button
+              type="button"
+              className={`kids-float-tile ${trackMode === 'orig' ? 'active' : ''}`}
+              onClick={() => { stopAll(); setTrackMode('orig'); }}
+            >
+              <VolumeIcon size={16} />
+              <span>原声</span>
             </button>
-          )}
-          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--kids-muted)' }}>
-            {lines.length ? `${lineIdx + 1}/${lines.length}` : '0/0'}
-          </span>
-        </div>
-      </header>
+            {hasBgAudio && (
+              <button
+                type="button"
+                className={`kids-float-tile ${trackMode === 'bg' ? 'active' : ''}`}
+                onClick={() => { stopAll(); setTrackMode('bg'); }}
+              >
+                <KidsStageIcon kind="music" size={16} />
+                <span>伴奏</span>
+              </button>
+            )}
+            <span className="kids-ex-prog-pill">
+              已录 {Object.keys(recordings).length} / {lines.length}
+            </span>
+          </>
+        }
+      />
 
       <main className="kids-dub-main">
         <div className="kids-dub-video-wrap">
@@ -207,35 +207,43 @@ export default function KidsDubbingStage({
                     )
                   )}
                 </div>
-                {curLine.cn && <div style={{ fontSize: 13, color: 'var(--kids-muted)', marginTop: 6 }}>{curLine.cn}</div>}
+                {curLine.cn && <div style={{ fontSize: 13.5, color: 'var(--kids-muted)', marginTop: 6 }}>{curLine.cn}</div>}
                 {recError && <div style={{ fontSize: 12, color: 'var(--danger)', marginTop: 6 }}>{recError}</div>}
+              </div>
+
+              <div className={`kids-dub-cue ${recording ? 'is-rec' : ''}`} aria-live="polite">
+                <div className="kids-dub-waves" aria-hidden="true">
+                  <span /><span /><span /><span /><span />
+                </div>
+                <span>{recording ? '宝贝大声说吧，正在录音…' : myUrl ? '录好啦！点「回放」听听自己的声音' : '先听原声示范，再点橙色「配音」跟读吧'}</span>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button type="button" className="kids-pill-btn" style={{ flex: 1, justifyContent: 'center' }} onClick={() => playSegment(lineIdx, 'orig')}>
+                  <button type="button" className="kids-pill-btn" style={{ flex: 1, minHeight: 42, justifyContent: 'center' }} onClick={() => playSegment(lineIdx, 'orig')}>
                     <PlayIcon size={15} /> 原声示范
                   </button>
                   <button
                     type="button"
                     className="kids-pill-btn active"
-                    style={{ flex: 1, justifyContent: 'center', background: recording ? '#dc2626' : undefined, borderColor: recording ? '#dc2626' : undefined }}
+                    style={{ flex: 1, minHeight: 42, justifyContent: 'center', background: recording ? '#dc2626' : undefined, borderColor: recording ? '#dc2626' : undefined }}
                     onClick={toggleRecord}
                   >
                     {recording ? <PauseIcon size={15} /> : <MicIcon size={15} />}
                     <span>{recording ? '停止' : myUrl ? '重录' : '配音'}</span>
                   </button>
                   {myUrl && (
-                    <button type="button" className="kids-pill-btn" style={{ flex: 1, justifyContent: 'center' }} onClick={() => playSegment(lineIdx, 'bg', myUrl)}>
+                    <button type="button" className="kids-pill-btn" style={{ flex: 1, minHeight: 42, justifyContent: 'center' }} onClick={() => playSegment(lineIdx, 'bg', myUrl)}>
                       回放
                     </button>
                   )}
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <button type="button" className="kids-pill-btn" style={{ minHeight: 34 }} disabled={lineIdx <= 0} onClick={() => { stopAll(); setLineIdx((i) => Math.max(0, i - 1)); }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <button type="button" className="kids-pill-btn" style={{ minHeight: 40, opacity: lineIdx <= 0 ? 0.42 : 1 }} disabled={lineIdx <= 0} onClick={() => { stopAll(); setLineIdx((i) => Math.max(0, i - 1)); }}>
                     <ArrowLeftIcon size={14} /> 上一句
                   </button>
-                  <button type="button" className="kids-pill-btn" style={{ minHeight: 34 }} disabled={lineIdx >= lines.length - 1} onClick={() => { stopAll(); setLineIdx((i) => Math.min(lines.length - 1, i + 1)); }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--kids-muted)' }}>{lineIdx + 1} / {lines.length}</span>
+                  <button type="button" className="kids-pill-btn" style={{ minHeight: 40, opacity: lineIdx >= lines.length - 1 ? 0.42 : 1 }} disabled={lineIdx >= lines.length - 1} onClick={() => { stopAll(); setLineIdx((i) => Math.min(lines.length - 1, i + 1)); }}>
                     下一句 <ArrowRightIcon size={14} />
                   </button>
                 </div>

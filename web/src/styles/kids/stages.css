@@ -493,6 +493,13 @@
   overflow: hidden;
 }
 
+@media (max-height: 450px) {
+  .kids-wc-main { padding-top: 62px; padding-bottom: 42px; }
+  .kids-wc-card { height: min(100%, 272px); padding: 14px 22px; gap: 18px; }
+  .kids-wc-shell.controls-hidden .kids-wc-main { padding-top: 14px; padding-bottom: 14px; }
+  .kids-wc-shell.controls-hidden .kids-wc-card { height: min(100%, 326px); }
+}
+
 .kids-wc-pic {
   width: min(220px, 36%);
   height: min(220px, 100%);
@@ -600,34 +607,92 @@
   gap: 10px;
 }
 
-/* Single-Page Split Dubbing Stage */
+/* Single-Page Split Dubbing Stage (Unified Warm-Paper Chrome) */
+.kids-dub-shell {
+  position: relative;
+  background: var(--paper-dots), var(--kids-home-bg);
+  background-size: 20px 20px, auto;
+}
+
 .kids-dub-main {
   flex: 1;
   min-height: 0;
+  width: 100%;
+  height: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 14px;
+  padding: max(68px, calc(var(--kids-safe-t) + 58px)) max(18px, var(--kids-safe-r)) max(14px, var(--kids-safe-b)) max(18px, var(--kids-safe-l));
   overflow: hidden;
 }
 
 .kids-dub-video-wrap {
+  align-self: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 100%;
   min-height: 0;
-  border-radius: 16px;
+  border-radius: 20px;
+  border: 1.5px solid #efe4d5;
+  box-shadow: 0 5px 0 #eadbc6, 0 12px 24px rgba(120, 82, 44, 0.1);
   overflow: hidden;
-  background: #0b0d12;
+  background: #2b231d;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+.kids-dub-cue {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fff9f0;
+  border: 1.5px dashed #eed6b9;
+  color: #7c644b;
+  font-size: 13px;
+  font-weight: 800;
+}
+.kids-dub-cue.is-rec {
+  background: #fff1f2;
+  border-color: #fda4af;
+  color: #be123c;
+}
+.kids-dub-waves {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.kids-dub-waves span {
+  width: 4px;
+  border-radius: 99px;
+  background: #f59e0b;
+  height: 8px;
+}
+.kids-dub-waves span:nth-child(2) { height: 16px; background: #e56a2c; }
+.kids-dub-waves span:nth-child(3) { height: 12px; background: #fb923c; }
+.kids-dub-waves span:nth-child(4) { height: 18px; background: #e56a2c; }
+.kids-dub-waves span:nth-child(5) { height: 10px; background: #f59e0b; }
+.kids-dub-cue.is-rec .kids-dub-waves span {
+  background: #f43f5e;
+  animation: kidsWave 0.7s ease-in-out infinite alternate;
+}
+.kids-dub-cue.is-rec .kids-dub-waves span:nth-child(even) { animation-delay: 0.25s; }
+@keyframes kidsWave {
+  from { height: 6px; }
+  to { height: 20px; }
+}
+
 .kids-dub-card {
   min-height: 0;
   background: var(--kids-surface);
-  border: 1px solid var(--kids-border);
-  border-radius: 18px;
-  padding: 14px 16px;
-  box-shadow: var(--kids-shadow);
+  border: 1.5px solid #efe4d5;
+  border-radius: 20px;
+  padding: 16px 18px;
+  box-shadow: 0 5px 0 #eadbc6, 0 12px 24px rgba(120, 82, 44, 0.08);
   display: flex;
   flex-direction: column;
   justify-content: space-between;

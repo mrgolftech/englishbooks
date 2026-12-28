@@ -296,7 +296,7 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
                   const target = c.singleMediaId
                     ? `/courses/${c.singleMediaId}`
                     : `/courses?section=${encodeURIComponent(sec.slug)}&col=${encodeURIComponent(c.slug)}`;
-                  const makeTall = items.length === 3 && idx === 0;
+                  const makeTall = (items.length === 3 && idx === 0) || (items.length === 5 && idx === 4);
                   return (
                     <Link key={c.slug} to={target} className={`kids-home-card ${makeTall ? 'tall' : ''}`}>
                       <div className="kids-home-card-media is-contain">
@@ -313,7 +313,7 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
                 })}
               </div>
               <Link to={`/courses?section=${encodeURIComponent(sec.slug)}`} className="kids-view-all-strip" aria-label={`查看全部${sec.title}`}>
-                <span>查看全部</span>
+                <span className="kids-view-all-label">查看全部</span>
                 <span className="kids-view-all-dot">
                   <ArrowRightIcon size={13} />
                 </span>
@@ -343,7 +343,7 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
               ))}
             </div>
             <Link to="/courses?section=intensive-books" className="kids-view-all-strip" aria-label="查看全部动画精讲">
-              <span>查看全部</span>
+              <span className="kids-view-all-label">查看全部</span>
               <span className="kids-view-all-dot">
                 <ArrowRightIcon size={13} />
               </span>

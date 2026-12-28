@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
-import { BookmarkIcon, BookOpenIcon, CheckCircleIcon, FilmIcon, MicIcon, MusicIcon } from '../components/Icons';
+import { buildLessonModes, getLessonCapabilities, pickDefaultMode } from '../lib/courseCapabilities';
+import { optimizeCdnImg } from '../lib/cdnImg';
 import KidsCourseReader from '../components/kids/KidsCourseReader';
 import KidsDubbingStage from '../components/kids/KidsDubbingStage';
 import KidsLessonExamStage from '../components/kids/KidsLessonExamStage';
 import KidsLessonWordsStage from '../components/kids/KidsLessonWordsStage';
+import KidsStageTopBar from '../components/kids/KidsStageTopBar';
 import KidsVideoStage from '../components/kids/KidsVideoStage';
 import WordLookupModal from '../components/reader/WordLookupModal';
 
@@ -33,19 +35,13 @@ export default function CourseLesson() {
       .then((res) => {
         if (!active) return;
         setData(res);
-        const l = res.lesson;
-        const isSong = res.book?.sectionSlug === 'songs';
-        const isDub = res.book?.sectionSlug === 'dubbing' || (l.hasBgAudio && (l.dubbingTimeline || []).length > 0);
-        if (requestedMode === 'words' && (l.words || []).length > 0) setMode('words');
-        else if (requestedMode === 'exam' && l.hasExam) setMode('exam');
-        else if (requestedMode === 'dub' && l.hasVideo && l.hasBgAudio) setMode('dub');
-        else if (requestedMode === 'video' && (l.hasVideo || l.hasAudio)) setMode('video');
-        else if (requestedMode === 'read' && l.hasPages) setMode('read');
-        else if (isDub && l.hasVideo) setMode('dub');
-        else if ((radioFlag || isSong) && (l.hasVideo || l.hasAudio)) setMode('video');
-        else if (l.hasPages && (!l.hasVideo || res.book?.sectionSlug === 'readers')) setMode('read');
-        else if (l.hasVideo) setMode('video');
-        else setMode('read');
+        setMode(
+          pickDefaultMode(res.lesson, {
+            sectionSlug: res.book?.sectionSlug || '',
+            radioFlag,
+            requestedMode,
+          })
+        );
       })
       .catch((err) => {
         if (active) setError(err?.message || '加载课时失败');
@@ -75,29 +71,18 @@ export default function CourseLesson() {
       const qs = new URLSearchParams();
       if (opts.autoplay) qs.set('autoplay', '1');
       if (opts.radio) qs.set('radio', '1');
+      if (opts.mode) qs.set('mode', opts.mode);
       const suf = qs.toString() ? `?${qs.toString()}` : '';
       navigate(`/courses/${mediaId}/lessons/${targetLessonId}${suf}`);
     },
     [mediaId, navigate]
   );
 
-  const availableModes = useMemo(() => {
-    const l = data?.lesson;
-    if (!l) return [];
-    const list = [];
-    if (l.hasPages) list.push({ key: 'read', label: l.hasPointReads ? '绘本点读' : '绘本阅读', icon: BookOpenIcon });
-    if (l.hasBgAudio && (l.dubbingTimeline || []).length > 0) list.push({ key: 'dub', label: '趣味配音', icon: MicIcon });
-    if (l.hasVideo || (data.book?.sectionSlug === 'songs' && l.hasAudio)) {
-      list.push({
-        key: 'video',
-        label: data.book?.sectionSlug === 'songs' ? '儿歌连播' : '看动画',
-        icon: data.book?.sectionSlug === 'songs' ? MusicIcon : FilmIcon,
-      });
-    }
-    if ((l.words || []).length > 0) list.push({ key: 'words', label: `词卡 (${l.words.length})`, icon: BookmarkIcon });
-    if (l.hasExam) list.push({ key: 'exam', label: `测验 (${l.examQuestionCount})`, icon: CheckCircleIcon });
-    return list;
-  }, [data]);
+  const availableModes = useMemo(
+    () => (data?.lesson ? buildLessonModes(data.lesson) : []),
+    [data]
+  );
+  const caps = useMemo(() => getLessonCapabilities(data?.lesson), [data]);
 
   if (loading && !data) {
     return (
@@ -134,7 +119,7 @@ export default function CourseLesson() {
           onWordClick={(word, contextSentence) => setWordQuery({ word, contextSentence })}
           onProgress={reportProgress}
         />
-      ) : mode === 'read' && lesson.hasPages ? (
+      ) : mode === 'read' && caps.canOpenReader ? (
         <KidsCourseReader
           book={book}
           lesson={lesson}
@@ -148,13 +133,14 @@ export default function CourseLesson() {
           onWordClick={(word, contextSentence) => setWordQuery({ word, contextSentence })}
           onProgress={reportProgress}
         />
-      ) : (
+      ) : (mode === 'audio' && caps.canListen) || (mode === 'video' && caps.canWatch) ? (
         <KidsVideoStage
           book={book}
           lesson={lesson}
+          initialMode={mode}
           availableModes={availableModes}
           onSelectMode={setMode}
-          isSongMode={isSongSection || radioFlag}
+          isSongMode={isSongSection || radioFlag || mode === 'audio'}
           autoPlayOnLoad={autoPlayFlag}
           prevLesson={prevLesson}
           nextLesson={nextLesson}
@@ -162,6 +148,27 @@ export default function CourseLesson() {
           onWordClick={(word, contextSentence) => setWordQuery({ word, contextSentence })}
           onProgress={reportProgress}
         />
+      ) : (
+        <div className="kids-root kids-wc-shell">
+          <KidsStageTopBar
+            backTo={`/courses/${book.mediaId}`}
+            availableModes={availableModes}
+            activeMode={mode}
+            onSelectMode={setMode}
+          />
+          <main className="kids-wc-main" style={{ paddingTop: 64 }}>
+            {(lesson.pages?.[0]?.imageUrl || lesson.snapshot?.url) ? (
+              <img
+                src={optimizeCdnImg(lesson.pages?.[0]?.imageUrl || lesson.snapshot?.url, 1280, 86)}
+                alt={lesson.title}
+                referrerPolicy="no-referrer"
+                style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 16, boxShadow: '0 8px 24px rgba(84,58,30,0.12)' }}
+              />
+            ) : (
+              <div style={{ color: 'var(--kids-muted)', fontWeight: 700 }}>{lesson.title}</div>
+            )}
+          </main>
+        </div>
       )}
       <WordLookupModal
         query={wordQuery}

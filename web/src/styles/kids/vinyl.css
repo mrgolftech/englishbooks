@@ -1,4 +1,4 @@
-/* ===== 11. Warm-Paper Style "蹇箰鍚? Vinyl Player ===== */
+/* ===== 11. Warm-Paper Style "快乐听" & Cinema Video Player ===== */
 .ncm-shell {
   position: fixed;
   inset: 0;
@@ -38,6 +38,95 @@
   background-size: auto, 20px 20px;
 }
 
+.kids-vid-cinema {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--kids-home-bg);
+  color: var(--kids-ink);
+}
+.kids-vid-bg {
+  position: absolute;
+  inset: -28px;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.kids-vid-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(44px) saturate(1.1) brightness(0.92);
+  opacity: 0.34;
+  transform: scale(1.18);
+}
+.kids-vid-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 249, 238, 0.36), rgba(242, 232, 214, 0.84));
+}
+.kids-vid-cinema .kids-vid-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+.kids-vid-cinema .kids-vid-sub-overlay {
+  bottom: max(116px, calc(var(--kids-safe-b) + 104px));
+  transition: bottom 0.26s ease;
+}
+.kids-vid-cinema.controls-hidden .kids-vid-sub-overlay {
+  bottom: max(22px, calc(var(--kids-safe-b) + 14px));
+}
+.kids-vid-cinema .ncm-top { z-index: 22; }
+.kids-vid-cinema .kids-float-circle,
+.kids-vid-cinema .kids-mode-group,
+.kids-vid-cinema .kids-float-tile:not(.primary):not(.active) {
+  background: rgba(255, 253, 249, 0.90);
+  border-color: rgba(235, 222, 204, 0.95);
+}
+.kids-vid-cinema .ncm-foot {
+  z-index: 22;
+  background: linear-gradient(180deg, rgba(248, 242, 231, 0) 0%, rgba(248, 242, 231, 0.82) 52%, rgba(245, 236, 222, 0.95) 100%);
+}
+.kids-vid-cinema .ncm-time { color: #5b4634; }
+.kids-vid-cinema .ncm-icon-btn:disabled {
+  background: rgba(255, 253, 249, 0.72);
+  opacity: 0.45;
+}
+.kids-vid-cinema.controls-hidden .ncm-top { opacity: 0; transform: translateY(-16px); pointer-events: none; }
+.kids-vid-cinema.controls-hidden .ncm-foot { opacity: 0; transform: translateY(16px); pointer-events: none; }
+.kids-vid-title-pill {
+  position: absolute;
+  top: max(12px, var(--kids-safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: min(38vw, 320px);
+  padding: 5px 14px;
+  border-radius: 10px;
+  background: rgba(255, 253, 249, 0.76);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1.5px solid rgba(255, 255, 255, 0.8);
+  color: var(--kids-ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+.kids-vid-cinema.controls-hidden .kids-vid-title-pill { opacity: 0; }
+@media (max-height: 500px) {
+  .kids-vid-title-pill { display: none; }
+}
 .ncm-top {
   position: absolute;
   top: 0;

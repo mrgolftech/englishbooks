@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useSwipeNav } from '../../hooks/useSwipeNav';
 import { optimizeCdnImg } from '../../lib/cdnImg';
 import { loadKidsReaderPrefs, saveKidsReaderPrefs } from '../../lib/kidsReaderPrefs';
 import { registerNativeBackHandler } from '../../lib/native';
@@ -69,7 +70,6 @@ export default function KidsCourseReader({
   const [audioSrc, setAudioSrc] = useState(lesson.audio?.url || lesson.audio?.fallbackUrl || '');
   const audioRef = useRef(null);
   const segEndRef = useRef(null);
-  const touchStartX = useRef(null);
   const hideTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
 
@@ -237,8 +237,10 @@ export default function KidsCourseReader({
     }).catch(() => {});
   };
 
-  const modeShortLabel = { read: '阅读', dub: '录音', video: '视频', words: '单词', exam: '练习' };
-  const modeIconKind = { read: 'read', dub: 'dub', video: 'video', words: 'words', exam: 'exam' };
+  const swipeHandlers = useSwipeNav({
+    onPrev: () => { if (pageIdx > 0) goToPage(pageIdx - 1, false); },
+    onNext: () => { if (pageIdx < pages.length - 1) goToPage(pageIdx + 1, false); },
+  });
 
   if (!current) return null;
   const displayEn = activePr?.en || current.en || lesson.title;
@@ -248,14 +250,9 @@ export default function KidsCourseReader({
   return (
     <div
       className={`kids-root kids-reader-shell ${controlsVisible ? '' : 'controls-hidden'} ${hintOpen ? 'hint-open' : ''}`}
-      onTouchStart={(e) => { touchStartX.current = e.touches?.[0]?.clientX ?? null; }}
-      onTouchEnd={(e) => {
-        if (touchStartX.current === null) return;
-        const dx = (e.changedTouches?.[0]?.clientX ?? touchStartX.current) - touchStartX.current;
-        touchStartX.current = null;
-        if (dx > 50 && pageIdx > 0) goToPage(pageIdx - 1, false);
-        else if (dx < -50 && pageIdx < pages.length - 1) goToPage(pageIdx + 1, false);
-      }}
+      data-page-count={pages.length}
+      data-has-point-reads={hasHotspots ? '1' : '0'}
+      {...swipeHandlers}
     >
       {toastMsg && <div className="kids-reader-toast" role="status">{toastMsg}</div>}
       {hasAudio && (
@@ -335,8 +332,8 @@ export default function KidsCourseReader({
               className={`kids-mode-tile ${activeMode === m.key && !recOpen ? 'active' : ''}`}
               onClick={() => { setRecOpen(false); onSelectMode(m.key); }}
             >
-              <KidsStageIcon kind={modeIconKind[m.key] || 'read'} size={18} />
-              <span>{modeShortLabel[m.key] || m.label}</span>
+              <KidsStageIcon kind={m.iconKind || m.key} size={18} />
+              <span>{m.label}</span>
             </button>
           ))}
           <button
@@ -365,7 +362,7 @@ export default function KidsCourseReader({
             aria-label="切换点读框"
           >
             <KidsStageIcon kind="tap" size={18} />
-            <span>点读</span>
+            <span>{showHotspots ? '隐框' : '热区'}</span>
           </button>
         )}
         <button type="button" className="kids-float-tile" onClick={() => setSettingsOpen(true)} aria-label="点读设置">

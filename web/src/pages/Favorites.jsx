@@ -56,23 +56,25 @@ export default function Favorites() {
                 state={{ backTo: '/favorites' }}
                 className="kids-book-tile"
               >
-                <div className="kids-book-cover-wrap">
+                <div className="kids-book-cover-box">
                   <CourseImg src={mediaUrl(book.coverPath)} alt={book.title} />
                   <button
                     type="button"
-                    className="kids-book-corner"
-                    style={{ top: 8, right: 8, bottom: 'auto', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 3 }}
+                    className="kids-corner-tag"
+                    style={{ top: 6, right: 6, bottom: 'auto', border: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 28, minHeight: 28, padding: 0 }}
                     onClick={(e) => handleRemove(e, book)}
                     aria-label="取消收藏"
                     title="取消收藏"
                   >
-                    <HeartIcon size={12} filled />
+                    <HeartIcon size={13} filled />
                   </button>
-                  <span className="kids-book-corner">
+                  <span className="kids-corner-tag">
                     {book.completed ? '已读完' : book.lastPage ? `第 ${book.lastPage} 页` : '精讲'}
                   </span>
                 </div>
-                <div className="kids-book-tile-title">#{book.number} {book.title}</div>
+                <div className="kids-book-tile-meta">
+                  <h3 className="kids-book-tile-title">#{book.number} {book.title}</h3>
+                </div>
               </Link>
             ))}
           </div>

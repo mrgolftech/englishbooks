@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../api/client';
+import { cleanKidMeaning } from '../lib/kidText';
 import { VolumeIcon } from '../components/Icons';
 
 export default function Notebooks() {
@@ -71,112 +72,107 @@ export default function Notebooks() {
   return (
       <div className="kids-subpage-fit">
         <audio ref={audioRef} preload="none" />
-        <div className="kids-nb-layout">
-          <aside className="kids-pane-card" aria-label="生词本列表">
-            <div className="kids-sp-modes" style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr' }} role="tablist">
-              <Link to="/notebooks" className="kids-sp-mode-btn active" style={{ textAlign: 'center', lineHeight: '30px' }}>生词本</Link>
-              <Link to="/review" className="kids-sp-mode-btn" style={{ textAlign: 'center', lineHeight: '30px' }}>间隔复习</Link>
+        <div className="kids-nb-topbar">
+          <div className="kids-nb-topbar-left">
+            <div className="kids-seg-tabs" role="tablist">
+              <Link to="/notebooks" className="kids-seg-tab active" style={{ display: 'inline-flex', alignItems: 'center' }}>生词本</Link>
+              <Link to="/review" className="kids-seg-tab" style={{ display: 'inline-flex', alignItems: 'center' }}>每日复习</Link>
             </div>
-            <div className="kids-pane-scroll">
+            <div className="kids-nb-chips" role="tablist" aria-label="生词本切换">
               {notebooks.map((nb) => (
                 <button
                   key={nb.id}
                   type="button"
-                  className={`kids-shelf-nav-item ${activeId === nb.id ? 'active' : ''}`}
-                  style={{ minHeight: 38, padding: '6px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}
+                  className={`kids-unit-pill ${activeId === nb.id ? 'active' : ''}`}
                   onClick={() => setActiveId(nb.id)}
                 >
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{nb.name}</span>
-                  <em style={{ fontStyle: 'normal', fontSize: 11.5, opacity: 0.78 }}>{nb.itemCount}</em>
+                  {nb.name} ({nb.itemCount})
                 </button>
               ))}
             </div>
-            <form onSubmit={handleCreate} style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+          </div>
+          <div className="kids-nb-topbar-right">
+            <form onSubmit={handleCreate} className="kids-nb-new-form">
               <input
                 type="text"
-                placeholder="新建生词本..."
+                placeholder="新建词本名"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  height: 34,
-                  padding: '0 9px',
-                  borderRadius: 9,
-                  border: '1px solid var(--border-strong)',
-                  background: 'var(--bg-page)',
-                  fontSize: 12.5,
-                }}
+                className="kids-nb-new-input"
               />
-              <button type="submit" className="btn-primary btn-sm" style={{ minHeight: 34, padding: '0 10px' }}>新建</button>
+              <button type="submit" className="kids-book-tool-btn">新建</button>
             </form>
             {activeNb && !activeNb.isDefault && (
-              <button type="button" className="btn-danger btn-sm" style={{ width: '100%', minHeight: 32 }} onClick={() => handleDeleteNb(activeNb)}>
-                删除「{activeNb.name}」
+              <button type="button" className="kids-nb-del" onClick={() => handleDeleteNb(activeNb)}>
+                删词本
               </button>
             )}
-            {msg && <div className="banner-err" style={{ fontSize: 12 }}>{msg}</div>}
-          </aside>
+          </div>
+        </div>
+        {msg && <div className="banner-err" style={{ fontSize: 12 }}>{msg}</div>}
 
-          <section className="kids-pane-card" aria-label="单词列表">
-            <div className="kids-pane-head">
-              <strong style={{ fontSize: 14 }}>{activeNb?.name || '生词本'}（{items.length} 词）</strong>
-              <span style={{ fontSize: 11.5, color: 'var(--kids-muted)' }}>点词加入自动同步复习</span>
-            </div>
-            <div className="kids-pane-scroll">
-              {loading ? (
-                <div className="kids-loading-inline" role="status" aria-live="polite">
-                  <span className="lr-spinner" aria-hidden="true" />
-                  <span>正在加载生词…</span>
-                </div>
-              ) : items.length === 0 ? (
-                <div style={{ padding: 24, textAlign: 'center', color: 'var(--kids-muted)', fontSize: 13 }}>
-                  当前生词本暂无单词，在阅读器点击任意英文词即可加入。
-                </div>
-              ) : (
-                <div className="kids-nb-grid">
-                  {items.map((it) => (
-                    <article key={it.id} style={{ background: 'var(--bg-page)', border: '1px solid var(--kids-border)', borderRadius: 12, padding: '9px 11px', display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <section className="kids-nb-main" aria-label="单词列表">
+          <div className="kids-pane-head" style={{ justifyContent: 'flex-start', gap: 10 }}>
+            <strong style={{ fontSize: 15 }}>{activeNb?.name || '生词本'}（{items.length} 词）</strong>
+            <span className="kids-pane-chip">点词加入自动同步复习</span>
+          </div>
+          <div className="kids-pane-scroll">
+            {loading ? (
+              <div className="kids-loading-inline" role="status" aria-live="polite">
+                <span className="lr-spinner" aria-hidden="true" />
+                <span>正在加载生词…</span>
+              </div>
+            ) : items.length === 0 ? (
+              <div style={{ padding: 24, textAlign: 'center', color: 'var(--kids-muted)', fontSize: 13 }}>
+                当前生词本暂无单词，在阅读器点击任意英文词即可加入。
+              </div>
+            ) : (
+              <div className="kids-nb-grid">
+                {items.map((it) => {
+                  const km = cleanKidMeaning(it.zh);
+                  return (
+                    <article key={it.id} className="kids-nb-card">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                        <div style={{ minWidth: 0 }}>
-                          <strong style={{ fontSize: 16, fontFamily: 'var(--font-en)' }}>{it.word}</strong>
-                          {it.ipa && <span style={{ marginLeft: 6, fontSize: 11.5, color: 'var(--text-muted)' }}>/{it.ipa}/</span>}
+                        <div style={{ minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: 18, fontFamily: 'var(--font-en)', color: 'var(--kids-ink)' }}>{it.word}</strong>
+                          {it.ipa && <span style={{ fontSize: 12, color: 'var(--kids-muted)' }}>/{it.ipa}/</span>}
                         </div>
                         {(it.audioPath || it.audioUrl) && (
-                          <button type="button" className="btn-secondary btn-sm" style={{ minHeight: 30, padding: '0 8px' }} onClick={() => playWord(it)} aria-label="播放发音">
-                            <VolumeIcon size={14} />
+                          <button type="button" className="kids-pill-btn icon-only" style={{ width: 40, minHeight: 40 }} onClick={() => playWord(it)} aria-label="播放发音">
+                            <VolumeIcon size={16} style={{ color: 'var(--kids-blue)' }} />
                           </button>
                         )}
                       </div>
-                      <div style={{ fontSize: 12.5, color: 'var(--text-primary)', lineHeight: 1.4 }}>{it.zh || '暂无释义'}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 13.5, fontWeight: 700, color: 'var(--kids-ink)', lineHeight: 1.4 }}>
+                        {km.pos && <span className="kids-nb-pos">{km.pos}</span>}
+                        <span>{km.zh || '暂无释义'}</span>
+                      </div>
                       {it.contextSentence && (
-                        <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', background: 'var(--bg-subtle)', padding: '4px 7px', borderRadius: 6, lineHeight: 1.35 }}>
-                          {it.contextSentence}
-                        </div>
+                        <div className="kids-nb-sent">{it.contextSentence}</div>
                       )}
                       <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, paddingTop: 4 }}>
                         {it.bookId ? (
-                          <Link to={`/read/${it.bookId}${it.pageNo ? `?page=${it.pageNo}` : ''}`} style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <Link to={`/read/${it.bookId}${it.pageNo ? `?page=${it.pageNo}` : ''}`} className="kids-nb-src">
                             {it.bookTitle || it.bookId}{it.pageNo ? ` P${it.pageNo}` : ''}
                           </Link>
                         ) : it.courseMediaId && it.courseLessonId ? (
-                          <Link to={`/courses/${it.courseMediaId}/lessons/${it.courseLessonId}`} style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <Link to={`/courses/${it.courseMediaId}/lessons/${it.courseLessonId}`} className="kids-nb-src">
                             {it.courseBookTitle || '启蒙课程'}
                           </Link>
                         ) : (
-                          <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>自定义录入</span>
+                          <span style={{ fontSize: 11.5, color: 'var(--kids-muted)' }}>手动添加</span>
                         )}
-                        <button type="button" className="btn-danger btn-sm" style={{ minHeight: 26, padding: '0 8px', fontSize: 11.5, flexShrink: 0 }} onClick={() => handleRemoveItem(it.id)}>
+                        <button type="button" className="kids-nb-del" onClick={() => handleRemoveItem(it.id)} aria-label={`移除 ${it.word}`}>
                           移除
                         </button>
                       </div>
                     </article>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
       </div>
     );
 }

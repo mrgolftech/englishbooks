@@ -292,3 +292,20 @@
 .course-img-placeholder {
   background: linear-gradient(135deg, var(--bg-subtle), var(--border));
 }
+
+.cl-word-btn {
+  display: inline;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cl-word-btn:active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

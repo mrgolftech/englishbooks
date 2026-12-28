@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { apiFetch } from '../../api/client';
+import { useStageControls } from '../../hooks/useStageControls';
+import { useSwipeNav } from '../../hooks/useSwipeNav';
 import { gradeQuestion, parseType5Blanks } from '../course/examHelpers';
 import { ArrowLeftIcon, ArrowRightIcon, CheckCircleIcon, ReplayIcon, VolumeIcon } from '../Icons';
 import { KidsStageIcon } from './KidsStageIcons';
+import KidsStageTopBar from './KidsStageTopBar';
 
 const KID_TYPE_LABEL = {
   '1': '选一选',
@@ -73,24 +75,8 @@ export default function KidsLessonExamStage({
   const [scoreInfo, setScoreInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [controlsVisible, setControlsVisible] = useState(true);
   const audioRef = useRef(null);
-  const hideTimerRef = useRef(null);
-
-  const scheduleHide = useCallback(() => {
-    clearTimeout(hideTimerRef.current);
-    hideTimerRef.current = setTimeout(() => setControlsVisible(false), 3800);
-  }, []);
-
-  const pokeControls = useCallback(() => {
-    setControlsVisible(true);
-    scheduleHide();
-  }, [scheduleHide]);
-
-  useEffect(() => {
-    if (controlsVisible) scheduleHide();
-    return () => clearTimeout(hideTimerRef.current);
-  }, [controlsVisible, scheduleHide]);
+  const { controlsVisible, pokeControls, toggleControls } = useStageControls({ autoHide: true, delayMs: 3800 });
 
   useEffect(() => {
     let active = true;
@@ -125,7 +111,17 @@ export default function KidsLessonExamStage({
 
   const curQ = visibleQuestions[Math.min(qIdx, Math.max(0, visibleQuestions.length - 1))] || null;
   const gradedCur = submitted && curQ ? gradeQuestion(curQ, answers[curQ.id]) : null;
-  const shortLabel = { read: '阅读', dub: '配音', video: '动画', words: '单词', exam: '练习', audio: '快乐听' };
+  const goPrevQ = useCallback(() => {
+    if (qIdx <= 0) return;
+    pokeControls();
+    setQIdx((i) => Math.max(0, i - 1));
+  }, [qIdx, pokeControls]);
+  const goNextQ = useCallback(() => {
+    if (qIdx >= visibleQuestions.length - 1) return;
+    pokeControls();
+    setQIdx((i) => Math.min(visibleQuestions.length - 1, i + 1));
+  }, [qIdx, visibleQuestions.length, pokeControls]);
+  const swipeHandlers = useSwipeNav({ onPrev: goPrevQ, onNext: goNextQ });
 
   const playQuestionAudio = useCallback((q) => {
     if (!q) return;
@@ -276,13 +272,13 @@ export default function KidsLessonExamStage({
       const isSentence = type === '4';
       const items = (q.options || []).map((o) => ({ token: isSentence ? o.text : o.key, label: isSentence ? o.text : `${o.key}. ${o.text}` }));
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-no-swipe="true">
           <div className="cl-exam-order-box">
             {picked.length === 0 ? (
               <span style={{ color: 'var(--kids-muted)', fontSize: 12 }}>点击下方按顺序排列</span>
             ) : (
               picked.map((tok, i) => (
-                <button key={`${tok}-${i}`} type="button" className="kids-sp-mode-btn active" onClick={() => !submitted && setVal(picked.filter((_, j) => j !== i))}>
+                <button key={`${tok}-${i}`} type="button" className="kids-unit-pill active" onClick={() => !submitted && setVal(picked.filter((_, j) => j !== i))}>
                   {i + 1}. {tok}
                 </button>
               ))
@@ -324,13 +320,13 @@ export default function KidsLessonExamStage({
     if ((type === '10' || type === '11') && Array.isArray(q.sonQuestions)) {
       const mapVal = val && typeof val === 'object' ? val : {};
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-no-swipe="true">
           {q.sonQuestions.map((sq, i) => (
             <div key={sq.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
               <SafeHtml html={`${i + 1}. ${sq.titleHtml}`} />
               <div style={{ display: 'flex', gap: 4 }}>
                 {(q.options || []).map((o) => (
-                  <button key={o.key} type="button" disabled={submitted} className={`kids-sp-mode-btn ${mapVal[sq.id] === o.key ? 'active' : ''}`} onClick={() => setVal({ ...mapVal, [sq.id]: o.key })}>
+                  <button key={o.key} type="button" disabled={submitted} className={`kids-unit-pill ${mapVal[sq.id] === o.key ? 'active' : ''}`} onClick={() => setVal({ ...mapVal, [sq.id]: o.key })}>
                     {o.key}
                   </button>
                 ))}
@@ -358,47 +354,35 @@ export default function KidsLessonExamStage({
   return (
     <div
       className={`kids-root kids-sp-shell kids-ex-shell ${controlsVisible ? '' : 'controls-hidden'}`}
-      onClick={() => setControlsVisible((v) => !v)}
+      onClick={toggleControls}
+      {...swipeHandlers}
     >
       <audio ref={audioRef} preload="none" referrerPolicy="no-referrer" />
-      <header className="kids-ex-top" onClick={(e) => { e.stopPropagation(); pokeControls(); }}>
-        <div className="kids-sp-bar-left">
-          <Link to={`/courses/${book.mediaId}`} className="kids-float-circle" aria-label="返回课程目录">
-            <ArrowLeftIcon size={22} />
-          </Link>
-          <div className="kids-mode-group" role="tablist" aria-label="学习模式">
-            {availableModes.map((m) => (
-              <button
-                key={m.key}
-                type="button"
-                role="tab"
-                aria-selected={m.key === 'exam'}
-                className={`kids-mode-tile ${m.key === 'exam' ? 'active' : ''}`}
-                onClick={() => onSelectMode(m.key)}
-              >
-                <KidsStageIcon kind={m.key === 'video' ? 'audio' : m.key} size={18} />
-                <span>{m.key === 'video' ? '快乐听' : shortLabel[m.key] || m.label}</span>
+      <KidsStageTopBar
+        backTo={`/courses/${book.mediaId}`}
+        availableModes={availableModes}
+        activeMode="exam"
+        onSelectMode={onSelectMode}
+        onInteract={pokeControls}
+        right={
+          <>
+            {papers.length > 1 && papers.map((p, i) => (
+              <button key={p.label} type="button" className={`kids-float-tile ${paperIdx === i ? 'active' : ''}`} onClick={() => { setPaperIdx(i); setAnswers({}); setSubmitted(false); setWrongOnly(false); setQIdx(0); }}>
+                <span>{p.label}</span>
               </button>
             ))}
-          </div>
-        </div>
-        <div className="kids-sp-bar-right">
-          {papers.length > 1 && papers.map((p, i) => (
-            <button key={p.label} type="button" className={`kids-book-tool-btn ${paperIdx === i ? 'active' : ''}`} onClick={() => { setPaperIdx(i); setAnswers({}); setSubmitted(false); setWrongOnly(false); setQIdx(0); }}>
-              {p.label}
-            </button>
-          ))}
-          {submitted && scoreInfo ? (
-            <span className="kids-ex-score-pill">
-              ★ {scoreInfo.score} 分（{scoreInfo.correct}/{scoreInfo.total}）
-            </span>
-          ) : (
-            <span className="kids-ex-prog-pill">
-              闯关 {visibleQuestions.length ? qIdx + 1 : 0} / {visibleQuestions.length}
-            </span>
-          )}
-        </div>
-      </header>
+            {submitted && scoreInfo ? (
+              <span className="kids-ex-score-pill">
+                ★ {scoreInfo.score} 分（{scoreInfo.correct}/{scoreInfo.total}）
+              </span>
+            ) : (
+              <span className="kids-ex-prog-pill">
+                闯关 {visibleQuestions.length ? qIdx + 1 : 0} / {visibleQuestions.length}
+              </span>
+            )}
+          </>
+        }
+      />
 
       {loading ? (
         <div className="kids-loading-inline">

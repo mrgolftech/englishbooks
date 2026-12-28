@@ -143,6 +143,25 @@ function checkCssFile(file) {
     if (heroTagMatch && !/white-space\s*:\s*nowrap/.test(heroTagMatch[1])) {
       report(file, 1, 'hero-tag-nowrap', '.kids-hero-tag 必须声明 white-space: nowrap，防止手机横屏徽章折行成“110/课”。');
     }
+    const lessonCardMatch = text.match(/(?:^|\n)\.kids-lesson-card\s*\{([^}]*)\}/);
+    if (lessonCardMatch && (!/overflow\s*:\s*hidden/.test(lessonCardMatch[1]) || !/min-width\s*:\s*0/.test(lessonCardMatch[1]))) {
+      report(file, 1, 'lesson-card-overflow-lock', '.kids-lesson-card 必须声明 min-width: 0 与 overflow: hidden，防止长标题或大图撑宽卡片裁切封面。');
+    }
+  }
+
+  if (rel === 'web/src/styles/base.css' && !/\.cl-word-btn\s*\{/.test(text)) {
+    report(file, 1, 'word-btn-reset', 'base.css 必须声明 .cl-word-btn 透明按钮基底，防止配音/歌词页单词出现浏览器默认灰框。');
+  }
+
+  if (rel === 'web/src/styles/kids/home.css') {
+    const viewAllMatch = text.match(/(?:^|\n)\.kids-view-all-strip\s*\{([^}]*)\}/);
+    if (viewAllMatch && /writing-mode\s*:\s*vertical-rl/.test(viewAllMatch[1])) {
+      report(file, 1, 'view-all-vertical-safe', '.kids-view-all-strip 禁止直接设 writing-mode: vertical-rl（会导致 flex-direction: column 下箭头圆点偏移出框），请只写在内部 .kids-view-all-label 上。');
+    }
+    const scIcoMatch = text.match(/(?:^|\n)\.kids-shortcut-ico\s*\{([^}]*)\}/);
+    if (scIcoMatch && !/flex\s*:\s*0\s+0\s+auto|flex-shrink\s*:\s*0/.test(scIcoMatch[1])) {
+      report(file, 1, 'shortcut-ico-no-shrink', '.kids-shortcut-ico 必须声明 flex-shrink: 0 / aspect-ratio: 1 / 1，防止顶栏图标被挤压拉伸变形。');
+    }
   }
 }
 
@@ -154,6 +173,21 @@ function checkJsFile(file) {
   }
   if (/web\/src\/components\/kids\/(KidsLessonWordsStage|KidsLessonExamStage)\.jsx$/.test(rel) && /\b(kids-sp-modes|ncm-mode-bar|ncm-mode-chip)\b/.test(text)) {
     report(file, 1, 'unified-stage-nav', '同层级学习舞台（阅读/单词/练习/快乐听）必须统一使用 kids-mode-group / kids-mode-tile 导航栏，禁止退回旧分裂样式。');
+  }
+  if (/\b(kids-sp-bar(?!-)|kids-sp-modes|kids-sp-mode-btn)\b/.test(text) && /\.jsx$/.test(rel)) {
+    report(file, 1, 'no-legacy-sp-bar', '禁止在 JSX 中继续使用旧版 kids-sp-bar / kids-sp-modes，请统一复用 KidsStageTopBar 或 kids-seg-tabs。');
+  }
+  if (rel === 'web/src/pages/Favorites.jsx' && /\b(kids-book-cover-wrap|kids-book-corner)\b/.test(text)) {
+    report(file, 1, 'no-missing-fav-classes', 'Favorites.jsx 必须使用已定义的 kids-book-cover-box / kids-corner-tag，禁止引用失效样式名。');
+  }
+  if (/web\/src\/(pages\/CourseLesson|components\/kids\/KidsCourseBook)\.jsx$/.test(rel) && !/courseCapabilities/.test(text)) {
+    report(file, 1, 'capability-guard', 'CourseLesson.jsx 与 KidsCourseBook.jsx 必须通过 lib/courseCapabilities.js 统一推导媒体能力导航。');
+  }
+  if (/web\/src\/components\/kids\/(KidsLessonWordsStage|KidsLessonExamStage)\.jsx$/.test(rel) && !/useSwipeNav/.test(text)) {
+    report(file, 1, 'swipe-enabled-stages', '单词与练习舞台必须接入 useSwipeNav 支持左右滑动切换卡片/题目。');
+  }
+  if (rel === 'web/src/components/kids/KidsVideoStage.jsx' && (!/KidsStageTopBar/.test(text) || !/controls-hidden/.test(text))) {
+    report(file, 1, 'video-stage-auto-hide', 'KidsVideoStage 音频与视频双模式都必须复用 KidsStageTopBar 并支持 controls-hidden 自动隐藏。');
   }
   if (rel === 'web/src/components/kids/KidsVideoStage.jsx' && /\b(ncm-mode-bar|ncm-mode-chip)\b/.test(text)) {
     report(file, 1, 'unified-stage-nav', '快乐听顶栏必须统一使用 kids-mode-group / kids-mode-tile 导航栏，禁止退回 ncm-mode-bar。');

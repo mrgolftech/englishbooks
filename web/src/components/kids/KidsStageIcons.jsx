@@ -101,8 +101,17 @@ export function KidsStageIcon({ kind, size = 18 }) {
     case 'audio':
       return (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M4 9.5h4l5-4v13l-5-4H4a1.5 1.5 0 01-1.5-1.5v-2A1.5 1.5 0 014 9.5z" fill="#38bdf8" />
-          <path d="M16 9a4.5 4.5 0 010 6M18.6 6.5a8 8 0 010 11" stroke="#0284c7" strokeWidth="2.1" strokeLinecap="round" />
+          <path d="M5 13a7 7 0 0114 0" stroke="#0284c7" strokeWidth="2.3" strokeLinecap="round" />
+          <rect x="3.5" y="12.5" width="4.4" height="6.8" rx="2.2" fill="#38bdf8" />
+          <rect x="16.1" y="12.5" width="4.4" height="6.8" rx="2.2" fill="#38bdf8" />
+        </svg>
+      );
+    case 'music':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M9 17.5V7l10-2v10.5" stroke="#e56a2c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="6.8" cy="17.8" r="2.6" fill="#f58644" />
+          <circle cx="16.8" cy="15.8" r="2.6" fill="#f58644" />
         </svg>
       );
     case 'queue':
@@ -137,9 +146,9 @@ export function KidsStageIcon({ kind, size = 18 }) {
     case 'gear-warm':
       return (
         <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="6.8" fill="#f3c89c" stroke="#c86826" strokeWidth="1.8" />
-          <circle cx="12" cy="12" r="2.6" fill="#fff" />
-          <path d="M12 2.8v2.3M12 18.9v2.3M2.8 12h2.3M18.9 12h2.3M5.5 5.5l1.6 1.6M16.9 16.9l1.6 1.6M18.5 5.5l-1.6 1.6M7.1 16.9l-1.6 1.6" stroke="#c86826" strokeWidth="2.1" strokeLinecap="round" />
+          <circle cx="12" cy="12" r="7.5" fill="#60a5fa" />
+          <circle cx="12" cy="12" r="3" fill="#fff" />
+          <path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.8 1.8M17 17l1.8 1.8M18.8 5.2L17 7M7 17l-1.8 1.8" stroke="#3b82f6" strokeWidth="2.3" strokeLinecap="round" />
         </svg>
       );
     case 'journal':
@@ -236,6 +245,18 @@ export function KidsStageIcon({ kind, size = 18 }) {
           <circle cx="14" cy="14" r="13" fill="#fef3c7" />
           <path d="M9.5 8h9v4.5a4.5 4.5 0 01-9 0V8z" fill="#fbbf24" stroke="#d97706" strokeWidth="1.5" />
           <path d="M9.5 9.5H7.2a1.8 1.8 0 000 3.6h2.3M18.5 9.5h2.3a1.8 1.8 0 010 3.6h-2.3M14 17v3M10.8 20h6.4" stroke="#d97706" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      );
+    case 'fullscreen':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 9V5.5A1.5 1.5 0 015.5 4H9M15 4h3.5A1.5 1.5 0 0120 5.5V9M20 15v3.5a1.5 1.5 0 01-1.5 1.5H15M9 20H5.5A1.5 1.5 0 014 18.5V15" stroke="#c24f16" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'fullscreen-exit':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M9 4v3.5A1.5 1.5 0 017.5 9H4M20 9h-3.5A1.5 1.5 0 0115 7.5V4M15 20v-3.5a1.5 1.5 0 011.5-1.5H20M4 15h3.5A1.5 1.5 0 019 16.5V20" stroke="#c24f16" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     default:

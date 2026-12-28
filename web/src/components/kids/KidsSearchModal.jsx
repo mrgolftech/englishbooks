@@ -131,9 +131,9 @@ export default function KidsSearchModal({ open, onClose, initialScope = 'all', o
       </form>
 
       <div className="kids-fs-scope-bar">
-        <div className="kids-sp-modes" role="tablist" aria-label="搜索范围">
+        <div className="kids-seg-tabs" role="tablist" aria-label="搜索范围">
           {scopes.map(([k, label]) => (
-            <button key={k} type="button" className={`kids-sp-mode-btn ${scope === k ? 'active' : ''}`} onClick={() => setScope(k)}>
+            <button key={k} type="button" className={`kids-seg-tab ${scope === k ? 'active' : ''}`} onClick={() => setScope(k)}>
               {label}
             </button>
           ))}

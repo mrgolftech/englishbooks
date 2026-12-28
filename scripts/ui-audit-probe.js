@@ -144,6 +144,9 @@
   const discCol = document.querySelector('.ncm-disc-col');
   const stageTop = document.querySelector('.kids-ex-top');
   const rateBtn = document.querySelector('.ncm-rate-btn');
+  const readerShell = document.querySelector('.kids-reader-shell');
+  const pageCountAttr = readerShell ? Number(readerShell.getAttribute('data-page-count') || 0) : null;
+  const modeTexts = modeGroup ? Array.from(modeGroup.querySelectorAll('.kids-mode-tile')).map((b) => (b.textContent || '').trim()) : [];
   const navConsistency = modeGroup
     ? {
         usesUnifiedGroup: true,
@@ -151,11 +154,37 @@
         stageChromeFloating: !stageTop || getComputedStyle(stageTop).position === 'absolute',
         pageIndicatorTopOk: !pageInd || pageInd.getBoundingClientRect().top < vh * 0.22,
         hintHasNoLangBtn: !hintDrawer || !hintDrawer.querySelector('.kids-zh-btn'),
-        hasPlaylistBtn: !discCol || Boolean(document.querySelector('[aria-label="播放列表"]')),
+        hasPlaylistBtn: (!discCol && !document.querySelector('.kids-vid-cinema')) || Boolean(document.querySelector('[aria-label="播放列表"]')),
         rateBtnNoOverflow: !rateBtn || rateBtn.scrollWidth <= rateBtn.clientWidth + 1,
         tapHighlightTransparent: !discCol || getComputedStyle(discCol).webkitTapHighlightColor === 'rgba(0, 0, 0, 0)',
+        readTabRuleOk: pageCountAttr === null || pageCountAttr > 1 || !modeTexts.includes('阅读'),
+        modeTexts,
       }
     : null;
+
+  // 5) Home geometry checks: square top shortcuts & view-all arrow contained inside strip
+  const stretchedShortcuts = [];
+  for (const el of document.querySelectorAll('.kids-shortcut-ico')) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && Math.abs(r.width - r.height) > 1.5) {
+      stretchedShortcuts.push({ w: Number(r.width.toFixed(1)), h: Number(r.height.toFixed(1)) });
+    }
+  }
+  const misalignedViewAll = [];
+  for (const strip of document.querySelectorAll('.kids-view-all-strip')) {
+    const sr = strip.getBoundingClientRect();
+    const dot = strip.querySelector('.kids-view-all-dot');
+    if (sr.width > 0 && dot) {
+      const dr = dot.getBoundingClientRect();
+      if (dr.left < sr.left - 1 || dr.right > sr.right + 1 || dr.top < sr.top - 1 || dr.bottom > sr.bottom + 1) {
+        misalignedViewAll.push({ strip: [Math.round(sr.left), Math.round(sr.right)], dot: [Math.round(dr.left), Math.round(dr.right)] });
+      }
+    }
+  }
+  const homeGeometry =
+    document.querySelector('.kids-home')
+      ? { stretchedShortcuts, misalignedViewAll, ok: stretchedShortcuts.length === 0 && misalignedViewAll.length === 0 }
+      : null;
 
   return {
     path: location.pathname + location.search,
@@ -163,6 +192,7 @@
     overflow: { x: overflowX, y: overflowY },
     innerOverflow,
     wrappedTags,
+    homeGeometry,
     navConsistency,
     images: {
       visible: imgs.length,
