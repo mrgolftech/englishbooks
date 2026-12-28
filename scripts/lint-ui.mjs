@@ -99,6 +99,16 @@ function checkCssFile(file) {
     if (/\.kids-flip-zone\s*\{[^}]*position\s*:\s*static/s.test(text)) {
       report(file, 1, 'reader-flip-floating', '.kids-flip-zone 必须悬浮在书本页面边缘之上（position: absolute），不得占用书本左右宽度。');
     }
+    const pageIndMatch = text.match(/(?:^|\n)\.kids-page-indicator\s*\{([^}]*)\}/);
+    if (pageIndMatch && !/\btop\s*:/.test(pageIndMatch[1])) {
+      report(file, 1, 'reader-page-indicator-top', '.kids-page-indicator 必须定位在顶部正中（top:...），避免被底部提示框遮挡。');
+    }
+  }
+
+  if (rel === 'web/src/styles/kids/shell.css') {
+    if (!/-webkit-tap-highlight-color\s*:\s*transparent/.test(text)) {
+      report(file, 1, 'no-tap-highlight', 'shell.css 必须全局声明 -webkit-tap-highlight-color: transparent，防止 Android WebView 点击黑胶/按钮出现蓝色矩形。');
+    }
   }
 
   if (rel === 'web/src/styles/kids/shelf.css') {
@@ -114,6 +124,15 @@ function checkJsFile(file) {
   const text = fs.readFileSync(file, 'utf8');
   if (rel === 'web/src/components/CourseImg.jsx' && !/optimizeCdnImg/.test(text)) {
     report(file, 1, 'course-img-webp', 'CourseImg.jsx 必须调用 optimizeCdnImg 进行 CDN WebP 缩略压缩，避免首开拉取 500–730KB 原图。');
+  }
+  if (/web\/src\/components\/kids\/(KidsLessonWordsStage|KidsLessonExamStage)\.jsx$/.test(rel) && /\b(kids-sp-modes|ncm-mode-bar|ncm-mode-chip)\b/.test(text)) {
+    report(file, 1, 'unified-stage-nav', '同层级学习舞台（阅读/单词/练习/快乐听）必须统一使用 kids-mode-group / kids-mode-tile 导航栏，禁止退回旧分裂样式。');
+  }
+  if (rel === 'web/src/components/kids/KidsVideoStage.jsx' && /\b(ncm-mode-bar|ncm-mode-chip)\b/.test(text)) {
+    report(file, 1, 'unified-stage-nav', '快乐听顶栏必须统一使用 kids-mode-group / kids-mode-tile 导航栏，禁止退回 ncm-mode-bar。');
+  }
+  if (/web\/src\/components\/kids\/(KidsCourseReader|KidsIntensiveReader)\.jsx$/.test(rel) && /\bkids-zh-btn\b/.test(text)) {
+    report(file, 1, 'reader-hint-minimal', '绘本阅读页右下提示框不得重复放置 A/中 语言切换按钮（统一在设置中切换），收起仅保留单箭头 ▼。');
   }
   const lines = text.split(/\r?\n/);
 
