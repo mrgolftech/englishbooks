@@ -343,21 +343,21 @@ export default function KidsLessonExamStage({
       <audio ref={audioRef} preload="none" referrerPolicy="no-referrer" />
       <header className="kids-ex-top">
         <div className="kids-sp-bar-left">
-          <Link to={`/courses/${book.mediaId}`} className="kids-book-back-circle" aria-label="返回课程目录">
-            <ArrowLeftIcon size={20} />
+          <Link to={`/courses/${book.mediaId}`} className="kids-float-circle" aria-label="返回课程目录">
+            <ArrowLeftIcon size={22} />
           </Link>
-          <div className="ncm-mode-bar" role="tablist" aria-label="学习模式">
+          <div className="kids-mode-group" role="tablist" aria-label="学习模式">
             {availableModes.map((m) => (
               <button
                 key={m.key}
                 type="button"
                 role="tab"
                 aria-selected={m.key === 'exam'}
-                className={`ncm-mode-chip ${m.key === 'exam' ? 'active' : ''}`}
+                className={`kids-mode-tile ${m.key === 'exam' ? 'active' : ''}`}
                 onClick={() => onSelectMode(m.key)}
               >
-                <KidsStageIcon kind={m.key} size={15} />
-                <span>{shortLabel[m.key] || m.label}</span>
+                <KidsStageIcon kind={m.key === 'video' ? 'audio' : m.key} size={18} />
+                <span>{m.key === 'video' ? '快乐听' : shortLabel[m.key] || m.label}</span>
               </button>
             ))}
           </div>

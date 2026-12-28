@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { apiFetch } from '../../api/client';
 import {
   ArrowLeftIcon,
   ClockIcon,
+  CloseIcon,
   PauseIcon,
   PlayIcon,
   RepeatIcon,
@@ -11,8 +13,13 @@ import {
 } from '../Icons';
 import { KidsStageIcon } from './KidsStageIcons';
 
-const SLEEP_OPTIONS = [0, 10, 20, 30];
+const SLEEP_OPTIONS = [0, 10, 20, 30, 60];
 const RATES = [0.75, 1, 1.15, 1.25];
+
+function fmtCountdown(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
 
 function fmtTime(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
@@ -60,6 +67,11 @@ export default function KidsVideoStage({
   const [loopOne, setLoopOne] = useState(false);
   const [autoNext, setAutoNext] = useState(isSongMode || autoPlayOnLoad);
   const [sleepMins, setSleepMins] = useState(0);
+  const [sleepRemainSec, setSleepRemainSec] = useState(0);
+  const [playlistOpen, setPlaylistOpen] = useState(false);
+  const [playlistItems, setPlaylistItems] = useState([]);
+  const [playlistLoading, setPlaylistLoading] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
   const [rate, setRate] = useState(1);
   const [captionMode, setCaptionMode] = useState('bilingual');
   const [curTime, setCurTime] = useState(0);
@@ -69,8 +81,16 @@ export default function KidsVideoStage({
   const [controlsVisible, setControlsVisible] = useState(true);
 
   const mediaRef = useRef(null);
-  const sleepTimerRef = useRef(null);
   const hideTimerRef = useRef(null);
+  const toastTimerRef = useRef(null);
+
+  const showToast = useCallback((msg) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMsg(''), 1800);
+  }, []);
+
+  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
 
   const scheduleHideControls = useCallback(() => {
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
@@ -110,16 +130,41 @@ export default function KidsVideoStage({
   }, [lesson.lessonId, audioOnly, lesson.audio, lesson.video]);
 
   useEffect(() => {
-    if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current);
-    if (sleepMins > 0) {
-      sleepTimerRef.current = setTimeout(() => {
-        mediaRef.current?.pause();
-        setPlaying(false);
-        setSleepMins(0);
-      }, sleepMins * 60 * 1000);
+    if (sleepMins <= 0) {
+      setSleepRemainSec(0);
+      return undefined;
     }
-    return () => { if (sleepTimerRef.current) clearTimeout(sleepTimerRef.current); };
-  }, [sleepMins]);
+    setSleepRemainSec(sleepMins * 60);
+    const id = setInterval(() => {
+      setSleepRemainSec((prev) => {
+        if (prev <= 1) {
+          clearInterval(id);
+          mediaRef.current?.pause();
+          setPlaying(false);
+          setSleepMins(0);
+          showToast('定时时间到，已自动暂停');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [sleepMins, showToast]);
+
+  const openPlaylist = useCallback(() => {
+    setPlaylistOpen(true);
+    if (playlistItems.length > 0 || playlistLoading) return;
+    setPlaylistLoading(true);
+    apiFetch(`/api/courses/books/${encodeURIComponent(book.mediaId)}`)
+      .then((res) => {
+        const list = [];
+        (res.chapters || []).forEach((ch) => (ch.lessons || []).forEach((l) => list.push(l)));
+        if (!list.length && Array.isArray(res.lessons)) list.push(...res.lessons);
+        setPlaylistItems(list);
+      })
+      .catch(() => {})
+      .finally(() => setPlaylistLoading(false));
+  }, [book.mediaId, playlistItems.length, playlistLoading]);
 
   useEffect(() => {
     if (mediaRef.current) mediaRef.current.playbackRate = rate;
@@ -205,48 +250,65 @@ export default function KidsVideoStage({
           onError={handleError}
         />
 
+        {toastMsg && <div className="kids-reader-toast" role="status">{toastMsg}</div>}
         <header className="ncm-top" onClick={(e) => { e.stopPropagation(); bumpControls(); }}>
           <div className="kids-sp-bar-left">
-            <Link to={`/courses/${book.mediaId}`} className="ncm-back-circle" aria-label="返回课程目录">
-              <ArrowLeftIcon size={20} />
+            <Link to={`/courses/${book.mediaId}`} className="kids-float-circle" aria-label="返回课程目录">
+              <ArrowLeftIcon size={22} />
             </Link>
-            <div className="ncm-mode-bar">
+            <div className="kids-mode-group">
               {availableModes.filter((m) => m.key !== 'video').map((m) => (
-                <button key={m.key} type="button" className="ncm-mode-chip" onClick={() => onSelectMode(m.key)}>
-                  <KidsStageIcon kind={m.key} size={16} />
+                <button key={m.key} type="button" className="kids-mode-tile" onClick={() => onSelectMode(m.key)}>
+                  <KidsStageIcon kind={m.key} size={18} />
                   <span>{shortLabel[m.key] || m.label}</span>
                 </button>
               ))}
-              <button type="button" className="ncm-mode-chip active" aria-current="page">
-                <KidsStageIcon kind="audio" size={16} />
+              <button type="button" className="kids-mode-tile active" aria-current="page">
+                <KidsStageIcon kind="audio" size={18} />
                 <span>快乐听</span>
               </button>
             </div>
             {canVideo && (
-              <button type="button" className="ncm-glass-btn" onClick={() => setAudioOnly(false)}>
-                切视频
+              <button type="button" className="kids-float-tile" onClick={() => setAudioOnly(false)}>
+                <KidsStageIcon kind="video" size={18} />
+                <span>视频</span>
               </button>
             )}
           </div>
           <div className="kids-sp-bar-right">
-            <button type="button" className={`ncm-glass-btn ${autoNext ? 'active' : ''}`} onClick={() => setAutoNext((v) => !v)}>
-              <KidsStageIcon kind="queue" size={16} />
-              <span>连播</span>
-            </button>
-            <button
-              type="button"
-              className={`ncm-glass-btn ${sleepMins > 0 ? 'active' : ''}`}
-              onClick={() => setSleepMins((m) => SLEEP_OPTIONS[(SLEEP_OPTIONS.indexOf(m) + 1) % SLEEP_OPTIONS.length])}
-            >
-              <KidsStageIcon kind="clock" size={16} />
-              <span>{sleepMins > 0 ? `${sleepMins}分` : '定时'}</span>
-            </button>
             {lyricLines.length > 0 && (
-              <button type="button" className={`ncm-glass-btn ${captionMode !== 'off' ? 'active' : ''}`} onClick={() => setCaptionMode((m) => (m === 'bilingual' ? 'en' : m === 'en' ? 'off' : 'bilingual'))}>
-                <KidsStageIcon kind="bilingual" size={16} />
+              <button
+                type="button"
+                className={`kids-float-tile ${captionMode !== 'off' ? 'active' : ''}`}
+                onClick={() => setCaptionMode((m) => (m === 'bilingual' ? 'en' : m === 'en' ? 'off' : 'bilingual'))}
+              >
+                <KidsStageIcon kind="bilingual" size={18} />
                 <span>{captionMode === 'bilingual' ? '双语' : captionMode === 'en' ? '英文' : '纯享'}</span>
               </button>
             )}
+            <button
+              type="button"
+              className={`kids-float-tile ${sleepMins > 0 ? 'active' : ''}`}
+              onClick={() => {
+                const next = SLEEP_OPTIONS[(SLEEP_OPTIONS.indexOf(sleepMins) + 1) % SLEEP_OPTIONS.length];
+                setSleepMins(next);
+                showToast(next > 0 ? `将在 ${next} 分钟后暂停` : '已取消定时关闭');
+              }}
+            >
+              <KidsStageIcon kind="clock" size={18} />
+              <span className={sleepMins > 0 ? 'ncm-sleep-val' : ''}>
+                {sleepMins > 0 ? fmtCountdown(sleepRemainSec) : '定时'}
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`kids-float-tile ${playlistOpen ? 'active' : ''}`}
+              onClick={openPlaylist}
+              aria-label="播放列表"
+            >
+              <KidsStageIcon kind="queue" size={18} />
+              <span>列表</span>
+            </button>
           </div>
         </header>
 
@@ -386,8 +448,22 @@ export default function KidsVideoStage({
             <span className="ncm-time right">{fmtTime(duration)}</span>
           </div>
           <div className="ncm-ctrl-row">
-            <button type="button" className={`ncm-icon-btn ${loopOne ? 'active' : ''}`} onClick={() => setLoopOne((v) => !v)} aria-label="单曲循环">
+            <button
+              type="button"
+              className={`ncm-icon-btn ncm-loop-btn ${loopOne ? 'active' : ''}`}
+              onClick={() => {
+                setLoopOne((v) => {
+                  const next = !v;
+                  setAutoNext(!next);
+                  showToast(next ? '已切换为：单曲循环' : '已切换为：列表循环');
+                  return next;
+                });
+              }}
+              aria-label={loopOne ? '单曲循环' : '列表循环'}
+              title={loopOne ? '单曲循环' : '列表循环'}
+            >
               <RepeatIcon size={18} />
+              {loopOne && <span className="ncm-loop-one-dot" aria-hidden="true">1</span>}
             </button>
             <button
               type="button"
@@ -420,6 +496,49 @@ export default function KidsVideoStage({
             </button>
           </div>
         </footer>
+
+        {playlistOpen && (
+          <div className="kids-modal-mask" onClick={() => setPlaylistOpen(false)}>
+            <aside className="ncm-playlist-drawer" onClick={(e) => e.stopPropagation()} aria-label="节目播放列表">
+              <div className="ncm-playlist-head">
+                <strong>节目列表 ({playlistItems.length || '…'})</strong>
+                <button type="button" className="kids-modal-close" style={{ position: 'static' }} onClick={() => setPlaylistOpen(false)} aria-label="关闭列表">
+                  <CloseIcon size={18} />
+                </button>
+              </div>
+              <div className="ncm-playlist-list">
+                {playlistLoading ? (
+                  <div className="kids-loading-inline" style={{ minHeight: 120 }}>
+                    <span className="lr-spinner" aria-hidden="true" />
+                    <span>加载节目单…</span>
+                  </div>
+                ) : playlistItems.length === 0 ? (
+                  <div style={{ padding: 16, textAlign: 'center', color: 'var(--kids-muted)', fontSize: 13 }}>暂无更多节目</div>
+                ) : (
+                  playlistItems.map((it) => {
+                    const isCur = String(it.lessonId) === String(lesson.lessonId);
+                    return (
+                      <button
+                        key={it.lessonId}
+                        type="button"
+                        className={`ncm-playlist-item ${isCur ? 'active' : ''}`}
+                        onClick={() => {
+                          setPlaylistOpen(false);
+                          if (!isCur) {
+                            onNavigateLesson?.(it.lessonId, { autoplay: true, radio: isSongMode });
+                          }
+                        }}
+                      >
+                        <span className="ncm-playlist-seq">{String(it.seq || 0).padStart(2, '0')}</span>
+                        <span className="ncm-playlist-title">{it.title}</span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
+          </div>
+        )}
       </div>
     );
   }

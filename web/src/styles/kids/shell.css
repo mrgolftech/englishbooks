@@ -71,6 +71,13 @@ html.is-native-app [contenteditable="true"] {
 
 .kids-root * {
   scrollbar-width: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.kids-root button,
+.kids-root a,
+.kids-root [role="button"] {
+  -webkit-tap-highlight-color: transparent;
 }
 
 .kids-root *::-webkit-scrollbar {

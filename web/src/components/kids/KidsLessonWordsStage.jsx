@@ -4,6 +4,7 @@ import { apiFetch } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import CourseImg from '../CourseImg';
 import { ArrowLeftIcon, ArrowRightIcon, BookmarkIcon, HeartIcon, SparklesIcon, VolumeIcon } from '../Icons';
+import { KidsStageIcon } from './KidsStageIcons';
 import KidsVocabQuiz from './KidsVocabQuiz';
 
 export default function KidsLessonWordsStage({
@@ -79,41 +80,43 @@ export default function KidsLessonWordsStage({
 
   const current = words[Math.min(idx, Math.max(0, words.length - 1))];
   const isSaved = current ? savedSet.has(String(current.word || '').toLowerCase()) : false;
-  const shortLabel = { read: '阅读', dub: '配音', video: '动画', words: '单词', exam: '练习' };
+  const shortLabel = { read: '阅读', dub: '录音', video: '快乐听', words: '单词', exam: '练习' };
+  const modeIconKind = { read: 'read', dub: 'mic', video: 'audio', words: 'words', exam: 'exam' };
 
   return (
-    <div className="kids-root kids-sp-shell">
+    <div className="kids-root kids-sp-shell kids-ex-shell">
       <audio ref={audioRef} preload="none" referrerPolicy="no-referrer" />
-      <header className="kids-sp-bar">
+      <header className="kids-ex-top">
         <div className="kids-sp-bar-left">
-          <Link to={`/courses/${book.mediaId}`} className="kids-back-btn">
-            <ArrowLeftIcon size={17} />
-            <span>目录</span>
+          <Link to={`/courses/${book.mediaId}`} className="kids-float-circle" aria-label="返回课程目录">
+            <ArrowLeftIcon size={22} />
           </Link>
-          <span className="kids-sp-title">{lesson.title}</span>
-          <div className="kids-sp-modes">
+          <div className="kids-mode-group" role="tablist" aria-label="学习模式">
             {availableModes.map((m) => (
               <button
                 key={m.key}
                 type="button"
-                className={`kids-sp-mode-btn ${m.key === 'words' ? 'active' : ''}`}
+                role="tab"
+                aria-selected={m.key === 'words'}
+                className={`kids-mode-tile ${m.key === 'words' ? 'active' : ''}`}
                 onClick={() => onSelectMode(m.key)}
               >
-                {shortLabel[m.key] || m.label}
+                <KidsStageIcon kind={modeIconKind[m.key] || m.key} size={18} />
+                <span>{shortLabel[m.key] || m.label}</span>
               </button>
             ))}
           </div>
         </div>
         <div className="kids-sp-bar-right">
           {quizList.length >= 2 && (
-            <button type="button" className="kids-pill-btn active" style={{ minHeight: 34, padding: '0 12px' }} onClick={() => setQuizOpen(true)}>
-              <SparklesIcon size={15} />
-              <span>四选一测词</span>
+            <button type="button" className="kids-float-tile primary" onClick={() => setQuizOpen(true)}>
+              <SparklesIcon size={17} />
+              <span>测词</span>
             </button>
           )}
-          <Link to={`/courses/${book.mediaId}/words`} className="kids-pill-btn" style={{ minHeight: 34, padding: '0 12px' }}>
-            <BookmarkIcon size={15} />
-            <span>全书背词</span>
+          <Link to={`/courses/${book.mediaId}/words`} className="kids-float-tile">
+            <BookmarkIcon size={17} />
+            <span>全书</span>
           </Link>
         </div>
       </header>

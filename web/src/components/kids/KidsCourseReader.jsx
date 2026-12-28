@@ -237,12 +237,6 @@ export default function KidsCourseReader({
     }).catch(() => {});
   };
 
-  const toggleZhInline = () => {
-    const next = { ...readerPrefs, showZh: !readerPrefs.showZh };
-    setReaderPrefs(next);
-    saveKidsReaderPrefs(next);
-  };
-
   const modeShortLabel = { read: '阅读', dub: '录音', video: '视频', words: '单词', exam: '练习' };
   const modeIconKind = { read: 'read', dub: 'dub', video: 'video', words: 'words', exam: 'exam' };
 
@@ -334,7 +328,7 @@ export default function KidsCourseReader({
           <ArrowLeftIcon size={22} />
         </Link>
         <div className="kids-mode-group">
-          {availableModes.slice(0, 3).map((m) => (
+          {availableModes.map((m) => (
             <button
               key={m.key}
               type="button"
@@ -427,20 +421,11 @@ export default function KidsCourseReader({
           <div className="kids-hint-actions">
             <button
               type="button"
-              className={`kids-zh-btn ${readerPrefs.showZh ? 'active' : ''}`}
-              onClick={toggleZhInline}
-              aria-label="切换中英文翻译"
-            >
-              A/中
-            </button>
-            <button
-              type="button"
-              className="kids-hint-toggle"
-              style={{ minHeight: 32, padding: '0 10px', fontSize: 12.5 }}
+              className="kids-hint-collapse-btn"
               onClick={() => setHintOpen(false)}
+              aria-label="收起提示"
             >
-              <span>收起</span>
-              <span>▼</span>
+              ▼
             </button>
           </div>
         </section>

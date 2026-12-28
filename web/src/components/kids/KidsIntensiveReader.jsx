@@ -154,13 +154,6 @@ export default function KidsIntensiveReader({
     }).catch(() => {});
   };
 
-  const toggleZhInline = () => {
-    const next = { ...readerPrefs, showZh: !readerPrefs.showZh };
-    setReaderPrefs(next);
-    saveKidsReaderPrefs(next);
-    updatePreferences({ captionMode: next.showZh ? 'bilingual' : 'en' }).catch(() => {});
-  };
-
   const pokeControls = () => {
     setControlsVisible(true);
     clearTimeout(hideTimerRef.current);
@@ -297,20 +290,11 @@ export default function KidsIntensiveReader({
           <div className="kids-hint-actions">
             <button
               type="button"
-              className={`kids-zh-btn ${readerPrefs.showZh ? 'active' : ''}`}
-              onClick={toggleZhInline}
-              aria-label="切换中英文翻译"
-            >
-              A/中
-            </button>
-            <button
-              type="button"
-              className="kids-hint-toggle"
-              style={{ minHeight: 32, padding: '0 10px', fontSize: 12.5 }}
+              className="kids-hint-collapse-btn"
               onClick={() => setHintOpen(false)}
+              aria-label="收起提示"
             >
-              <span>收起</span>
-              <span>▼</span>
+              ▼
             </button>
           </div>
         </section>

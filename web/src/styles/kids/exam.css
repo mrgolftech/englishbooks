@@ -6,8 +6,7 @@
 
 .kids-ex-top {
   flex: 0 0 auto;
-  height: 56px;
-  padding: max(6px, var(--kids-safe-t)) max(22px, var(--kids-safe-r)) 4px max(22px, var(--kids-safe-l));
+  padding: max(10px, var(--kids-safe-t)) max(12px, var(--kids-safe-r)) 4px max(12px, var(--kids-safe-l));
   display: flex;
   align-items: center;
   justify-content: space-between;
