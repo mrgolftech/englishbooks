@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { optimizeCdnImg } from '../../lib/cdnImg';
 import { loadKidsReaderPrefs, saveKidsReaderPrefs } from '../../lib/kidsReaderPrefs';
 import { registerNativeBackHandler } from '../../lib/native';
 import {
@@ -123,7 +124,22 @@ export default function KidsCourseReader({
     });
   }, [hintOpen]);
 
+  useEffect(() => {
+    [pageIdx + 1, pageIdx + 2, pageIdx - 1].forEach((idx) => {
+      const p = pages[idx];
+      if (!p) return;
+      const src = optimizeCdnImg(p.imageUrl || p.imageFallbackUrl, 1280, 84);
+      if (src) {
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        img.src = src;
+      }
+    });
+  }, [pageIdx, pages]);
+
   const current = pages[pageIdx] || null;
+  const currentRawImg = current?.imageUrl || current?.imageFallbackUrl || '';
+  const currentOptImg = optimizeCdnImg(currentRawImg, 1280, 84);
   const hasAudio = Boolean(audioSrc);
   const autoTurn = readerPrefs.readMode === 'sentence';
 
@@ -273,16 +289,20 @@ export default function KidsCourseReader({
         </button>
         <div className="kids-reader-img-box" style={{ '--img-ar': imgAr }}>
           <img
-            src={current.imageUrl || current.imageFallbackUrl}
+            src={currentOptImg}
             alt={`第 ${current.page} 页`}
             className="kids-reader-img"
+            decoding="async"
             referrerPolicy="no-referrer"
             onLoad={(e) => {
               const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
               if (w > 0 && h > 0) setImgAr(w / h);
             }}
             onError={(e) => {
-              if (current.imageFallbackUrl && e.currentTarget.src !== current.imageFallbackUrl) {
+              const cur = e.currentTarget.src;
+              if (currentRawImg && cur !== currentRawImg) {
+                e.currentTarget.src = currentRawImg;
+              } else if (current.imageFallbackUrl && cur !== current.imageFallbackUrl) {
                 e.currentTarget.src = current.imageFallbackUrl;
               }
             }}

@@ -112,6 +112,15 @@ export default function KidsIntensiveReader({
     });
   }, [hintOpen]);
 
+  useEffect(() => {
+    [slideIndex + 1, slideIndex + 2, slideIndex - 1].forEach((idx) => {
+      const s = slides[idx];
+      if (!s?.imagePath) return;
+      const img = new Image();
+      img.src = mediaUrl(s.imagePath);
+    });
+  }, [slideIndex, slides]);
+
   const current = slides[slideIndex] || slides[0];
   if (!current) return null;
 
