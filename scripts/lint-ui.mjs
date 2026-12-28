@@ -91,10 +91,30 @@ function checkCssFile(file) {
       `模块化样式文件超过 1050 行 (${lines.length})，请按功能子域继续拆分，避免退化为巨石样式表。`,
     );
   }
+
+  if (rel === 'web/src/styles/kids/reader.css') {
+    if (/\.kids-reader-img-box\s*\{[^}]*(?<![a-z-])height\s*:\s*100d?vh/s.test(text)) {
+      report(file, 1, 'reader-img-box-ar-lock', '.kids-reader-img-box 禁止写死 height: 100dvh（会破坏归一化点读热区对齐），请使用 height: auto; max-height: 100dvh; aspect-ratio。');
+    }
+    if (/\.kids-flip-zone\s*\{[^}]*position\s*:\s*static/s.test(text)) {
+      report(file, 1, 'reader-flip-floating', '.kids-flip-zone 必须悬浮在书本页面边缘之上（position: absolute），不得占用书本左右宽度。');
+    }
+  }
+
+  if (rel === 'web/src/styles/kids/shelf.css') {
+    const heroTagMatch = text.match(/\.kids-hero-tag\s*\{([^}]*)\}/s);
+    if (heroTagMatch && !/white-space\s*:\s*nowrap/.test(heroTagMatch[1])) {
+      report(file, 1, 'hero-tag-nowrap', '.kids-hero-tag 必须声明 white-space: nowrap，防止手机横屏徽章折行成“110/课”。');
+    }
+  }
 }
 
 function checkJsFile(file) {
+  const rel = path.relative(root, file).replace(/\\/g, '/');
   const text = fs.readFileSync(file, 'utf8');
+  if (rel === 'web/src/components/CourseImg.jsx' && !/optimizeCdnImg/.test(text)) {
+    report(file, 1, 'course-img-webp', 'CourseImg.jsx 必须调用 optimizeCdnImg 进行 CDN WebP 缩略压缩，避免首开拉取 500–730KB 原图。');
+  }
   const lines = text.split(/\r?\n/);
 
   lines.forEach((line, idx) => {

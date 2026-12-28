@@ -8,6 +8,7 @@
   const overflowX = Math.max(0, Math.round(docEl.scrollWidth - vw));
   const overflowY = Math.max(0, Math.round(docEl.scrollHeight - vh));
 
+  const OSS_HOSTS = new Set(['res.iiiview.net', 'cdnws.51tyty.com', 'cospc.51tyty.com', 'cdnws.lingshi.com']);
   const imgs = Array.from(document.querySelectorAll('img')).filter((el) => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
@@ -16,9 +17,39 @@
     .filter((img) => img.complete && img.naturalWidth === 0)
     .map((img) => img.getAttribute('src') || '(empty)');
   const pendingImages = imgs.filter((img) => !img.complete).length;
+  const unoptimizedCdn = [];
+  const lazyVisible = [];
+  for (const img of imgs) {
+    const src = img.currentSrc || img.getAttribute('src') || '';
+    if (src.startsWith('http')) {
+      try {
+        const h = new URL(src).hostname;
+        if (OSS_HOSTS.has(h) && !src.includes('x-oss-process') && !/\.(svg|gif|webp)(\?|$)/i.test(src)) {
+          unoptimizedCdn.push(src.slice(0, 90));
+        }
+      } catch {
+        // ignore invalid URL
+      }
+      if (img.getAttribute('loading') === 'lazy') lazyVisible.push(src.slice(0, 70));
+    }
+  }
 
-  const interactiveSelector = 'button, a[href], input, select, [role="button"], [role="tab"]';
-  const interactives = Array.from(document.querySelectorAll(interactiveSelector)).filter((el) => {
+  const resEntries = (performance.getEntriesByType('resource') || []).filter(
+    (e) => e.initiatorType === 'img' || /\.(png|jpe?g|webp)(\?|$)/i.test(e.name)
+  );
+  let totalImgBytes = 0;
+  let maxImgBytes = 0;
+  let maxImgMs = 0;
+  for (const e of resEntries) {
+    const b = e.transferSize || e.encodedBodySize || 0;
+    totalImgBytes += b;
+    if (b > maxImgBytes) maxImgBytes = b;
+    if (e.duration > maxImgMs) maxImgMs = e.duration;
+  }
+
+  const interactives = Array.from(
+    document.querySelectorAll('button, a[href], input, select, [role="button"], [role="tab"]')
+  ).filter((el) => {
     const style = getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
     const r = el.getBoundingClientRect();
@@ -27,42 +58,103 @@
 
   const smallTouchTargets = [];
   const clippedControls = [];
-  const pillButtons = [];
   const offscreenControls = [];
-
   for (const el of interactives) {
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
     const label = (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 28);
     const cls = typeof el.className === 'string' ? el.className.split(/\s+/).slice(0, 2).join('.') : '';
-
-    if (r.height < 36 || r.width < 36) {
-      smallTouchTargets.push({ label: label || cls, w: Math.round(r.width), h: Math.round(r.height) });
-    }
+    if (r.height < 36 || r.width < 36) smallTouchTargets.push({ label: label || cls, w: Math.round(r.width), h: Math.round(r.height) });
     if (r.right > vw + 2 || r.bottom > vh + 2 || r.left < -2 || r.top < -2) {
-      offscreenControls.push({
-        label: label || cls,
-        rect: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)],
-      });
+      offscreenControls.push({ label: label || cls, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] });
     }
     if (el.scrollWidth > el.clientWidth + 4 && cs.overflowX !== 'auto' && cs.overflowX !== 'scroll') {
       clippedControls.push({ label: label || cls, sw: el.scrollWidth, cw: el.clientWidth });
     }
-    const rad = parseFloat(cs.borderTopLeftRadius) || 0;
-    const isCircle = Math.abs(r.width - r.height) <= 4 && rad >= r.width * 0.45;
-    if (!isCircle && rad >= 20 && r.width > r.height + 10 && !cls.includes('toggle')) {
-      pillButtons.push({ label: label || cls, r: Math.round(rad), w: Math.round(r.width), h: Math.round(r.height) });
+  }
+
+  // 1) Detect unexpected wrapping on short badges / pills / tags / tabs
+  const tagSel = '.kids-hero-tag, .kids-hero-level-chip, .kids-lesson-badge, .kids-pane-chip, .kids-book-tile-tag, .kids-pill-btn, .kids-act-btn, .kids-settings-htab, .kids-seg-tab';
+  const wrappedTags = [];
+  for (const el of document.querySelectorAll(tagSel)) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    const cs = getComputedStyle(el);
+    const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.25 || 16;
+    const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    const textH = r.height - padY;
+    let lines = 1;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.textContent || !node.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rects = range.getClientRects();
+      if (rects.length > lines) lines = rects.length;
+    }
+    if (lines > 1 || (el.matches('.kids-hero-tag, .kids-hero-level-chip, .kids-lesson-badge, .kids-book-tile-tag') && textH > lh * 1.65)) {
+      wrappedTags.push({
+        text: (el.textContent || '').trim().slice(0, 20),
+        lines,
+        h: Math.round(r.height),
+        w: Math.round(r.width),
+      });
     }
   }
 
-  const headerEl = document.querySelector('.kids-home-header, .kids-topbar, .kids-shelf-top, .kids-book-header, .admin-header');
-  const headerRect = headerEl ? headerEl.getBoundingClientRect() : null;
+  // 2) Detect silent vertical clipping inside single-screen subpage containers
+  const innerOverflow = [];
+  const fitSelectors = '.kids-settings-stage, .kids-profile-gallery, .kids-sub-body, .kids-shelf-hero-grid';
+  for (const el of document.querySelectorAll(fitSelectors)) {
+    const r = el.getBoundingClientRect();
+    if (r.height === 0) continue;
+    const clipY = Math.round(el.scrollHeight - el.clientHeight);
+    if (clipY > 2) {
+      innerOverflow.push({ cls: el.className.split(/\s+/).slice(0, 2).join('.'), clipY, sh: el.scrollHeight, ch: el.clientHeight });
+    }
+  }
+
+  // 3) Reader fullscreen & hotspot aspect-ratio lock check (F05 / F06)
+  let readerGeometry = null;
+  const readerImg = document.querySelector('.kids-reader-img');
+  const readerBox = document.querySelector('.kids-reader-img-box');
+  if (readerImg && readerBox) {
+    const br = readerBox.getBoundingClientRect();
+    const natAR = readerImg.naturalHeight > 0 ? readerImg.naturalWidth / readerImg.naturalHeight : 0;
+    const boxAR = br.height > 0 ? br.width / br.height : 0;
+    const arDriftPct = natAR > 0 ? Number((Math.abs(boxAR - natAR) / natAR * 100).toFixed(2)) : 0;
+    const flipPositions = Array.from(document.querySelectorAll('.kids-flip-zone')).map((b) => getComputedStyle(b).position);
+    const hasHotspots = document.querySelectorAll('.cl-hotspot').length > 0;
+    readerGeometry = {
+      heightRatio: Number((br.height / vh).toFixed(3)),
+      widthRatio: Number((br.width / vw).toFixed(3)),
+      fullscreenOk: br.height / vh >= 0.92 || br.width / vw >= 0.95,
+      flipsFloating: flipPositions.every((p) => p === 'absolute' || p === 'fixed'),
+      hasHotspots,
+      arDriftPct,
+      hotspotAlignedOk: !hasHotspots || arDriftPct <= 2.0,
+    };
+  }
 
   return {
     path: location.pathname + location.search,
     viewport: { vw, vh },
     overflow: { x: overflowX, y: overflowY },
-    images: { visible: imgs.length, broken: brokenImages.length, pending: pendingImages, brokenList: brokenImages.slice(0, 5) },
+    innerOverflow,
+    wrappedTags,
+    images: {
+      visible: imgs.length,
+      broken: brokenImages.length,
+      pending: pendingImages,
+      unoptimizedCdnCount: unoptimizedCdn.length,
+      unoptimizedSamples: unoptimizedCdn.slice(0, 4),
+      lazyVisibleCount: lazyVisible.length,
+      totalImgKB: Math.round(totalImgBytes / 1024),
+      maxImgKB: Math.round(maxImgBytes / 1024),
+      maxImgMs: Math.round(maxImgMs),
+    },
+    readerGeometry,
     controls: {
       visibleCount: interactives.length,
       smallTouchCount: smallTouchTargets.length,
@@ -71,10 +163,7 @@
       offscreenSamples: offscreenControls.slice(0, 5),
       clippedCount: clippedControls.length,
       clippedSamples: clippedControls.slice(0, 5),
-      pillButtonCount: pillButtons.length,
-      pillButtonSamples: pillButtons.slice(0, 5),
     },
-    headerHeight: headerRect ? Math.round(headerRect.height) : null,
     rootBg: getComputedStyle(root).backgroundColor,
     title: document.title,
   };
