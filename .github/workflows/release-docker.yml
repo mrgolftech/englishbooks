@@ -30,12 +30,13 @@ jobs:
           npm run typecheck
           npm run build
 
-      - name: Verify web lint, UI guardrails & build
+      - name: Verify web lint, UI guardrails, helper tests & build
         working-directory: web
         run: |
           npm ci
           npm run lint
           node ../scripts/lint-ui.mjs
+          node ../scripts/test-ui-helpers.mjs
           npm run build
 
   docker:

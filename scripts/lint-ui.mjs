@@ -103,6 +103,14 @@ function checkCssFile(file) {
     if (pageIndMatch && !/\btop\s*:/.test(pageIndMatch[1])) {
       report(file, 1, 'reader-page-indicator-top', '.kids-page-indicator 必须定位在顶部正中（top:...），避免被底部提示框遮挡。');
     }
+    const activePill = text.match(/(?:^|\n)\.kids-font-pill\.active\s*\{([^}]*)\}/);
+    if (activePill && /background\s*:\s*var\(--kids-surface\)/.test(activePill[1])) {
+      report(file, 1, 'settings-active-pill-contrast', '.kids-font-pill.active 禁止使用弱对比白底（避免与浅橙未选中态反转），请使用实心品牌暖橙高亮。');
+    }
+    const switchOff = text.match(/(?:^|\n)\.kids-switch\s*\{([^}]*)\}/);
+    if (switchOff && /border\s*:\s*none/.test(switchOff[1])) {
+      report(file, 1, 'settings-switch-border', '.kids-switch 关闭态必须保留可见描边与对比底色，防止浅底上看不清开关轮廓。');
+    }
   }
 
   if (rel === 'web/src/styles/kids/shell.css') {
@@ -119,6 +127,10 @@ function checkCssFile(file) {
     const rateBtn = text.match(/(?:^|\n)\.ncm-rate-btn\s*\{([^}]*)\}/);
     if (rateBtn && (!/width\s*:\s*auto/.test(rateBtn[1]) || !/white-space\s*:\s*nowrap/.test(rateBtn[1]))) {
       report(file, 1, 'vinyl-rate-btn-auto-width', '.ncm-rate-btn 必须声明 width: auto 与 white-space: nowrap，防止 1.25× 倍速按钮溢出。');
+    }
+    const timeMatches = text.match(/\.kids-vid-cinema\s+\.ncm-time\s*\{/g) || [];
+    if (timeMatches.length > 1) {
+      report(file, 1, 'vinyl-no-duplicate-time-rule', 'vinyl.css 禁止重复定义 .kids-vid-cinema .ncm-time（易导致浅底白字不可读）。');
     }
   }
 
@@ -194,6 +206,34 @@ function checkJsFile(file) {
   }
   if (/web\/src\/components\/kids\/(KidsCourseReader|KidsIntensiveReader)\.jsx$/.test(rel) && /\bkids-zh-btn\b/.test(text)) {
     report(file, 1, 'reader-hint-minimal', '绘本阅读页右下提示框不得重复放置 A/中 语言切换按钮（统一在设置中切换），收起仅保留单箭头 ▼。');
+  }
+  if (rel === 'web/src/components/kids/KidsCourseReader.jsx' && /aria-label="切换点读框"[\s\S]{0,160}<span>点读<\/span>/.test(text)) {
+    report(file, 1, 'reader-no-dup-hotspot-label', '阅读页右上热区开关按钮不得与左上「点读」模式重名，请使用「热区 / 隐框」。');
+  }
+  if (rel === 'web/src/components/kids/KidsDubbingStage.jsx') {
+    if (!/KidsStageTopBar/.test(text)) {
+      report(file, 1, 'dubbing-unified-topbar', 'KidsDubbingStage 必须复用 KidsStageTopBar 统一毛玻璃顶栏。');
+    }
+    if (/MicIcon[^>]*\/>\s*<span>伴奏<\/span>/.test(text)) {
+      report(file, 1, 'dubbing-bg-music-icon', '配音页「伴奏」按钮禁止误用麦克风图标，请使用音符图标（KidsStageIcon kind="music"）。');
+    }
+  }
+  if (/web\/src\/(pages\/(Notebooks|Review)|components\/kids\/KidsLessonWordsStage)\.jsx$/.test(rel)) {
+    if (/间隔复习|自定义录入/.test(text)) {
+      report(file, 1, 'no-adult-copy-kids', '儿童主视图禁止出现成人/后台文案（「间隔复习」「自定义录入」），请统一使用「每日复习」「手动添加」。');
+    }
+  }
+  if (/web\/src\/(pages\/Notebooks|components\/kids\/KidsLessonWordsStage)\.jsx$/.test(rel) && !/cleanKidMeaning/.test(text)) {
+    report(file, 1, 'use-clean-kid-meaning', '词卡与生词本必须调用 cleanKidMeaning() 清洗词典方括号与短语污染。');
+  }
+  if (rel === 'web/src/components/kids/KidsCourseBook.jsx' && !/cleanLessonTitle/.test(text)) {
+    report(file, 1, 'use-clean-lesson-title', 'KidsCourseBook 必须调用 cleanLessonTitle() 清洗课程标题 SEO 尾巴。');
+  }
+  if (rel === 'web/src/components/kids/KidsStageIcons.jsx') {
+    const audioCase = text.match(/case 'audio':([\s\S]*?)case 'music':/);
+    if (audioCase && /M4 9\.5h4l5-4v13/.test(audioCase[1])) {
+      report(file, 1, 'consistent-audio-headphone-icon', '快乐听 audio 图标必须与首页一致使用耳机造型，禁止退回喇叭声波图标。');
+    }
   }
   if (/web\/src\/components\/kids\/(KidsLessonWordsStage|KidsLessonExamStage)\.jsx$/.test(rel) && !/controls-hidden/.test(text)) {
     report(file, 1, 'stage-auto-hide', '单词/练习舞台必须支持 controls-hidden 自动隐藏与轻触显隐，与绘本阅读页保持一致。');
