@@ -37,8 +37,11 @@
    - `web/src/styles/base.css`：跨页共享按钮、表单、徽章、加载器与弹窗基底；
    - `web/src/styles/kids/{shell,home,shelf,reader,stages,exam,vinyl,subpages}.css`：按功能域拆分的主端样式（单文件硬上限 `1,050` 行，由 `scripts/lint-ui.mjs` 自动拦截）；
    - `web/src/styles/admin.css`：仅由 `Admin.jsx` 懒加载的独立后台样式。
-2. **数据与缓存一致性**
+2. **数据、安全默认拒绝与 CI 兜底红线（`scripts/lint-security.mjs`）**
    - 后端只读目录（`catalogCache.ts`）与鉴权缓存变更后必须保持对应失效路径；严禁绕过参数化查询与安全回归用例（`server/tests/`）。
+   - **默认鉴权与媒体保护**：除 `/api/health` 与 `/api/auth/{login,register}`（邀请码门禁）外，所有 `/api/*` 挂载点必须显式归类并挂 `requireAuth` / `requireAdmin`；`/media` 与 `/course-media` 必须挂 `requireMediaAuth`（支持 `Bearer` 或 `HttpOnly; SameSite=Lax; Secure` Cookie `lr_media_token`，`/auth/me` 自动无感刷新、`/logout` 清除）并返回 `Cache-Control: private`；严禁对认证接口或媒体使用 `Cache-Control: public`。
+   - **最小暴露与响应头**：`GET /api/health` 仅允许返回 `{"ok":true}`（禁止暴露书目数、`mediaReady`、`coursesReady` 或版本）；保持 `CSP`、`X-Robots-Tag: noindex, nofollow`、`COOP: same-origin`、`CORP: same-origin` 与 `web/public/robots.txt`（`Disallow: /`）；SPA 回退必须对 dotfiles（`/.env`、`/.git/HEAD`）与缺失静态后缀返回 `404`；`sw.js` 跳过 `/course-media/` 与 `/robots.txt`。
+   - **CI 门禁**：`scripts/lint-security.mjs` 已串联进 `npm run verify:all`、`.github/workflows/ci.yml` 及 `release-docker.yml` 构建前置门禁，任一违规禁止合并与发版。
    - 本仓库为**公开仓库**：严禁将 `.jks` 签名密钥、密码、私钥或真实生产域名/凭据提交进 Git。
 
 ## 4. 验收与生产发布 SOP
