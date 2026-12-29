@@ -10,7 +10,7 @@
 ### 1.1 当前本机运行中的服务（生产单端口模式）
 - **本地主地址（推荐高频扫描/黑盒测试直连）**：`http://127.0.0.1:4100`
 - **局域网地址（手机/平板真机测试）**：`http://192.168.3.8:4100`
-- **健康探针**：`GET http://127.0.0.1:4100/api/health` → 期望 `200 { "ok": true, "books": 438, "mediaReady": true }`
+- **健康探针**：`GET http://127.0.0.1:4100/api/health` → 期望 `200 { "ok": true }`（精简最小输出，不暴露书目数量、媒体状态或版本）
 - **单端口架构**：同一个 `4100` 端口同时托管：
   - `/` 与所有前端 SPA 路由（来自 `web/dist`，`index.html` 为 `Cache-Control: no-cache`）
   - `/assets/*`（Vite 哈希构建静态资源，`immutable` 1 年缓存）
@@ -53,8 +53,9 @@ npm run verify:all
 | 审计维度 | 源码位置 | 核心实现与重点核查点 |
 |---|---|---|
 | **应用装配 / CORS / SPA 缓存** | `server/src/app.ts` | `x-powered-by` 已关闭、`TRUST_PROXY` 环境变量控制（默认 `0`）、CORS 源白名单、`express.json({ limit: '1mb' })`、`/assets` immutable 与 `index.html` no-cache |
-| **安全头与限流** | `server/src/middleware/security.ts` | 6 项安全响应头（含严格 `Content-Security-Policy`）；登录双维度限流（20次/IP + 15次/账号 / 15m）+ 改密限流（10次/账号 / 15m） |
-| **认证、JWT 与即时失效** | `server/src/utils/jwt.ts`、`server/src/utils/devices.ts`、`server/src/middleware/auth.ts`、`server/src/routes/auth.ts` | `HS256` 算法白名单；`requireAuth` 实时核验 `status` + `token_version` + `devices.revoked_at` + `devices.session_nonce === jti`；**同时在线设备默认上限 3 台（`MAX_ACTIVE_DEVICES=3`，支持 `users.max_devices` 单账号覆盖），超限按 LRU（`last_seen_at ASC`）自动淘汰旧设备**；`must_change_password = 1` 后端强拦 `403`；登录缺失用户恒定耗时 |
+| **安全头与限流** | `server/src/middleware/security.ts` | 严格 `Content-Security-Policy`、`X-Robots-Tag: noindex, nofollow`、`COOP: same-origin`、`CORP: same-origin`；`/api` 全局宽松限流 + 登录双维度限流（20次/IP + 15次/账号 / 15m）+ 注册/改密限流 |
+| **认证、JWT 与即时失效** | `server/src/utils/jwt.ts`、`server/src/utils/devices.ts`、`server/src/middleware/auth.ts`、`server/src/routes/auth.ts` | `HS256` 算法白名单；`requireAuth` 与 `requireMediaAuth` 实时核验 `status` + `token_version` + `devices.revoked_at` + `devices.session_nonce === jti`；**`HttpOnly; SameSite=Lax; Secure` 会话 Cookie `lr_media_token` 保护 `/media` 与 `/course-media`**（`/login`、`/register`、`/password`、`GET /api/auth/me` 自动写入，`/logout` 清除）；同时在线设备默认上限 3 台，超限按 LRU 淘汰；`must_change_password = 1` 后端强拦 `403` |
+| **CI 安全双门禁** | `scripts/lint-security.mjs`、`scripts/security-http-check.mjs` | 静态契约 lint（分类挂载、router 级 `requireAuth`/`requireAdmin`、限流器、`private` 缓存、`{"ok":true}`、`robots.txt`、dotfile `404`）+ 隔离临时库真实 HTTP 安全矩阵；已接入 `npm run verify:all`、`.github/workflows/ci.yml` 与 `release-docker.yml` |
 | **RBAC 与水平/垂直越权** | `server/src/routes/admin.ts`、`server/src/routes/user.ts`、`server/src/routes/learning.ts` | `/api/admin/*` 全量挂 `requireAdmin`；正整数 `:id` 校验、`LAST_ADMIN_PROTECTED` 防自锁、踢设备校验目标存在与 `changes`；生词本/条目/进度/收藏/设备按 `req.authUser.id` 绑定 |
 | **SQL 注入与 LIKE 转义** | `server/src/db/schema.ts`、`server/src/utils/sql.ts`、`server/src/routes/*.ts` | 全项目使用 `better-sqlite3` 参数化绑定，`LIKE` 查询统一 `escapeLike()` + `ESCAPE '\'` |
 | **文件读取与路径穿越** | `server/src/routes/media.ts` | 路径前缀隔离、7 种后缀白名单、符合 RFC 7233 的 `Range` 解析（空范围 `416`、后缀范围精确切片）与流 `error`/`close` 自动销毁 |
@@ -62,19 +63,20 @@ npm run verify:all
 
 ---
 
-## 3. 已知安全取舍与预期边界（供扫描器区分误报）
+## 3. 安全基线与 CI 兜底约束（v0.9.3+ 现行标准）
 
-1. **`/media/*` 无 JWT 鉴权（已知设计）**：由于浏览器 `<img src>` 与 `<audio src>` 无法附带 `Authorization: Bearer` 头，静态媒体目录采用公开只读 + 白名单后缀 + 仅存放绘本成品资源（无用户私有数据）。
-2. **生产密钥与默认测试密码**：`server/src/index.ts` 已在生产模式对默认/弱 `JWT_SECRET`（< 32 字符或含占位词）执行启动硬阻断；本机 `.env` 已生成随机 48 字节强密钥，测试账号 `admin` 密码为便于本轮复验暂保留默认值，公网长期暴露前务必登录修改。
-3. **JWT 存 `localStorage`（已知取舍）**：便于前后端同源/跨端调试与单端口运行，依赖无 XSS 漏洞与安全头防护；如需更高隔离级别可评估后续迁移至 `HttpOnly; SameSite=Lax` Cookie。
-4. **速率限制范围**：目前仅对 `/api/auth/login` 启用限流；若面向公网开放且有防爬/防刷需求，可考虑对 `/api/*` 增加全局宽松限流或接入 Cloudflare WAF。
+1. **全量默认鉴权（含媒体）**：除 `GET /api/health` 与 `POST /api/auth/{login,register}`（邀请码门禁）外，全部 `/api/*`、`/media/*` 与 `/course-media/*` 均强制鉴权；`/media` 与 `/course-media` 经 `requireMediaAuth` 校验 `Bearer` 或 `HttpOnly; SameSite=Lax; Secure` Cookie `lr_media_token`，并返回 `Cache-Control: private, max-age=86400`。`sw.js` 跳过 `/media/`、`/course-media/` 与 `/robots.txt`。
+2. **最小暴露与反扫描**：`GET /api/health` 仅允许返回 `{"ok":true}`；全站返回 `X-Robots-Tag: noindex, nofollow`、`COOP: same-origin`、`CORP: same-origin` 与 `web/public/robots.txt`（`Disallow: /`）；SPA 回退拦截 dotfiles（`/.env`、`/.git/HEAD`）与缺失静态后缀并返回 `404`。
+3. **生产密钥与速率限制**：`server/src/index.ts` 在生产模式对默认/弱 `JWT_SECRET` 启动硬阻断；`/api` 启用全局限流，`/login`、`/register`、`/password` 启用独立限流。
+4. **自动化门禁**：提交前必跑 `npm run verify:all`（含 `lint:security` + `security:http`）；`.github/workflows/ci.yml` 与 `release-docker.yml` 强制执行静态与临时库 HTTP 安全矩阵，任意一项回退直接阻断合并与镜像发布。
 
 ---
 
 ## 4. 黑盒测试与漏洞扫描推荐用例清单
 
 1. **认证与会话安全**
-   - 公开注册探测：`POST /api/auth/register` 必须返回 `404`；
+   - 邀请码注册探测：空体 `POST /api/auth/register` 必须返回 `400 INVITE_CODE_REQUIRED`，未带有效邀请码不得枚举用户名/邮箱；
+   - 未鉴权媒体探测：`/media/*` 与 `/course-media/*` 未带 Cookie/Bearer 必须返回 `401`；
    - 弱/错凭据与停用账号：`member_e2e` 登录必须返回 `403 ACCOUNT_DISABLED`；
    - Token 重放失效：改密 / 管理员重置密码 / 踢单台设备 / 停用账号后，原 JWT 访问 `/api/auth/me`、`/api/books` 必须立即返回 `401`；
    - 篡改 JWT（`alg: none`、修改 `role: "admin"` 或 `sub`）必须返回 `401 TOKEN_INVALID`；

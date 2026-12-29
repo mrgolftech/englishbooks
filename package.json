@@ -19,10 +19,11 @@
     "web:lint": "npm --prefix web run lint",
     "lint:ui": "node scripts/lint-ui.mjs",
     "lint:security": "node scripts/lint-security.mjs",
+    "security:http": "node scripts/security-http-check.mjs",
     "test:ui-helpers": "node scripts/test-ui-helpers.mjs",
     "build": "npm run server:build && npm run web:build",
     "start": "node scripts/start-prod.mjs",
     "start:prod": "node scripts/start-prod.mjs",
-    "verify:all": "npm run verify:phase1 && npm run server:typecheck && npm run server:build && npm run server:test && npm run web:lint && npm run lint:ui && npm run lint:security && npm run test:ui-helpers && npm run web:build"
+    "verify:all": "npm run verify:phase1 && npm run server:typecheck && npm run server:build && npm run server:test && npm run web:lint && npm run lint:ui && npm run lint:security && npm run security:http && npm run test:ui-helpers && npm run web:build"
   }
 }

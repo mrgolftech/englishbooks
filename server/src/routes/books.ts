@@ -33,6 +33,7 @@ function findBookLineMatch(book: CachedBook, q: string, qL: string): { pageNo: n
 
 export function createBooksRouter(): Router {
   const router = Router();
+  router.use(requireAuth);
 
   router.get(
     '/series',

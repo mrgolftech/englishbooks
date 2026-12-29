@@ -37,6 +37,7 @@ jobs:
           npm run lint
           node ../scripts/lint-ui.mjs
           node ../scripts/lint-security.mjs
+          (cd .. && node scripts/security-http-check.mjs)
           node ../scripts/test-ui-helpers.mjs
           npm run build
 

@@ -23,15 +23,16 @@ const mediaTs = read('server/src/routes/media.ts');
 const secTs = read('server/src/middleware/security.ts');
 const swJs = read('web/public/sw.js');
 
-check('All /api/* mounts classified with auth', () => {
+check('Global securityHeaders and /api rate limiter mounted before routes', () => {
+  const secIdx = appTs.indexOf('app.use(securityHeaders)');
+  const apiIdx = appTs.indexOf("app.use('/api', createApiLimiter");
+  const authIdx = appTs.indexOf("app.use('/api/auth'");
+  assert.ok(secIdx > -1 && apiIdx > secIdx && authIdx > apiIdx, 'securityHeaders/apiLimiter mount order invalid');
+});
+
+check('All /api/* mounts classified with router-level auth', () => {
   const publicMounts = new Set(['/api/auth']);
-  const protectedMounts = new Set([
-    '/api/books',
-    '/api/courses',
-    '/api/dict',
-    '/api/user',
-    '/api/admin',
-  ]);
+  const protectedMounts = new Set(['/api/books', '/api/courses', '/api/dict', '/api/user', '/api/admin']);
   const mounts = [...appTs.matchAll(/app\.use\(\s*['"](\/api\/[^'"]+)['"]/g)]
     .map((m) => m[1])
     .filter((m) => m !== '/api/*');
@@ -39,11 +40,25 @@ check('All /api/* mounts classified with auth', () => {
   for (const m of mounts) {
     assert.ok(publicMounts.has(m) || protectedMounts.has(m), `Unclassified API mount: ${m}`);
   }
+  assert.match(read('server/src/routes/books.ts'), /router\.use\(\s*requireAuth\s*\)/);
   assert.match(read('server/src/routes/courses.ts'), /router\.use\(\s*requireAuth\s*\)/);
   assert.match(read('server/src/routes/dict.ts'), /router\.use\(\s*requireAuth\s*\)/);
   assert.match(read('server/src/routes/user.ts'), /router\.use\(\s*requireAuth\s*\)/);
+  assert.match(read('server/src/routes/learning.ts'), /router\.use\(\s*requireAuth\s*\)/);
+  const cu = read('server/src/routes/courseUser.ts');
+  assert.match(cu, /createCourseUserRouter[\s\S]*?router\.use\(\s*requireAuth\s*\)/);
+  assert.match(cu, /createCourseAdminRouter[\s\S]*?router\.use\(\s*requireAuth\s*,\s*requireAdmin\s*\)/);
   assert.match(read('server/src/routes/admin.ts'), /router\.use\(\s*requireAuth\s*,\s*requireAdmin\s*\)/);
-  assert.match(read('server/src/routes/books.ts'), /requireAuth/);
+});
+
+check('/api/auth enforces rate limiters and media session cookie lifecycle', () => {
+  assert.match(authRouteTs, /registerLimiter/);
+  assert.match(authRouteTs, /loginLimiter/);
+  assert.match(authRouteTs, /loginAccountLimiter/);
+  assert.match(authRouteTs, /passwordLimiter/);
+  assert.match(authRouteTs, /setMediaSessionCookie/);
+  assert.match(authRouteTs, /clearMediaSessionCookie/);
+  assert.match(authRouteTs, /invite_codes/);
 });
 
 check('/media and /course-media enforce requireMediaAuth and private cache', () => {
@@ -55,18 +70,13 @@ check('/media and /course-media enforce requireMediaAuth and private cache', () 
   assert.match(mediaTs, /private,\s*max-age=/);
 });
 
-check('/api/auth sets media cookie on login/register/me and clears on logout', () => {
-  assert.match(authRouteTs, /setMediaSessionCookie/);
-  assert.match(authRouteTs, /clearMediaSessionCookie/);
-});
-
 check('GET /api/health stays minimal ({ ok: true })', () => {
   const block = appTs.slice(appTs.indexOf("'/api/health'"), appTs.indexOf("'/api/health'") + 120);
   assert.match(block, /res\.json\(\{\s*ok:\s*true\s*\}\)/);
   assert.doesNotMatch(block, /books|mediaReady|coursesReady|version|count/i);
 });
 
-check('Security headers, robots.txt, and dotfile 404 guard present', () => {
+check('Security headers, robots.txt, dotfile 404 guard, and SW skips present', () => {
   assert.match(secTs, /Content-Security-Policy/);
   assert.match(secTs, /X-Robots-Tag/);
   assert.match(secTs, /Cross-Origin-Opener-Policy/);
@@ -74,9 +84,6 @@ check('Security headers, robots.txt, and dotfile 404 guard present', () => {
   assert.match(read('web/public/robots.txt'), /Disallow:\s*\//);
   assert.match(appTs, /isHiddenPath\s*=/);
   assert.match(appTs, /isMissingFile\s*=/);
-});
-
-check('Service worker skips /media/, /course-media/, and /robots.txt', () => {
   assert.match(swJs, /\/course-media\//);
   assert.match(swJs, /\/robots\.txt/);
 });

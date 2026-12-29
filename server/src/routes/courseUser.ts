@@ -14,6 +14,7 @@ const VALID_FAV_TYPES = new Set(['collection', 'book', 'lesson']);
 
 export function createCourseUserRouter(): Router {
   const router = Router();
+  router.use(requireAuth);
 
   router.put(
     '/course-progress/:lessonId',
