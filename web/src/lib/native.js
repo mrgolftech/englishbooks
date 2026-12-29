@@ -67,6 +67,38 @@ export function isDeviceOffline() {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
+let activeOrientation = 'landscape';
+
+export function getCurrentNativeOrientation() {
+  return activeOrientation;
+}
+
+export function setNativeOrientation(mode) {
+  if (typeof window === 'undefined') return false;
+  const target = mode === 'portrait' ? 'portrait' : 'landscape';
+  activeOrientation = target;
+  const native = window.LittleReadNative;
+  if (typeof native?.setOrientation === 'function') {
+    try {
+      native.setOrientation(target);
+      return true;
+    } catch {
+      // fallback to web API
+    }
+  }
+  try {
+    const orient = window.screen?.orientation;
+    if (typeof orient?.lock === 'function') {
+      const p = orient.lock(target);
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+      return true;
+    }
+  } catch {
+    // ignore unsupported orientation lock
+  }
+  return false;
+}
+
 export function speakNative(text, rate = 1.0) {
   if (typeof window === 'undefined' || !text) return false;
   try {

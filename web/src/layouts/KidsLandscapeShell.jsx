@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeftIcon } from '../components/Icons';
 import { KidAnimalAvatar, getSavedKidAvatar } from '../components/kids/KidsAvatars';
 import { KidsStageIcon } from '../components/kids/KidsStageIcons';
 import { useAuth } from '../context/AuthContext';
 import { useViewport } from '../hooks/useViewport';
+import { setNativeOrientation } from '../lib/native';
 
 const SUBPAGE_TITLES = {
   '/favorites': '我的收藏',
@@ -19,6 +20,10 @@ function isFullBleedKidsRoute(pathname) {
   return pathname === '/courses' || pathname.startsWith('/courses/');
 }
 
+function isRotatableReaderRoute(pathname) {
+  return pathname.startsWith('/read/') || /^\/courses\/[^/]+\/lessons\//.test(pathname);
+}
+
 export default function KidsLandscapeShell() {
   const { user, evictionNotice, dismissEvictionNotice } = useAuth();
   const { isPortrait, width, isNativeApp } = useViewport();
@@ -26,8 +31,15 @@ export default function KidsLandscapeShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const fullBleed = isFullBleedKidsRoute(location.pathname);
+  const allowPortrait = isRotatableReaderRoute(location.pathname);
   const title = SUBPAGE_TITLES[location.pathname] || '趣听绘本';
-  const showPortraitHint = !isNativeApp && isPortrait && width < 700 && !portraitDismissed;
+  const showPortraitHint = !isNativeApp && !allowPortrait && isPortrait && width < 700 && !portraitDismissed;
+
+  useEffect(() => {
+    if (!allowPortrait) {
+      setNativeOrientation('landscape');
+    }
+  }, [allowPortrait]);
 
   const portraitBanner = showPortraitHint ? (
     <div className="kids-portrait-gate" role="dialog" aria-label="横屏体验提示">

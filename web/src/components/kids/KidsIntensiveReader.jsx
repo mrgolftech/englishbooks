@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { mediaUrl } from '../../api/client';
 import { loadKidsReaderPrefs, saveKidsReaderPrefs } from '../../lib/kidsReaderPrefs';
-import { registerNativeBackHandler } from '../../lib/native';
+import { registerNativeBackHandler, setNativeOrientation } from '../../lib/native';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -77,6 +77,7 @@ export default function KidsIntensiveReader({
   const [controlsVisible, setControlsVisible] = useState(true);
   const [toastMsg, setToastMsg] = useState('');
   const [imgAr, setImgAr] = useState(1.3333);
+  const [portraitMode, setPortraitMode] = useState(false);
   const touchStartX = useRef(null);
   const hideTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -96,6 +97,20 @@ export default function KidsIntensiveReader({
   }, [player.isPlaying, controlsVisible, settingsOpen, tocOpen, recOpen]);
 
   useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+
+  useEffect(() => () => {
+    setNativeOrientation('landscape');
+  }, []);
+
+  const isPortraitBook = imgAr > 0 && imgAr < 0.92;
+  const toggleOrientation = () => {
+    setPortraitMode((prev) => {
+      const next = !prev;
+      setNativeOrientation(next ? 'portrait' : 'landscape');
+      showToast(next ? '已切换竖屏阅读，退出自动恢复横屏' : '已恢复横屏阅读');
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!tocOpen) return undefined;
@@ -213,12 +228,12 @@ export default function KidsIntensiveReader({
             <KidsStageIcon kind="mic" size={18} />
             <span>录音</span>
           </button>
-          <button type="button" className="kids-mode-tile" onClick={onOpenStudy}>
+          <button type="button" className="kids-mode-tile" onClick={() => { setNativeOrientation('landscape'); onOpenStudy(); }}>
             <KidsStageIcon kind="study" size={18} />
             <span>精讲</span>
           </button>
           {(book.animAudioPath || book.dubAudioPath) && onOpenListen && (
-            <button type="button" className="kids-mode-tile" onClick={onOpenListen}>
+            <button type="button" className="kids-mode-tile" onClick={() => { setNativeOrientation('landscape'); onOpenListen(); }}>
               <KidsStageIcon kind="audio" size={18} />
               <span>快乐听</span>
             </button>
@@ -227,7 +242,10 @@ export default function KidsIntensiveReader({
             <button
               type="button"
               className="kids-mode-tile"
-              onClick={() => navigate(`/courses/${book.linkedCourse.mediaId}/lessons/${book.linkedCourse.lessonId}`)}
+              onClick={() => {
+                setNativeOrientation('landscape');
+                navigate(`/courses/${book.linkedCourse.mediaId}/lessons/${book.linkedCourse.lessonId}`);
+              }}
             >
               <KidsStageIcon kind="video" size={18} />
               <span>动画</span>
@@ -251,6 +269,17 @@ export default function KidsIntensiveReader({
           <KidsStageIcon kind="fav" size={18} />
           <span>收藏</span>
         </button>
+        {(isPortraitBook || portraitMode) && (
+          <button
+            type="button"
+            className={`kids-float-tile ${portraitMode ? 'active' : ''}`}
+            onClick={toggleOrientation}
+            aria-label={portraitMode ? '切换为横屏' : '切换为竖屏'}
+          >
+            <KidsStageIcon kind="rotate" size={18} />
+            <span>{portraitMode ? '横屏' : '竖屏'}</span>
+          </button>
+        )}
         <button type="button" className="kids-float-tile" onClick={() => setSettingsOpen(true)} aria-label="阅读设置">
           <KidsStageIcon kind="settings" size={18} />
           <span>设置</span>

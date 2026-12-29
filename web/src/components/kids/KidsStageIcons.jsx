@@ -259,6 +259,15 @@ export function KidsStageIcon({ kind, size = 18 }) {
           <path d="M9 4v3.5A1.5 1.5 0 017.5 9H4M20 9h-3.5A1.5 1.5 0 0115 7.5V4M15 20v-3.5a1.5 1.5 0 011.5-1.5H20M4 15h3.5A1.5 1.5 0 019 16.5V20" stroke="#c24f16" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
+    case 'rotate':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="7" y="3.5" width="10" height="17" rx="2.5" fill="#fff2e6" stroke="#e56a2c" strokeWidth="1.9" />
+          <path d="M10.5 17.3h3" stroke="#e56a2c" strokeWidth="1.9" strokeLinecap="round" />
+          <path d="M3.2 10.5A9 9 0 019 3.8M20.8 13.5A9 9 0 0115 20.2" stroke="#f59e0b" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M2.2 8.2l1 2.5 2.4-.9M21.8 15.8l-1-2.5-2.4.9" stroke="#f59e0b" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
     default:
       return null;
   }

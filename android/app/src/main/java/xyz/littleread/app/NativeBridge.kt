@@ -12,6 +12,7 @@ class NativeBridge(
     private val onThemeChanged: (String?, Boolean) -> Unit,
     private val onReloadRequested: () -> Unit,
     private val onAppReadyCallback: () -> Unit,
+    private val onOrientationRequested: (String) -> Unit,
 ) : TextToSpeech.OnInitListener {
 
     private var tts: TextToSpeech? = null
@@ -65,8 +66,14 @@ class NativeBridge(
     }
 
     @JavascriptInterface
+    fun setOrientation(mode: String?) {
+        val target = if (mode?.trim()?.lowercase() == "portrait") "portrait" else "landscape"
+        onOrientationRequested(target)
+    }
+
+    @JavascriptInterface
     fun getCapabilities(): String =
-        "{\"supported\":true,\"version\":1,\"landscapeLocked\":true,\"webAssetCache\":true,\"loopbackMedia\":true,\"loopbackPort\":${localMediaServer.ensureStarted()}}"
+        "{\"supported\":true,\"version\":2,\"landscapeLocked\":true,\"orientationControl\":true,\"webAssetCache\":true,\"loopbackMedia\":true,\"loopbackPort\":${localMediaServer.ensureStarted()}}"
 
     @JavascriptInterface
     fun getWebAssetCacheStats(): String = webAssetCache.getStats().toString()

@@ -62,6 +62,8 @@ class MainActivity : AppCompatActivity() {
     private var lastLoadedUrl = BuildConfig.APP_URL
     private var cutoutLeftDp = 0
     private var cutoutRightDp = 0
+    private var cutoutTopDp = 0
+    private var cutoutBottomDp = 0
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var pendingPermissionRequest: PermissionRequest? = null
@@ -117,6 +119,8 @@ class MainActivity : AppCompatActivity() {
             val density = resources.displayMetrics.density.coerceAtLeast(1f)
             cutoutLeftDp = (cutout.left / density).toInt()
             cutoutRightDp = (cutout.right / density).toInt()
+            cutoutTopDp = (cutout.top / density).toInt()
+            cutoutBottomDp = (cutout.bottom / density).toInt()
             splashOverlay?.updateBottomInset(bars.bottom)
             // Keep WebView edge-to-edge full screen; only push bottom when IME keyboard is visible
             webContainer.setPadding(0, 0, 0, if (customView != null) 0 else ime.bottom)
@@ -156,7 +160,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun pushCutoutVarsToWeb() {
         if (!::webView.isInitialized) return
-        val js = "(function(){var r=document.documentElement.style;r.setProperty('--native-inset-left','${cutoutLeftDp}px');r.setProperty('--native-inset-right','${cutoutRightDp}px');})()"
+        val js = "(function(){var r=document.documentElement.style;r.setProperty('--native-inset-left','${cutoutLeftDp}px');r.setProperty('--native-inset-right','${cutoutRightDp}px');r.setProperty('--native-inset-top','${cutoutTopDp}px');r.setProperty('--native-inset-bottom','${cutoutBottomDp}px');})()"
         webView.post { runCatching { webView.evaluateJavascript(js, null) } }
     }
 
@@ -254,6 +258,20 @@ class MainActivity : AppCompatActivity() {
             },
             onAppReadyCallback = {
                 runOnUiThread { dismissSplash(immediate = false) }
+            },
+            onOrientationRequested = { mode ->
+                runOnUiThread {
+                    val target = if (mode == "portrait") {
+                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                    } else {
+                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    }
+                    if (requestedOrientation != target) {
+                        requestedOrientation = target
+                    }
+                    enterImmersiveBars()
+                    mainHandler.postDelayed({ pushCutoutVarsToWeb() }, 120L)
+                }
             },
         )
         wv.addJavascriptInterface(bridge, "LittleReadNative")

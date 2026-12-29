@@ -270,6 +270,12 @@ function checkJsFile(file) {
   if (rel === 'web/src/components/kids/KidsCourseReader.jsx' && /aria-label="切换点读框"[\s\S]{0,160}<span>点读<\/span>/.test(text)) {
     report(file, 1, 'reader-no-dup-hotspot-label', '阅读页右上热区开关按钮不得与左上「点读」模式重名，请使用「热区 / 隐框」。');
   }
+  if (/web\/src\/components\/kids\/(KidsCourseReader|KidsIntensiveReader)\.jsx$/.test(rel) && !/setNativeOrientation\('landscape'\)/.test(text)) {
+    report(file, 1, 'reader-orientation-reset', '阅读页退出或切离阅读/录音模式时必须调用 setNativeOrientation(\'landscape\') 恢复横屏锁定。');
+  }
+  if (rel === 'web/src/layouts/KidsLandscapeShell.jsx' && !/setNativeOrientation\('landscape'\)/.test(text)) {
+    report(file, 1, 'reader-orientation-reset', 'KidsLandscapeShell 必须在非阅读路由强制调用 setNativeOrientation(\'landscape\') 确保其他页面始终横屏。');
+  }
   if (rel === 'web/src/components/kids/KidsDubbingStage.jsx') {
     if (!/KidsStageTopBar/.test(text)) {
       report(file, 1, 'dubbing-unified-topbar', 'KidsDubbingStage 必须复用 KidsStageTopBar 统一毛玻璃顶栏。');

@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useSwipeNav } from '../../hooks/useSwipeNav';
 import { optimizeCdnImg } from '../../lib/cdnImg';
 import { loadKidsReaderPrefs, saveKidsReaderPrefs } from '../../lib/kidsReaderPrefs';
-import { registerNativeBackHandler } from '../../lib/native';
+import { registerNativeBackHandler, setNativeOrientation } from '../../lib/native';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -66,6 +66,7 @@ export default function KidsCourseReader({
   const [controlsVisible, setControlsVisible] = useState(true);
   const [toastMsg, setToastMsg] = useState('');
   const [imgAr, setImgAr] = useState(1.5);
+  const [portraitMode, setPortraitMode] = useState(false);
   const [activePr, setActivePr] = useState(null);
   const [audioSrc, setAudioSrc] = useState(lesson.audio?.url || lesson.audio?.fallbackUrl || '');
   const audioRef = useRef(null);
@@ -100,6 +101,20 @@ export default function KidsCourseReader({
   }, [playing, controlsVisible, settingsOpen, tocOpen, recOpen, scheduleHideControls]);
 
   useEffect(() => () => clearTimeout(toastTimerRef.current), []);
+
+  useEffect(() => () => {
+    setNativeOrientation('landscape');
+  }, []);
+
+  const isPortraitBook = imgAr > 0 && imgAr < 0.92;
+  const toggleOrientation = useCallback(() => {
+    setPortraitMode((prev) => {
+      const next = !prev;
+      setNativeOrientation(next ? 'portrait' : 'landscape');
+      showToast(next ? '已切换竖屏阅读，退出自动恢复横屏' : '已恢复横屏阅读');
+      return next;
+    });
+  }, [showToast]);
 
   useEffect(() => {
     setPageIdx(Math.min(Math.max(0, initialPage), Math.max(0, pages.length - 1)));
@@ -330,7 +345,14 @@ export default function KidsCourseReader({
               key={m.key}
               type="button"
               className={`kids-mode-tile ${activeMode === m.key && !recOpen ? 'active' : ''}`}
-              onClick={() => { setRecOpen(false); onSelectMode(m.key); }}
+              onClick={() => {
+                setRecOpen(false);
+                if (m.key !== 'read' && portraitMode) {
+                  setPortraitMode(false);
+                  setNativeOrientation('landscape');
+                }
+                onSelectMode(m.key);
+              }}
             >
               <KidsStageIcon kind={m.iconKind || m.key} size={18} />
               <span>{m.label}</span>
@@ -363,6 +385,17 @@ export default function KidsCourseReader({
           >
             <KidsStageIcon kind="tap" size={18} />
             <span>{showHotspots ? '隐框' : '热区'}</span>
+          </button>
+        )}
+        {(isPortraitBook || portraitMode) && (
+          <button
+            type="button"
+            className={`kids-float-tile ${portraitMode ? 'active' : ''}`}
+            onClick={toggleOrientation}
+            aria-label={portraitMode ? '切换为横屏' : '切换为竖屏'}
+          >
+            <KidsStageIcon kind="rotate" size={18} />
+            <span>{portraitMode ? '横屏' : '竖屏'}</span>
           </button>
         )}
         <button type="button" className="kids-float-tile" onClick={() => setSettingsOpen(true)} aria-label="点读设置">
