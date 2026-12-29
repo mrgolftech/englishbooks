@@ -51,6 +51,9 @@
 >   - **首页扁平快捷图标**：顶栏图标与 `logo-mark.svg` 同源扁平无厚白内边与 `0 3px 0` 底唇阴影；
 >   - **全分类真实封面铺满无拉伸**：首页、分类书架及课程课时列表统一使用真实封面图片 + `object-fit: cover; object-position: center`（禁 `is-contain` 留白框、禁 `hasIdenticalCovers` 伪字母卡、禁非等比拉伸）；
 >   - **测验音频去原生条**：题干与选项中严禁出现浏览器原生 `<audio controls>` 进度条（`v081Checks.examAudioNativeCount === 0`），统一渲染为圆润暖橙小喇叭图标按钮播放 MP3。
+> - **v0.8.3 全分类书架卡片统一（Peppa Pig 标杆样式）**：
+>   - **禁止按册数分叉简介/英雄大卡**：全部 7 大板块 28 个合集 + 6 套动画精讲系列，无论 1 册、2 册还是多册，统一采用无简介的 `.kids-book-tile` 样式（`1:1` 全铺封面 + 清晰标题 + 单行 `XX 课` / 能力徽章）；禁止 `.kids-hero-book-card` / `.kids-hero-desc` / `.kids-shelf-hero-grid`；
+>   - **侧栏零截断**：`v081Checks.truncatedNavItems === []`（所有左栏系列短名完整显示，不得出现 `...`）。
 
 评审官对每个页面必须按以下结构输出：
 1. **综合分（加权，保留 1 位小数）** + **6 维分项分**（表格式）；

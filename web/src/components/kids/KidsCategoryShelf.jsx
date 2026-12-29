@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../../api/client';
 import CourseImg from '../CourseImg';
-import { ArrowLeftIcon, ArrowRightIcon, HeartIcon, SearchIcon } from '../Icons';
+import { ArrowLeftIcon, HeartIcon, SearchIcon } from '../Icons';
 import { KidsStageIcon } from './KidsStageIcons';
 import KidsSearchModal from './KidsSearchModal';
 
@@ -24,20 +24,21 @@ function shortShelfLabel(title) {
     [/^蒲公英.*/, '蒲公英自拼'],
     [/^解码巩固.*/, '解码巩固三件套'],
     [/^高频词.*/, '高频词双组合'],
+    [/^Super Simple Songs$/i, 'Simple Songs'],
     [/^碰碰狐.*/, '碰碰狐主题包'],
     [/^Sing Along.*/, '彩虹兔儿歌'],
     [/^Child's Play.*/, '洞洞韵文儿歌'],
     [/^Peppa Pig.*/, '小猪佩奇 S1–4'],
     [/^Yakka Dee\s*亚克迪.*/, '亚克迪动画'],
-    [/^Yakka Dee\s*开口.*/, 'Yakka Dee配音'],
-    [/^小鼠波波.*/, '小鼠波波 Maisy'],
+    [/^Yakka Dee\s*开口.*/, 'Yakka 配音'],
+    [/^小鼠波波.*/, '小鼠波波'],
     [/^蓝色小考拉.*/, '蓝色小考拉'],
     [/^Little Fox.*/, 'Little Fox 1'],
     [/^布鲁伊.*/, '布鲁伊 Bluey'],
     [/^Vooks.*/, 'Vooks 动态绘本'],
     [/^English Sing Sing.*/, '情景配音合集'],
-    [/^剑桥\s*Super Safari.*/, '剑桥 Super Safari'],
-    [/^牛津\s*Show and Tell.*/, '牛津 Show&Tell'],
+    [/^剑桥\s*Super Safari.*/, 'Super Safari'],
+    [/^牛津\s*Show and Tell.*/, 'Show & Tell'],
     [/^Bird and Kip$/i, 'Bird and Kip'],
     [/^Sam and Lucky$/i, 'Sam & Lucky'],
     [/^The Big Green Forest$/i, 'Green Forest'],
@@ -53,26 +54,12 @@ function shortShelfLabel(title) {
 
 function normalizeBookTitle(title) {
   return String(title || '')
+    .replace(/^CHild's\s+Play/i, "Child's Play")
+    .replace(/([A-Za-z'’])([\u4e00-\u9fa5])/g, '$1 $2')
     .replace(/([\u4e00-\u9fa5])(DD|GK|G1|G2|L\d)\b/g, '$1 $2')
+    .replace(/\s*[（(](?:无字幕|有字幕)[)）]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-}
-
-function getFriendlyBookDesc(book, idx) {
-  const title = String(book.title || '');
-  if (/海尼曼\s*GK/i.test(title)) {
-    return '高频生活句型滚雪球复现，看图点读轻松开口。';
-  }
-  if (/海尼曼\s*G1/i.test(title)) {
-    return '进阶故事表达与常用动词，稳步迈向自主阅读。';
-  }
-  const raw = String(book.promo || '')
-    .replace(/[，,。.]?\s*仅\s*[\d.]+\s*(GB|MB|TB)[^。！!]*[。！!]?/gi, '。')
-    .trim();
-  if (raw && !/(GB|MB|TB|网盘|打包)/i.test(raw)) return raw;
-  return idx % 2 === 0
-    ? '高清插画逐句点读配合趣味跟读，每天 10 分钟磨出地道语感。'
-    : '围绕趣味主题循序进阶，搭配词卡与互动练习巩固听说能力。';
 }
 
 export default function KidsCategoryShelf({
@@ -152,7 +139,7 @@ export default function KidsCategoryShelf({
             hasExam: (b.examCount || 0) > 0,
             hasDubbing: (b.dubbingCount || 0) > 0,
             promo: b.promoHighlight || '',
-            cornerTag: b.examCount > 0 ? '可测评' : b.pointReadCount > 0 ? '可点读' : b.dubbingCount > 0 ? '可配音' : `${b.lessonCount}课`,
+            cornerTag: b.examCount > 0 ? '可测评' : b.pointReadCount > 0 ? '可点读' : b.dubbingCount > 0 ? '可配音' : '',
             isFavorite: Boolean(b.isFavorite),
           }));
           setBooks(list);
@@ -175,8 +162,6 @@ export default function KidsCategoryShelf({
   );
   const activeTitle = navItems.find((it) => it.slug === activeSlug)?.title || '全部课程';
   const totalLessons = visibleBooks.reduce((acc, b) => acc + (b.lessonCount || 0), 0);
-  const isHeroFew = !isIntensive && visibleBooks.length > 0 && visibleBooks.length <= 2;
-  const isThreeColGrid = !isIntensive && visibleBooks.length > 4 && visibleBooks.length <= 9 && visibleBooks.length % 3 === 0;
 
   return (
     <div className="kids-shelf-page">
@@ -204,8 +189,7 @@ export default function KidsCategoryShelf({
           ))}
         </nav>
         <div className="kids-shelf-left-foot">
-          <strong>{navItems.length} 套精选系列</strong>
-          <span>点选左侧自由切换</span>
+          <strong>共 {navItems.length} 套精选系列</strong>
         </div>
       </aside>
 
@@ -255,44 +239,8 @@ export default function KidsCategoryShelf({
             <div className="kids-shelf-empty">
               {onlyFav ? '该系列下暂无收藏教材' : '暂无教材'}
             </div>
-          ) : isHeroFew ? (
-            <div className="kids-shelf-hero-grid">
-              {visibleBooks.map((b, i) => (
-                <Link key={b.key} to={b.to} state={b.state} className={`kids-hero-book-card ${i % 2 === 1 ? 'alt' : ''}`}>
-                  <div className="kids-hero-book-cover">
-                    <CourseImg src={b.coverUrl} fallbackSrc={b.coverFallbackUrl} alt={b.title} />
-                  </div>
-                  <div className="kids-hero-book-info">
-                    <div className="kids-hero-top-group">
-                      <div className="kids-hero-title-row">
-                        <h2 className="kids-hero-book-title">{normalizeBookTitle(b.title)}</h2>
-                        <span className="kids-hero-level-chip">Level {i + 1}</span>
-                      </div>
-                      <div className="kids-hero-tags">
-                        {b.lessonCount > 0 && <span className="kids-hero-tag">{b.lessonCount} 课</span>}
-                        {b.hasPointRead && <span className="kids-hero-tag warm">点读</span>}
-                        {b.hasExam && <span className="kids-hero-tag mint">测评</span>}
-                        {b.hasDubbing && <span className="kids-hero-tag pink">配音</span>}
-                      </div>
-                    </div>
-                    <p className="kids-hero-desc">{getFriendlyBookDesc(b, i)}</p>
-                    <span className="kids-hero-cta">
-                      <span>进入学习</span>
-                      <ArrowRightIcon size={15} />
-                    </span>
-                  </div>
-                  <div className="kids-hero-side-card" aria-hidden="true">
-                    <div className="kids-hero-side-ring">
-                      <strong>{b.lessonCount || 0}</strong>
-                      <span>节绘本</span>
-                    </div>
-                    <span className="kids-hero-side-tip">{i === 0 ? '零基础推荐' : '进阶巩固'}</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
           ) : (
-            <div className={`kids-shelf-grid ${isThreeColGrid ? 'cols-3' : ''}`}>
+            <div className="kids-shelf-grid">
               {visibleBooks.map((b) => (
                 <Link key={b.key} to={b.to} state={b.state} className="kids-book-tile">
                   <div className="kids-book-cover-box">

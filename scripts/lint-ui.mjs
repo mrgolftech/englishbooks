@@ -161,19 +161,25 @@ function checkCssFile(file) {
   }
 
   if (rel === 'web/src/styles/kids/shelf.css') {
-    const heroTagMatch = text.match(/\.kids-hero-tag\s*\{([^}]*)\}/s);
-    if (heroTagMatch && !/white-space\s*:\s*nowrap/.test(heroTagMatch[1])) {
-      report(file, 1, 'hero-tag-nowrap', '.kids-hero-tag 必须声明 white-space: nowrap，防止手机横屏徽章折行成“110/课”。');
+    const tagMatch = text.match(/\.kids-book-tile-tag\s*\{([^}]*)\}/s);
+    if (tagMatch && !/white-space\s*:\s*nowrap/.test(tagMatch[1])) {
+      report(file, 1, 'tile-tag-nowrap', '.kids-book-tile-tag 必须声明 white-space: nowrap，防止徽章折行。');
     }
     const lessonCardMatch = text.match(/(?:^|\n)\.kids-lesson-card\s*\{([^}]*)\}/);
     if (lessonCardMatch && (!/overflow\s*:\s*hidden/.test(lessonCardMatch[1]) || !/min-width\s*:\s*0/.test(lessonCardMatch[1]))) {
       report(file, 1, 'lesson-card-overflow-lock', '.kids-lesson-card 必须声明 min-width: 0 与 overflow: hidden，防止长标题或大图撑宽卡片裁切封面。');
     }
-    for (const sel of ['\\.kids-hero-book-cover\\s+img', '\\.kids-book-cover-box\\s+img', '\\.kids-lesson-cover-wrap\\s+img']) {
+    for (const sel of ['\\.kids-book-cover-box\\s+img', '\\.kids-lesson-cover-wrap\\s+img']) {
       const m = text.match(new RegExp(`(?:^|\\n)${sel}\\s*\\{([^}]*)\\}`));
       if (!m || !/object-fit\s*:\s*cover/.test(m[1])) {
         report(file, 1, 'uniform-cover-fit', `${sel.replace(/\\/g, '')} 必须声明 object-fit: cover 保持全分类封面尺寸一致且无比例拉伸。`);
       }
+    }
+    if (/\.kids-shelf-hero-grid|\.kids-hero-book-card|\.kids-hero-desc|\.kids-hero-side-card/.test(text)) {
+      report(file, 1, 'uniform-shelf-cards', 'shelf.css 禁止保留差异化的 .kids-hero-* / 简介卡片样式，全站书架统一使用 Peppa Pig 风格的 .kids-book-tile 卡片。');
+    }
+    if (/\.kids-book-cover-box\s+img\s*\{[^}]*object-fit\s*:\s*contain/i.test(text)) {
+      report(file, 1, 'uniform-cover-fit', 'shelf.css 禁止在 .kids-book-cover-box img 覆写 object-fit: contain，须统一保持 object-fit: cover。');
     }
   }
 
@@ -243,6 +249,9 @@ function checkJsFile(file) {
   }
   if (rel === 'web/src/components/kids/KidsCourseBook.jsx' && /\b(hasIdenticalCovers|kids-lesson-badge-cover)\b/.test(text)) {
     report(file, 1, 'real-lesson-covers', 'KidsCourseBook 必须直接渲染真实封面图片（禁止退回伪文字卡片 hasIdenticalCovers）。');
+  }
+  if (rel === 'web/src/components/kids/KidsCategoryShelf.jsx' && /\b(isHeroFew|kids-shelf-hero-grid|kids-hero-book-card|kids-hero-desc|getFriendlyBookDesc)\b/.test(text)) {
+    report(file, 1, 'uniform-shelf-cards', 'KidsCategoryShelf 禁止按册数分叉渲染简介/英雄大卡，全部分类统一使用无简介的 .kids-book-tile（Peppa Pig 样式）。');
   }
   if (rel === 'web/src/components/kids/KidsIntensiveListenStage.jsx') {
     if (!/KidsStageTopBar/.test(text) || !/KidsMediaTransport/.test(text) || !/KidsVinylDisc/.test(text) || !/controls-hidden/.test(text)) {

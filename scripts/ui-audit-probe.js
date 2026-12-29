@@ -105,7 +105,7 @@
 
   // 2) Detect silent vertical clipping inside single-screen subpage containers
   const innerOverflow = [];
-  const fitSelectors = '.kids-settings-stage, .kids-profile-gallery, .kids-sub-body, .kids-shelf-hero-grid';
+  const fitSelectors = '.kids-settings-stage, .kids-profile-gallery, .kids-sub-body';
   for (const el of document.querySelectorAll(fitSelectors)) {
     const r = el.getBoundingClientRect();
     if (r.height === 0) continue;
@@ -186,14 +186,18 @@
       ? { stretchedShortcuts, misalignedViewAll, ok: stretchedShortcuts.length === 0 && misalignedViewAll.length === 0 }
       : null;
 
-  // 6) v0.8.1 checks: uniform object-fit: cover on course covers, zero native exam <audio>, black video bg
+  // 6) v0.8.1+ checks: uniform object-fit: cover, zero hero/desc cards, zero truncated nav items, zero native exam <audio>, black video bg
   const nonCoverImgs = [];
-  for (const img of document.querySelectorAll('.kids-home-card-media img, .kids-hero-book-cover img, .kids-book-cover-box img, .kids-lesson-cover-wrap img')) {
+  for (const img of document.querySelectorAll('.kids-home-card-media img, .kids-book-cover-box img, .kids-lesson-cover-wrap img')) {
     const r = img.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
     const fit = getComputedStyle(img).objectFit;
     if (fit !== 'cover') nonCoverImgs.push({ alt: (img.getAttribute('alt') || '').slice(0, 20), fit });
   }
+  const heroDescCardCount = document.querySelectorAll('.kids-hero-book-card, .kids-hero-desc, .kids-shelf-hero-grid').length;
+  const truncatedNavItems = Array.from(document.querySelectorAll('.kids-nav-text'))
+    .filter((el) => el.scrollWidth > el.clientWidth + 1)
+    .map((el) => (el.textContent || '').trim());
   const examAudioNativeCount = document.querySelectorAll('.cl-exam-html audio, .kids-ex-opt audio').length;
   const fakeLetterCovers = document.querySelectorAll('.kids-lesson-badge-cover').length;
   const vidCinemaEl = document.querySelector('.kids-vid-cinema');
@@ -201,12 +205,16 @@
   const videoHasFullscreenBtn = vidCinemaEl ? Boolean(vidCinemaEl.querySelector('[aria-label*="全屏"]')) : false;
   const v081Checks = {
     nonCoverImgs,
+    heroDescCardCount,
+    truncatedNavItems,
     examAudioNativeCount,
     fakeLetterCovers,
     videoCinemaBgOk: !vidCinemaEl || videoCinemaBg === 'rgb(0, 0, 0)',
     videoHasFullscreenBtn,
     ok:
       nonCoverImgs.length === 0 &&
+      heroDescCardCount === 0 &&
+      truncatedNavItems.length === 0 &&
       examAudioNativeCount === 0 &&
       fakeLetterCovers === 0 &&
       (!vidCinemaEl || (videoCinemaBg === 'rgb(0, 0, 0)' && !videoHasFullscreenBtn)),
