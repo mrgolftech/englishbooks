@@ -102,10 +102,18 @@ export function createApp(options: CreateAppOptions): express.Express {
         },
       })
     );
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res, next) => {
+      const p = req.path || '/';
+      const isHiddenPath = /(?:^|\/)\./.test(p);
+      const isMissingFile = /\.(?:js|mjs|css|map|json|webmanifest|txt|xml|ico|svg|png|jpe?g|webp|gif|woff2?|ttf|eot|mp3|mp4|webm|pdf|zip|php|asp|aspx|jsp|env|bak|sql|yml|yaml|ini|conf|log)$/i.test(p);
+      if (isHiddenPath || isMissingFile) {
+        next();
+        return;
+      }
       res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(webDistDir, 'index.html'));
     });
+    app.use(notFoundHandler);
   } else {
     app.use(notFoundHandler);
   }

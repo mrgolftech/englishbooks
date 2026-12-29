@@ -322,4 +322,45 @@ describe('EnglishBooks Security Regression Suite (H-1 ~ L-2)', () => {
     assert.equal(logs.status, 200);
     assert.ok(logs.data.logs.some((l: any) => l.ipAddress === '127.0.0.1'));
   });
+
+  it('serves robots.txt, adds noindex/COOP/CORP headers, and returns 404 for dotfiles and missing static assets', async () => {
+    const fakeDist = path.join(tmpDir, 'web-dist');
+    fs.mkdirSync(path.join(fakeDist, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(fakeDist, 'index.html'), '<!doctype html><html><body>SPA</body></html>');
+    fs.copyFileSync(path.resolve(__dirname, '../../web/public/robots.txt'), path.join(fakeDist, 'robots.txt'));
+
+    const spaApp = createApp({
+      db,
+      mediaDir: config.mediaDir,
+      webDistDir: fakeDist,
+      serveWebDist: true,
+      disableRateLimit: true,
+      silentLogs: true,
+    });
+    const spaServer = await new Promise<http.Server>((resolve) => {
+      const s = spaApp.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    try {
+      const port = (spaServer.address() as { port: number }).port;
+      const get = (p: string) => fetch(`http://127.0.0.1:${port}${p}`);
+
+      const rootRes = await get('/courses');
+      assert.equal(rootRes.status, 200);
+      assert.equal(rootRes.headers.get('x-robots-tag'), 'noindex, nofollow');
+      assert.equal(rootRes.headers.get('cross-origin-opener-policy'), 'same-origin');
+      assert.equal(rootRes.headers.get('cross-origin-resource-policy'), 'same-origin');
+
+      const robotsRes = await get('/robots.txt');
+      assert.equal(robotsRes.status, 200);
+      assert.match(robotsRes.headers.get('content-type') || '', /text\/plain/i);
+      assert.match(await robotsRes.text(), /Disallow:\s*\//);
+
+      for (const p of ['/sitemap.xml', '/.well-known/security.txt', '/.git/HEAD', '/.env', '/assets/missing.js']) {
+        const r = await get(p);
+        assert.equal(r.status, 404, `Expected 404 for ${p}, got ${r.status}`);
+      }
+    } finally {
+      await new Promise<void>((resolve) => spaServer.close(() => resolve()));
+    }
+  });
 });
