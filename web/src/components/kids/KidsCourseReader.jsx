@@ -395,7 +395,7 @@ export default function KidsCourseReader({
         onClick={(e) => { e.stopPropagation(); pokeControls(); }}
         aria-label="页码与呼出控制栏"
       >
-        {imgAr > 1.5 ? `进度 ${pageIdx + 1}/${pages.length}` : `第 ${pageIdx + 1}/${pages.length} 页`}
+        {`${pageIdx + 1}/${pages.length}`}
       </button>
 
       {!hintOpen ? (

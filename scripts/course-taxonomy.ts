@@ -25,7 +25,8 @@ export const COURSE_SECTIONS: SectionDef[] = [
   { slug: 'readers', title: '分级绘本', subtitle: '开口主线、分级故事、实景科普与大班过渡', loopTag: 'read', sortOrder: 3 },
   { slug: 'phonics', title: '自然拼读', subtitle: '四步解码链与高频词，实现见词能读', loopTag: 'phonics', sortOrder: 4 },
   { slug: 'dubbing', title: '趣味配音', subtitle: '原声示范与去人声伴奏，亲子开口跟读输出', loopTag: 'speak', sortOrder: 5 },
-  { slug: 'textbooks', title: '原版主课', subtitle: '幼小衔接体系教材，单元制听说读写综合推进', loopTag: 'course', sortOrder: 6 },
+  { slug: 'textbooks', title: '原版主课', subtitle: '幼小至小学体系教材，单元制听说读写综合推进', loopTag: 'course', sortOrder: 6 },
+  { slug: 'chapters', title: '桥梁初章', subtitle: '桥梁书、现象级初章、经典文学与原版科普期刊', loopTag: 'read', sortOrder: 7 },
 ];
 
 export const PRESCHOOL_COLLECTIONS: CollectionDef[] = [

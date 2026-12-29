@@ -4,7 +4,7 @@ import {
   getLessonCapabilities,
   pickDefaultMode,
 } from '../web/src/lib/courseCapabilities.js';
-import { cleanKidMeaning, cleanLessonTitle } from '../web/src/lib/kidText.js';
+import { cleanBookTitle, cleanChapterTitle, cleanKidMeaning, cleanLessonTitle } from '../web/src/lib/kidText.js';
 import { buildIntensiveListenLines } from '../web/src/lib/intensiveListen.js';
 
 // 1) Strict pageCount > 1 rule for "阅读"
@@ -112,4 +112,10 @@ assert.equal(cleanLessonTitle('Five Little Monkeys Super Simple Songs'), 'Five L
   assert.equal(qLines[1].cn, '他问。');
 }
 
-console.log('[test:ui-helpers] OK (7 assertion groups passed)');
+  assert.equal(cleanLessonTitle('Twirlywoos.S01E01.Full.720p'), 'Twirlywoos S01E01');
+  assert.equal(cleanBookTitle('Fly Guy Fun Readers（苍蝇小子）'), 'Fly Guy 苍蝇小子');
+  assert.equal(cleanBookTitle('Henry and Mudge（亨利与马奇）'), 'Henry & Mudge');
+  assert.equal(cleanBookTitle('Reading AtoZ-aa'), 'RAZ aa');
+  assert.equal(cleanBookTitle('女巫—罗尔德·达尔系列'), '女巫');
+  assert.equal(cleanChapterTitle('Magic Tree House - 01 Dinosaurs Before Dark'), '01 Dinosaurs Before Dark');
+  console.log('[test:ui-helpers] OK (7 assertion groups passed)');

@@ -84,22 +84,30 @@ describe('Phase C1 Courses API & Media Resolver Suite', () => {
     assert.equal(res.status, 401);
   });
 
-  it('returns 6 sections, 28 collections, 129 books and 5297 lessons', async () => {
+  it('returns 7 sections, 43 collections, 333 books and 20823 lessons', async () => {
     const ov = await api('GET', '/api/courses/overview', { token: adminToken });
     assert.equal(ov.status, 200);
-    assert.equal(ov.data.sections.length, 6);
-    assert.equal(ov.data.totals.books, 129);
-    assert.equal(ov.data.totals.lessons, 5297);
+    assert.equal(ov.data.sections.length, 7);
+    assert.equal(ov.data.totals.books, 333);
+    assert.equal(ov.data.totals.lessons, 20823);
 
     const cols = await api('GET', '/api/courses/collections', { token: adminToken });
     assert.equal(cols.status, 200);
-    assert.equal(cols.data.total, 28);
+    assert.equal(cols.data.total, 43);
+
+    const chCols = await api('GET', '/api/courses/collections?section=chapters', { token: adminToken });
+    assert.equal(chCols.status, 200);
+    assert.equal(chCols.data.total, 7);
   });
 
   it('fetches collection detail, book chapters, point-read lesson and linked self-made book', async () => {
     const col = await api('GET', '/api/courses/collections/heinemann', { token: adminToken });
     assert.equal(col.status, 200);
-    assert.equal(col.data.books.length, 2);
+    assert.equal(col.data.books.length, 3);
+
+    const mth = await api('GET', '/api/courses/books/54682367', { token: adminToken });
+    assert.equal(mth.status, 200);
+    assert.equal(mth.data.lessons.length, 709);
 
     const gk = await api('GET', '/api/courses/books/54684325', { token: adminToken });
     assert.equal(gk.status, 200);

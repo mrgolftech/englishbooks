@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../../api/client';
 import CourseImg from '../CourseImg';
+import { cleanBookTitle } from '../../lib/kidText';
 import { ArrowLeftIcon, HeartIcon, SearchIcon } from '../Icons';
 import { KidsStageIcon } from './KidsStageIcons';
 import KidsSearchModal from './KidsSearchModal';
@@ -11,34 +12,49 @@ const NAV_DOT_COLORS = ['#f59e0b', '#fb7185', '#38bdf8', '#34d399', '#a78bfa', '
 function shortShelfLabel(title) {
   const s = String(title || '').trim();
   const rules = [
-    [/^海尼曼.*/, '海尼曼 GK–G1'],
-    [/^RAZ\s*分级.*/, 'RAZ 分级 aa–E'],
-    [/^牛津阅读树.*/, '牛津树 1–3级'],
-    [/^红火箭.*/, '红火箭分级'],
+    [/^海尼曼.*/, '海尼曼 GK–G2'],
+    [/^RAZ\s*分级.*/, 'RAZ aa–Z2'],
+    [/^牛津阅读树.*/, '牛津树 1–9级'],
+    [/^红火箭.*/, '红火箭 21级'],
     [/^学乐小薄本.*/, '学乐小薄本'],
     [/^廖彩杏.*/, '廖彩杏&吴敏兰'],
-    [/^低龄实景科普.*/, '低龄科普绘本'],
-    [/^大班自主阅读.*/, '自主阅读过渡'],
+    [/^实景科普.*/, '实景科普绘本'],
+    [/^I Can Read.*/i, 'I Can Read'],
     [/^字母积木.*/, '字母积木&跳跳蛙'],
     [/^牛津自然拼读.*/, '牛津自拼 L1–5'],
-    [/^蒲公英.*/, '蒲公英自拼'],
+    [/^蒲公英.*/, '蒲公英 1A–6B'],
     [/^解码巩固.*/, '解码巩固三件套'],
     [/^高频词.*/, '高频词双组合'],
     [/^Super Simple Songs$/i, 'Simple Songs'],
-    [/^碰碰狐.*/, '碰碰狐主题包'],
+    [/^碰碰狐.*/, '碰碰狐全集'],
     [/^Sing Along.*/, '彩虹兔儿歌'],
     [/^Child's Play.*/, '洞洞韵文儿歌'],
-    [/^Peppa Pig.*/, '小猪佩奇 S1–4'],
-    [/^Yakka Dee\s*亚克迪.*/, '亚克迪动画'],
+    [/^Peppa Pig.*/, '小猪佩奇 S1–7'],
+    [/^Yakka Dee\s*亚克迪.*/, '亚克迪 S1–5'],
     [/^Yakka Dee\s*开口.*/, 'Yakka 配音'],
     [/^小鼠波波.*/, '小鼠波波'],
     [/^蓝色小考拉.*/, '蓝色小考拉'],
-    [/^Little Fox.*/, 'Little Fox 1'],
+    [/^Little Fox.*/, 'Little Fox 1–9'],
+    [/^趣趣知知鸟.*/, '趣趣知知鸟'],
+    [/^数字积木.*/, '数字积木 S1–7'],
+    [/^Little Bear.*/i, 'Little Bear'],
+    [/^猜猜我有多爱你.*/, '猜猜我有多爱你'],
+    [/^神奇校车.*/, '神奇校车全集'],
     [/^布鲁伊.*/, '布鲁伊 Bluey'],
     [/^Vooks.*/, 'Vooks 动态绘本'],
     [/^English Sing Sing.*/, '情景配音合集'],
     [/^剑桥\s*Super Safari.*/, 'Super Safari'],
     [/^牛津\s*Show and Tell.*/, 'Show & Tell'],
+    [/^剑桥\s*Kid's Box.*/i, "Kid's Box"],
+    [/^剑桥\s*Power Up.*/i, 'Power Up'],
+    [/^牛津\s*Oxford Discover.*/i, 'Oxford Discover'],
+    [/^爆款桥梁书.*/, '爆款桥梁书'],
+    [/^神奇树屋.*/, '神奇树屋&狗人'],
+    [/^疯狂学校.*/, '疯狂学校 1–5'],
+    [/^罗尔德·达尔.*/, '达尔经典文学'],
+    [/^小屁孩日记.*/, '小屁孩日记'],
+    [/^夏洛的网.*/, '夏洛的网'],
+    [/^科普进阶.*/, '科普进阶&期刊'],
     [/^Bird and Kip$/i, 'Bird and Kip'],
     [/^Sam and Lucky$/i, 'Sam & Lucky'],
     [/^The Big Green Forest$/i, 'Green Forest'],
@@ -53,13 +69,7 @@ function shortShelfLabel(title) {
 }
 
 function normalizeBookTitle(title) {
-  return String(title || '')
-    .replace(/^CHild's\s+Play/i, "Child's Play")
-    .replace(/([A-Za-z'’])([\u4e00-\u9fa5])/g, '$1 $2')
-    .replace(/([\u4e00-\u9fa5])(DD|GK|G1|G2|L\d)\b/g, '$1 $2')
-    .replace(/\s*[（(](?:无字幕|有字幕)[)）]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return cleanBookTitle(title);
 }
 
 export default function KidsCategoryShelf({
@@ -241,10 +251,15 @@ export default function KidsCategoryShelf({
             </div>
           ) : (
             <div className="kids-shelf-grid">
-              {visibleBooks.map((b) => (
+              {visibleBooks.map((b, idx) => (
                 <Link key={b.key} to={b.to} state={b.state} className="kids-book-tile">
                   <div className="kids-book-cover-box">
-                    <CourseImg src={b.coverUrl} fallbackSrc={b.coverFallbackUrl} alt={b.title} />
+                    <CourseImg
+                      src={b.coverUrl}
+                      fallbackSrc={b.coverFallbackUrl}
+                      alt={b.title}
+                      loading={idx < 10 ? 'eager' : 'lazy'}
+                    />
                   </div>
                   <div className="kids-book-tile-meta">
                     <h3 className="kids-book-tile-title">{normalizeBookTitle(b.title)}</h3>

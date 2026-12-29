@@ -4,7 +4,10 @@ import type Database from 'better-sqlite3';
 import { config } from '../server/src/config';
 import { openCoursesDatabase } from '../server/src/db/courseSchema';
 import { COURSE_SECTIONS, PRESCHOOL_COLLECTIONS, type CollectionDef } from './course-taxonomy';
+import { mergeAllCollections } from './course-taxonomy-curated';
 import { cleanText, normalizeTitle, parseSrtFile, pickNum, readJsonSafe, resolveRel } from './import-courses-helpers';
+
+const ALL_COLLECTIONS = mergeAllCollections(PRESCHOOL_COLLECTIONS);
 
 function getArg(flag: string, fallback: string): string {
   const idx = process.argv.indexOf(flag);
@@ -35,7 +38,7 @@ function loadSelfBookMap(): Map<string, string> {
 
 function buildTaxonomyLookup(): Map<string, { col: CollectionDef; orderInCol: number }> {
   const lookup = new Map<string, { col: CollectionDef; orderInCol: number }>();
-  for (const col of PRESCHOOL_COLLECTIONS) {
+  for (const col of ALL_COLLECTIONS) {
     col.mediaIds.forEach((mid, idx) => {
       if (lookup.has(mid)) {
         throw new Error(`Duplicate mediaId in taxonomy: ${mid}`);
@@ -48,28 +51,40 @@ function buildTaxonomyLookup(): Map<string, { col: CollectionDef; orderInCol: nu
 
 function main() {
   const startedAt = Date.now();
-  const catalogPath = path.join(SOURCE_DIR, 'index', 'catalog_preschool.json');
-  if (!fs.existsSync(catalogPath)) {
-    throw new Error(`catalog_preschool.json not found at ${catalogPath}`);
+  const allPath = path.join(SOURCE_DIR, 'index', 'catalog_all.json');
+  const prePath = path.join(SOURCE_DIR, 'index', 'catalog_preschool.json');
+  if (!fs.existsSync(allPath)) {
+    throw new Error(`catalog_all.json not found at ${allPath}`);
   }
-  const catalog = readJsonSafe<any>(catalogPath);
-  const taxonomyLookup = buildTaxonomyLookup();
-  const selfBookMap = loadSelfBookMap();
-
-  const catalogBooks = new Map<string, { bookDir: string; phaseId: string }>();
-  for (const ph of catalog.phases || []) {
+  const catalogAll = readJsonSafe<any>(allPath);
+  const catalogPre = fs.existsSync(prePath) ? readJsonSafe<any>(prePath) : null;
+  const preschoolPhaseMap = new Map<string, string>();
+  for (const ph of catalogPre?.phases || []) {
     for (const s of ph.series || []) {
       for (const b of s.books || []) {
-        catalogBooks.set(String(b.mediaId), { bookDir: b.book_dir, phaseId: ph.phase_id });
+        preschoolPhaseMap.set(String(b.mediaId), ph.phase_id);
       }
     }
   }
+  const taxonomyLookup = buildTaxonomyLookup();
+  const selfBookMap = loadSelfBookMap();
+
+  const catalogBooks = new Map<string, { bookDir: string; phaseId: string; datasetView: 'preschool' | 'curated' }>();
+  for (const b of catalogAll.books || []) {
+    const mid = String(b.mediaId);
+    const phaseId = preschoolPhaseMap.get(mid) || '';
+    catalogBooks.set(mid, {
+      bookDir: b.book_dir,
+      phaseId,
+      datasetView: preschoolPhaseMap.has(mid) ? 'preschool' : 'curated',
+    });
+  }
 
   for (const mid of catalogBooks.keys()) {
-    if (!taxonomyLookup.has(mid)) throw new Error(`Missing mediaId in course-taxonomy.ts: ${mid}`);
+    if (!taxonomyLookup.has(mid)) throw new Error(`Missing mediaId in course-taxonomy: ${mid}`);
   }
   for (const mid of taxonomyLookup.keys()) {
-    if (!catalogBooks.has(mid)) throw new Error(`Unknown mediaId in course-taxonomy.ts: ${mid}`);
+    if (!catalogBooks.has(mid)) throw new Error(`Unknown mediaId in course-taxonomy: ${mid}`);
   }
 
   const tmpDbPath = `${OUT_DB}.tmp`;
@@ -95,7 +110,7 @@ function main() {
 
 function runImport(
   db: Database.Database,
-  catalogBooks: Map<string, { bookDir: string; phaseId: string }>,
+  catalogBooks: Map<string, { bookDir: string; phaseId: string; datasetView: 'preschool' | 'curated' }>,
   taxonomyLookup: Map<string, { col: CollectionDef; orderInCol: number }>,
   selfBookMap: Map<string, string>
 ) {
@@ -152,7 +167,7 @@ function runImport(
     for (const s of COURSE_SECTIONS) {
       insSection.run(s.slug, s.title, s.subtitle, s.loopTag, s.sortOrder);
     }
-    for (const c of PRESCHOOL_COLLECTIONS) {
+    for (const c of ALL_COLLECTIONS) {
       insCollection.run(
         c.slug, c.sectionSlug, c.datasetView, c.title, c.subtitle, c.role,
         JSON.stringify(c.ageTracks), c.stepLabel || '', c.mediaIds.length === 1 ? c.mediaIds[0] : '', c.sortOrder
@@ -165,7 +180,7 @@ function runImport(
     let linkedCount = 0;
     const seenWords = new Set<string>();
 
-    for (const [mediaId, { bookDir, phaseId }] of catalogBooks.entries()) {
+    for (const [mediaId, { bookDir, phaseId, datasetView }] of catalogBooks.entries()) {
       const { col, orderInCol } = taxonomyLookup.get(mediaId)!;
       const bJson = readJsonSafe<any>(path.join(SOURCE_DIR, bookDir, 'book.json'));
       if (!bJson) throw new Error(`Missing book.json for ${mediaId}`);
@@ -211,7 +226,7 @@ function runImport(
       }
 
       insBook.run(
-        mediaId, col.slug, col.sectionSlug, 'preschool', phaseId || pMem.phase_id || '',
+        mediaId, col.slug, col.sectionSlug, datasetView, phaseId || pMem.phase_id || '',
         cMem.stage_id || '', cleanText(bJson.title || ''), JSON.stringify(bJson.skills || []),
         cleanText(bJson.promo_highlight || ''), cleanText(pMem.daily_usage || ''),
         bJson.cover || '', bJson.cover_url || '', chaptersRaw.length, stagedLessons.length,

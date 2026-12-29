@@ -282,6 +282,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+  white-space: nowrap;
   border-radius: 12px;
   font-size: 12.5px;
   font-weight: 800;
@@ -705,9 +706,9 @@
   .kids-brand-name { font-size: 20px; }
   .kids-shortcut-ico { width: 38px; height: 38px; border-radius: 11px; }
   .kids-shortcut-item { font-size: 12px; min-width: 58px; gap: 4px; }
-  .kids-gallery { align-items: center; padding: 14px max(28px, var(--kids-safe-r)) 22px max(36px, var(--kids-safe-l)); scroll-padding-left: max(36px, var(--kids-safe-l)); gap: 20px; }
-  .kids-profile-col { flex-basis: 274px; height: min(100%, 620px); gap: 14px; }
-  .kids-profile-card { padding: 18px; }
+  .kids-gallery { align-items: center; padding: 14px max(28px, var(--kids-safe-r)) 22px max(36px, var(--kids-safe-l)); scroll-padding-left: max(36px, var(--kids-safe-l)); gap: 16px; }
+  .kids-profile-col { flex-basis: 258px; height: min(100%, 620px); gap: 14px; }
+  .kids-profile-card { padding: 16px; }
   .kids-avatar { width: 56px; height: 56px; }
   .kids-avatar svg { width: 56px; height: 56px; }
   .kids-profile-name { font-size: 18px; }
@@ -717,10 +718,10 @@
   .kids-stat-lbl { font-size: 12px; }
   .kids-quick-tile { font-size: 14.5px; flex-direction: row; gap: 10px; }
   .kids-qt-ico { width: 38px; height: 38px; border-radius: 10px; }
-  .kids-ribbon-box { height: min(100%, 620px); padding: 14px 16px 16px 38px; gap: 14px; }
+  .kids-ribbon-box { height: min(100%, 620px); padding: 14px 14px 16px 36px; gap: 12px; }
   .kids-view-all-strip { align-self: center; height: min(100%, 240px); width: 46px; flex-basis: 46px; gap: 12px; }
   .kids-ribbon { width: 34px; font-size: 14px; padding: 14px 5px; }
-  .kids-home-grid { grid-auto-columns: 248px; gap: 14px; }
+  .kids-home-grid { grid-auto-columns: 212px; gap: 12px; }
   .kids-home-card-foot { padding: 8px 11px; }
   .kids-home-card-title { font-size: 13.5px; }
   .kids-home-count { font-size: 11px; padding: 2px 8px; }

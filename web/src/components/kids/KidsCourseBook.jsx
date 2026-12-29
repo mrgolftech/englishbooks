@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getLessonCapabilities } from '../../lib/courseCapabilities';
-import { cleanLessonTitle } from '../../lib/kidText';
+import { cleanBookTitle, cleanChapterTitle, cleanLessonTitle } from '../../lib/kidText';
 import CourseImg from '../CourseImg';
 import {
   ArrowLeftIcon,
@@ -47,7 +47,7 @@ export default function KidsCourseBook({
             <ArrowLeftIcon size={20} />
           </Link>
           <div className="kids-book-title-stack">
-            <h1>{book.title}</h1>
+            <h1>{cleanBookTitle(book.title)}</h1>
             <span className="kids-book-count-tag">共 {totalCount} 课</span>
           </div>
           {localFilter && (
@@ -120,7 +120,7 @@ export default function KidsCourseBook({
               className={`kids-unit-pill ${activeChapter === ch.chapterId ? 'active' : ''}`}
               onClick={() => onSelectChapter(ch.chapterId)}
             >
-              {ch.title}
+              {cleanChapterTitle(ch.title)}
             </button>
           ))}
         </div>
@@ -187,7 +187,12 @@ export default function KidsCourseBook({
                 </div>
               </div>
               <Link to={primaryTo} className="kids-lesson-cover-wrap">
-                <CourseImg src={l.snapshotUrl} fallbackSrc={l.snapshotFallbackUrl} alt={cleanLessonTitle(l.title)} />
+                <CourseImg
+                  src={l.snapshotUrl}
+                  fallbackSrc={l.snapshotFallbackUrl}
+                  alt={cleanLessonTitle(l.title)}
+                  loading={idx < 8 ? 'eager' : 'lazy'}
+                />
               </Link>
               <h2 className="kids-lesson-title" title={cleanLessonTitle(l.title)}>
                 {cleanLessonTitle(l.title)}
