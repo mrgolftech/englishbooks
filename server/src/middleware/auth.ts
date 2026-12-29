@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import type { NextFunction, Request, Response } from 'express';
+import { config } from '../config';
 import { stmt } from '../db/stmtCache';
 import { AppError } from '../utils/errors';
 import { getClientIp } from '../utils/ip';
@@ -90,12 +91,59 @@ export function invalidateAuthDevice(db: Database.Database, userId: number, devi
   state.devices.delete(`${userId}:${deviceId}`);
 }
 
-export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
+export const MEDIA_COOKIE_NAME = 'lr_media_token';
+
+function parseCookieToken(cookieHeader: string | undefined): string {
+  if (!cookieHeader) return '';
+  for (const part of cookieHeader.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq < 0) continue;
+    if (part.slice(0, eq).trim() === MEDIA_COOKIE_NAME) {
+      try {
+        return decodeURIComponent(part.slice(eq + 1).trim());
+      } catch {
+        return '';
+      }
+    }
+  }
+  return '';
+}
+
+export function setMediaSessionCookie(req: Request, res: Response, token: string): void {
+  const isHttps =
+    config.nodeEnv === 'production' ||
+    req.secure ||
+    String(req.headers['x-forwarded-proto'] || '').toLowerCase() === 'https';
+  const parts = [
+    `${MEDIA_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=2592000',
+  ];
+  if (isHttps) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+export function clearMediaSessionCookie(res: Response): void {
+  const parts = [
+    `${MEDIA_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=0',
+  ];
+  if (config.nodeEnv === 'production') parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function verifyRequestToken(req: Request, allowCookie: boolean, next: NextFunction): boolean {
   const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  let token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!token && allowCookie) token = parseCookieToken(req.headers.cookie);
   if (!token) {
     next(new AppError(401, 'UNAUTHORIZED', '请先登录'));
-    return;
+    return false;
   }
 
   let payload;
@@ -103,7 +151,7 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
     payload = verifyAuthToken(token);
   } catch {
     next(new AppError(401, 'TOKEN_INVALID', '登录凭证无效或已过期'));
-    return;
+    return false;
   }
 
   const now = Date.now();
@@ -119,7 +167,7 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
     if (!row) {
       state.users.delete(payload.sub);
       next(new AppError(401, 'ACCOUNT_DISABLED', '账号不存在或已被停用'));
-      return;
+      return false;
     }
     user = {
       id: row.id,
@@ -137,11 +185,11 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
 
   if (user.status !== 'active') {
     next(new AppError(401, 'ACCOUNT_DISABLED', '账号不存在或已被停用'));
-    return;
+    return false;
   }
   if (user.tokenVersion !== payload.tv) {
     next(new AppError(401, 'TOKEN_REVOKED', '登录状态已失效，请重新登录'));
-    return;
+    return false;
   }
 
   const devKey = `${user.id}:${payload.did}`;
@@ -154,7 +202,7 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
     if (!row) {
       state.devices.delete(devKey);
       next(new AppError(401, 'DEVICE_REVOKED', '当前设备会话已失效，请重新登录'));
-      return;
+      return false;
     }
     device = {
       id: row.id,
@@ -167,7 +215,7 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
 
   if (device.revoked || !device.sessionNonce || device.sessionNonce !== payload.jti) {
     next(new AppError(401, 'DEVICE_REVOKED', '当前设备会话已失效，请重新登录'));
-    return;
+    return false;
   }
 
   state.pendingTouches.set(device.id, { ts: nowUtcSql(), ip: getClientIp(req) });
@@ -187,11 +235,18 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
     const cleanPath = (req.originalUrl || '').split('?')[0].replace(/\/+$/, '');
     if (!MUST_CHANGE_ALLOWED.has(`${req.method.toUpperCase()} ${cleanPath}`)) {
       next(new AppError(403, 'PASSWORD_CHANGE_REQUIRED', '当前账号必须先修改初始密码后才能继续使用'));
-      return;
+      return false;
     }
   }
+  return true;
+}
 
-  next();
+export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
+  if (verifyRequestToken(req, false, next)) next();
+}
+
+export function requireMediaAuth(req: Request, _res: Response, next: NextFunction): void {
+  if (verifyRequestToken(req, true, next)) next();
 }
 
 export function requireAdmin(req: Request, _res: Response, next: NextFunction): void {

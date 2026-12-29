@@ -2,7 +2,14 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { stmt } from '../db/stmtCache';
-import { flushDeviceTouches, invalidateAuthDevice, invalidateAuthUser, requireAuth } from '../middleware/auth';
+import {
+  clearMediaSessionCookie,
+  flushDeviceTouches,
+  invalidateAuthDevice,
+  invalidateAuthUser,
+  requireAuth,
+  setMediaSessionCookie,
+} from '../middleware/auth';
 import {
   createLoginAccountLimiter,
   createLoginLimiter,
@@ -112,6 +119,7 @@ export function createAuthRouter(disableRateLimit = false): Router {
       })();
 
       const token = signAuthToken({ sub: newUserId, role: 'member', tv: 1, did: deviceId, jti: sessionNonce });
+      setMediaSessionCookie(req, res, token);
       res.status(201).json({
         token,
         deviceId,
@@ -185,6 +193,7 @@ export function createAuthRouter(disableRateLimit = false): Router {
         did: deviceId,
         jti: sessionNonce,
       });
+      setMediaSessionCookie(req, res, token);
 
       res.json({
         token,
@@ -213,6 +222,7 @@ export function createAuthRouter(disableRateLimit = false): Router {
         "UPDATE devices SET revoked_at = datetime('now'), session_nonce = '' WHERE user_id = ? AND device_id = ?"
       ).run(auth.id, auth.deviceId);
       invalidateAuthDevice(req.db, auth.id, auth.deviceId);
+      clearMediaSessionCookie(res);
       res.json({ ok: true });
     })
   );
@@ -222,6 +232,12 @@ export function createAuthRouter(disableRateLimit = false): Router {
     requireAuth,
     asyncHandler((req, res) => {
       const auth = req.authUser!;
+      const bearer = (req.headers.authorization || '').startsWith('Bearer ')
+        ? (req.headers.authorization || '').slice(7).trim()
+        : '';
+      if (bearer && !auth.mustChangePassword) {
+        setMediaSessionCookie(req, res, bearer);
+      }
       const pref = stmt(req.db, 'SELECT * FROM user_preferences WHERE user_id = ?').get(auth.id) as any;
       const defaultNb = stmt(
         req.db,
@@ -329,6 +345,7 @@ export function createAuthRouter(disableRateLimit = false): Router {
         did: auth.deviceId,
         jti: nextNonce,
       });
+      setMediaSessionCookie(req, res, token);
       res.json({ ok: true, token });
     })
   );

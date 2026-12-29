@@ -7,6 +7,7 @@ import type Database from 'better-sqlite3';
 import { config } from './config';
 import { getCatalog } from './db/catalogCache';
 import { getCoursesDb } from './db/courseSchema';
+import { requireMediaAuth } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createApiLimiter, securityHeaders } from './middleware/security';
 import { createAdminRouter } from './routes/admin';
@@ -36,7 +37,7 @@ export function createApp(options: CreateAppOptions): express.Express {
   const courseMediaDir = options.courseMediaDir ?? config.courseMediaDir;
   const coursesDb = options.coursesDb !== undefined ? options.coursesDb : getCoursesDb(config.coursesDbPath);
   const webDistDir = options.webDistDir || config.webDistDir;
-  const catalog = getCatalog(options.db);
+  getCatalog(options.db);
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -57,12 +58,7 @@ export function createApp(options: CreateAppOptions): express.Express {
   });
 
   app.get('/api/health', (_req, res) => {
-    res.json({
-      ok: true,
-      books: catalog.counts.booksCount,
-      mediaReady: fs.existsSync(mediaDir),
-      coursesReady: Boolean(coursesDb),
-    });
+    res.json({ ok: true });
   });
 
   app.use('/api', createApiLimiter(Boolean(options.disableRateLimit)));
@@ -75,8 +71,8 @@ export function createApp(options: CreateAppOptions): express.Express {
   app.use('/api/user', createCourseUserRouter());
   app.use('/api/admin', createCourseAdminRouter());
   app.use('/api/admin', createAdminRouter(mediaDir));
-  app.use('/media', createMediaRouter(mediaDir));
-  app.use('/course-media', createMediaRouter(courseMediaDir));
+  app.use('/media', requireMediaAuth, createMediaRouter(mediaDir));
+  app.use('/course-media', requireMediaAuth, createMediaRouter(courseMediaDir));
   app.use('/api/*', notFoundHandler);
   app.use('/media/*', notFoundHandler);
   app.use('/course-media/*', notFoundHandler);

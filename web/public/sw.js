@@ -38,7 +38,13 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/media/') || url.pathname === '/site.webmanifest') return;
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/media/') ||
+    url.pathname.startsWith('/course-media/') ||
+    url.pathname === '/robots.txt' ||
+    url.pathname === '/site.webmanifest'
+  ) return;
 
   if (req.mode === 'navigate') {
     event.respondWith(

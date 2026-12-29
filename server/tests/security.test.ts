@@ -177,11 +177,17 @@ describe('EnglishBooks Security Regression Suite (H-1 ~ L-2)', () => {
     assert.equal(badWord.status, 400);
     assert.equal(badWord.data.error.code, 'INVALID_WORD');
 
-    // M-3: RFC 7233 Range edge cases
-    const emptyRange = await req('GET', '/media/bird-kip/audio/001.mp3', { headers: { Range: 'bytes=-' } });
+    // M-3: RFC 7233 Range edge cases (authenticated)
+    const emptyRange = await req('GET', '/media/bird-kip/audio/001.mp3', {
+      token: adminToken,
+      headers: { Range: 'bytes=-' },
+    });
     assert.equal(emptyRange.status, 416);
 
-    const suffixRange = await req('GET', '/media/bird-kip/audio/001.mp3', { headers: { Range: 'bytes=-100' } });
+    const suffixRange = await req('GET', '/media/bird-kip/audio/001.mp3', {
+      token: adminToken,
+      headers: { Range: 'bytes=-100' },
+    });
     assert.equal(suffixRange.status, 206);
     assert.equal(suffixRange.buf.length, 100);
     const cr = suffixRange.headers.get('content-range') || '';

@@ -159,7 +159,10 @@ describe('Phase C1 Courses API & Media Resolver Suite', () => {
     assert.equal(setHybrid.status, 200);
     assert.equal(setHybrid.data.mode, 'hybrid');
 
-    const traversal = await api('GET', '/course-media/..%2F..%2Fpackage.json');
+    const unauthMedia = await api('GET', '/course-media/..%2F..%2Fpackage.json');
+    assert.equal(unauthMedia.status, 401);
+
+    const traversal = await api('GET', '/course-media/..%2F..%2Fpackage.json', { token: adminToken });
     assert.equal(traversal.status, 403);
   });
 

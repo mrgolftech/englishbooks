@@ -79,9 +79,7 @@ describe('EnglishBooks Phase 2 API Integration Suite', () => {
   it('exposes health check and blocks public registration', async () => {
     const h = await api('GET', '/api/health');
     assert.equal(h.status, 200);
-    assert.equal(h.data.ok, true);
-    assert.equal(h.data.books, 438);
-    assert.equal(h.data.mediaReady, true);
+    assert.deepEqual(h.data, { ok: true });
     assert.equal(h.headers.get('x-content-type-options'), 'nosniff');
 
     const reg = await api('POST', '/api/auth/register', {
@@ -352,20 +350,32 @@ describe('EnglishBooks Phase 2 API Integration Suite', () => {
     assert.equal(health.data.health.sampleMissingFiles, 0);
   });
 
-  it('serves media with Range 206 and blocks path traversal / forbidden extensions', async () => {
-    const trav = await api('GET', '/media/..%2Fpackage.json');
+  it('requires auth on /media and /course-media, serves Range 206 with Cookie/Bearer, and blocks traversal', async () => {
+    const unauthMedia = await api('GET', '/media/bird-kip/audio/001.mp3');
+    assert.equal(unauthMedia.status, 401);
+    const unauthCourseMedia = await api('GET', '/course-media/test.webp');
+    assert.equal(unauthCourseMedia.status, 401);
+
+    const trav = await api('GET', '/media/..%2Fpackage.json', { token: adminToken });
     assert.equal(trav.status, 403);
 
-    const badExt = await api('GET', '/media/bird-kip/audio/001.json');
+    const badExt = await api('GET', '/media/bird-kip/audio/001.json', { token: adminToken });
     assert.equal(badExt.status, 403);
 
     const rangeRes = await api('GET', '/media/bird-kip/audio/001.mp3', {
+      token: adminToken,
       headers: { Range: 'bytes=0-1023' },
     });
     assert.equal(rangeRes.status, 206);
     assert.equal(rangeRes.buf.length, 1024);
     assert.equal(rangeRes.headers.get('accept-ranges'), 'bytes');
     assert.match(rangeRes.headers.get('content-range') || '', /^bytes 0-1023\/\d+$/);
-    assert.match(rangeRes.headers.get('cache-control') || '', /immutable/);
+    assert.match(rangeRes.headers.get('cache-control') || '', /^private,/);
+
+    const cookieRes = await api('GET', '/media/bird-kip/audio/001.mp3', {
+      headers: { Cookie: `lr_media_token=${encodeURIComponent(adminToken)}`, Range: 'bytes=0-63' },
+    });
+    assert.equal(cookieRes.status, 206);
+    assert.equal(cookieRes.buf.length, 64);
   });
 });

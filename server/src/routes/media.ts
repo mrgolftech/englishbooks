@@ -61,7 +61,7 @@ export function createMediaRouter(mediaDir: string): Router {
 
     res.setHeader('Content-Type', mime);
     res.setHeader('Accept-Ranges', 'bytes');
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
     res.sendFile(fullPath, { dotfiles: 'deny', acceptRanges: true }, (err: any) => {
       if (!err || res.headersSent) return;
       if (err.status === 416) { res.status(416).end(); return; }
