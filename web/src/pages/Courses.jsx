@@ -53,6 +53,27 @@ export default function Courses() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const refreshOverview = () => {
+      apiFetch('/api/courses/overview')
+        .then((ovRes) => {
+          if (active) setOverview(ovRes);
+        })
+        .catch(() => {});
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshOverview();
+    };
+    window.addEventListener('focus', refreshOverview);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refreshOverview);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
   if (loading && !overview) {
     return (
       <div className="kids-root kids-loading-screen" role="status" aria-live="polite">

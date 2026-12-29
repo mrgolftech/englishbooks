@@ -179,13 +179,13 @@ export function createUserRouter(): Router {
       const activeDays = stmt(
         req.db,
         `SELECT COUNT(*) AS c FROM (
-           SELECT DISTINCT date(dt) AS d FROM (
+           SELECT DISTINCT date(dt, '+8 hours') AS d FROM (
              SELECT last_read_at AS dt FROM reading_progress WHERE user_id = ?
              UNION ALL
              SELECT reviewed_at AS dt FROM review_logs WHERE user_id = ?
              UNION ALL
              SELECT last_studied_at AS dt FROM course_progress WHERE user_id = ?
-           ) LIMIT 365
+           ) WHERE dt IS NOT NULL LIMIT 365
          )`
       ).get(uid, uid, uid) as { c: number };
 
@@ -244,27 +244,27 @@ export function createUserRouter(): Router {
       const dayRows = stmt(
         req.db,
         `SELECT d, SUM(sec) AS sec, COUNT(*) AS cnt FROM (
-           SELECT date(last_studied_at) AS d, total_duration_sec AS sec
-           FROM course_progress WHERE user_id = ? AND last_studied_at >= date('now', '-6 days')
+           SELECT date(last_studied_at, '+8 hours') AS d, total_duration_sec AS sec
+           FROM course_progress WHERE user_id = ? AND date(last_studied_at, '+8 hours') >= date('now', '+8 hours', '-6 days')
            UNION ALL
-           SELECT date(last_read_at) AS d, total_duration_sec AS sec
-           FROM reading_progress WHERE user_id = ? AND last_read_at >= date('now', '-6 days')
+           SELECT date(last_read_at, '+8 hours') AS d, total_duration_sec AS sec
+           FROM reading_progress WHERE user_id = ? AND date(last_read_at, '+8 hours') >= date('now', '+8 hours', '-6 days')
          ) GROUP BY d`
       ).all(uid, uid) as Array<{ d: string; sec: number; cnt: number }>;
       const dayMap = new Map(dayRows.map((x) => [x.d, x]));
       const weekLabels = ['日', '一', '二', '三', '四', '五', '六'];
       const dailyTrend: Array<{ date: string; label: string; mins: number; count: number; isToday: boolean }> = [];
-      const now = new Date();
+      const cstNowMs = Date.now() + 8 * 3600 * 1000;
       for (let i = 6; i >= 0; i -= 1) {
-        const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-        const y = dt.getFullYear();
-        const m = String(dt.getMonth() + 1).padStart(2, '0');
-        const dd = String(dt.getDate()).padStart(2, '0');
+        const dt = new Date(cstNowMs - i * 86400 * 1000);
+        const y = dt.getUTCFullYear();
+        const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getUTCDate()).padStart(2, '0');
         const key = `${y}-${m}-${dd}`;
         const hit = dayMap.get(key);
         dailyTrend.push({
           date: key,
-          label: i === 0 ? '今日' : `周${weekLabels[dt.getDay()]}`,
+          label: i === 0 ? '今日' : `周${weekLabels[dt.getUTCDay()]}`,
           mins: hit ? Math.max(hit.cnt > 0 ? 1 : 0, Math.round((hit.sec || 0) / 60)) : 0,
           count: hit?.cnt || 0,
           isToday: i === 0,

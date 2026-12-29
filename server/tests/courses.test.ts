@@ -208,14 +208,33 @@ describe('Phase C1 Courses API & Media Resolver Suite', () => {
   });
 
   it('exposes todayLoop stats, merged /api/user/stats courseStats, and reverse linkedCourse on self-made books', async () => {
+    const ovBefore = await api('GET', '/api/courses/overview', { token: adminToken });
+    assert.equal(ovBefore.status, 200);
+    assert.ok(ovBefore.data.todayLoop && typeof ovBefore.data.todayLoop.totalSec === 'number');
+
+    const rp = await api('PUT', '/api/user/progress/big-green-forest-001', {
+      token: adminToken,
+      body: { lastPage: 2, completed: true, addDurationSec: 120 },
+    });
+    assert.equal(rp.status, 200);
+
     const ov = await api('GET', '/api/courses/overview', { token: adminToken });
     assert.equal(ov.status, 200);
-    assert.ok(ov.data.todayLoop && typeof ov.data.todayLoop.totalSec === 'number');
+    assert.ok(ov.data.todayLoop.readSec >= 120);
+    assert.ok(ov.data.todayLoop.totalSec >= 120);
+    assert.ok(ov.data.todayLoop.lessonsToday >= ovBefore.data.todayLoop.lessonsToday + 1);
 
     const st = await api('GET', '/api/user/stats', { token: adminToken });
     assert.equal(st.status, 200);
+    assert.ok(st.data.stats.activeDaysCount >= 1);
+    assert.ok(st.data.stats.completedBooks >= 1);
+    assert.ok(st.data.stats.vocabCount >= 1);
+    assert.equal(typeof st.data.stats.dueReviewCount, 'number');
     assert.ok(st.data.courseStats.startedLessons >= 1);
     assert.ok(st.data.courseStats.examsTaken >= 1);
+    assert.equal(st.data.dailyTrend.length, 7);
+    assert.equal(st.data.dailyTrend[6].isToday, true);
+    assert.ok(st.data.dailyTrend[6].mins >= 2);
 
     const selfBook = await api('GET', '/api/books/big-green-forest-001', { token: adminToken });
     assert.equal(selfBook.status, 200);

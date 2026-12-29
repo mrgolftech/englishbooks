@@ -24,24 +24,33 @@ export default function Stats() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      apiFetch('/api/user/stats'),
-      apiFetch('/api/series'),
-      apiFetch('/api/user/recent?limit=8'),
-    ])
-      .then(([st, sr, rc]) => {
-        if (!active) return;
-        setStats(st.stats);
-        setCourseStats(st.courseStats || null);
-        setDailyTrend(st.dailyTrend || []);
-        setSeries(sr.series || []);
-        setRecent(rc.items || []);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const loadAll = () =>
+      Promise.all([
+        apiFetch('/api/user/stats'),
+        apiFetch('/api/series'),
+        apiFetch('/api/user/recent?limit=8'),
+      ])
+        .then(([st, sr, rc]) => {
+          if (!active) return;
+          setStats(st.stats);
+          setCourseStats(st.courseStats || null);
+          setDailyTrend(st.dailyTrend || []);
+          setSeries(sr.series || []);
+          setRecent(rc.items || []);
+        })
+        .catch(() => {});
+    loadAll().finally(() => {
+      if (active) setLoading(false);
+    });
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadAll();
+    };
+    window.addEventListener('focus', loadAll);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       active = false;
+      window.removeEventListener('focus', loadAll);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 
@@ -66,8 +75,9 @@ export default function Stats() {
   const midLabel = `${midVal}分`;
   const topLabel = peakDayMins >= 2 ? `${peakDayMins}分` : '';
 
+  const totalStarted = (courseStats?.startedLessons ?? 0) + (stats?.startedBooks ?? 0);
   const badges = [
-    { key: 'start', title: '初次启蒙', sub: '完成 1 课', pct: (courseStats?.startedLessons ?? 0) >= 1 ? 100 : 0, unlocked: (courseStats?.startedLessons ?? 0) >= 1, icon: 'badge-sprout' },
+    { key: 'start', title: '初次启蒙', sub: '开始 1 课/册', pct: totalStarted >= 1 ? 100 : 0, unlocked: totalStarted >= 1, icon: 'badge-sprout' },
     { key: 'streak', title: '坚持小星', sub: '活跃 3 天', pct: Math.min(100, Math.round(((stats?.activeDaysCount ?? 0) / 3) * 100)), unlocked: (stats?.activeDaysCount ?? 0) >= 3, icon: 'badge-flame' },
     { key: 'vocab', title: '词海小将', sub: `${stats?.vocabCount ?? 0}/10 词`, pct: Math.min(100, Math.round(((stats?.vocabCount ?? 0) / 10) * 100)), unlocked: (stats?.vocabCount ?? 0) >= 10, icon: 'badge-gem' },
     { key: 'exam', title: '闯关达人', sub: '测验 60 分+', pct: (courseStats?.examsPassed ?? 0) >= 1 ? 100 : 0, unlocked: (courseStats?.examsPassed ?? 0) >= 1, icon: 'badge-trophy' },

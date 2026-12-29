@@ -68,13 +68,23 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
 
   useEffect(() => {
     let active = true;
-    apiFetch('/api/user/stats')
-      .then((res) => {
-        if (active) setStats(res);
-      })
-      .catch(() => {});
+    const loadStats = () => {
+      apiFetch('/api/user/stats')
+        .then((res) => {
+          if (active) setStats(res);
+        })
+        .catch(() => {});
+    };
+    loadStats();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadStats();
+    };
+    window.addEventListener('focus', loadStats);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       active = false;
+      window.removeEventListener('focus', loadStats);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 
@@ -92,10 +102,12 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
     return map;
   }, [allCollections]);
 
-  const activeDays = stats?.activeDaysCount || 0;
-  const lessonsDone = (stats?.courseStats?.completedLessons || 0) + (stats?.completedBooksCount || 0);
-  const vocabCount = stats?.vocabCount || 0;
-  const dueReviewCount = stats?.dueReviewCount || 0;
+  const baseStats = stats?.stats || {};
+  const courseStats = stats?.courseStats || {};
+  const activeDays = baseStats.activeDaysCount || 0;
+  const lessonsDone = (courseStats.completedLessons || 0) + (baseStats.completedBooks || 0);
+  const vocabCount = baseStats.vocabCount || 0;
+  const dueReviewCount = baseStats.dueReviewCount || 0;
   const rawName = (user?.displayName || user?.username || '').trim();
   const displayName = !rawName || rawName === '管理员' ? '绘本小读者' : rawName;
   const todayMins = Math.round((todayLoop.totalSec || 0) / 60);

@@ -93,9 +93,16 @@ export function createCoursesRouter(): Router {
         req.db,
         `SELECT media_id, COALESCE(SUM(total_duration_sec), 0) AS sec, COUNT(*) AS cnt
          FROM course_progress
-         WHERE user_id = ? AND date(last_studied_at) = date('now')
+         WHERE user_id = ? AND date(last_studied_at, '+8 hours') = date('now', '+8 hours')
          GROUP BY media_id`
       ).all(userId) as Array<{ media_id: string; sec: number; cnt: number }>;
+
+      const todayRead = stmt(
+        req.db,
+        `SELECT COALESCE(SUM(total_duration_sec), 0) AS sec, COUNT(*) AS cnt
+         FROM reading_progress
+         WHERE user_id = ? AND date(last_read_at, '+8 hours') = date('now', '+8 hours')`
+      ).get(userId) as { sec: number; cnt: number } | undefined;
 
       const todayLoop = { listenSec: 0, watchSec: 0, readSec: 0, phonicsSec: 0, speakSec: 0, totalSec: 0, lessonsToday: 0 };
       for (const tr of todayRows) {
@@ -114,6 +121,12 @@ export function createCoursesRouter(): Router {
           case 'dubbing': todayLoop.speakSec += sec; break;
           default: todayLoop.readSec += sec; break;
         }
+      }
+      if (todayRead && (todayRead.cnt > 0 || todayRead.sec > 0)) {
+        const rSec = Number(todayRead.sec) || 0;
+        todayLoop.readSec += rSec;
+        todayLoop.totalSec += rSec;
+        todayLoop.lessonsToday += Number(todayRead.cnt) || 0;
       }
 
       res.json({
