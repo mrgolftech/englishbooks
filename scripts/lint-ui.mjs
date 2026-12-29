@@ -244,6 +244,11 @@ function checkJsFile(file) {
   if (rel === 'web/src/components/kids/KidsCourseBook.jsx' && /\b(hasIdenticalCovers|kids-lesson-badge-cover)\b/.test(text)) {
     report(file, 1, 'real-lesson-covers', 'KidsCourseBook 必须直接渲染真实封面图片（禁止退回伪文字卡片 hasIdenticalCovers）。');
   }
+  if (rel === 'web/src/components/kids/KidsIntensiveListenStage.jsx') {
+    if (!/KidsStageTopBar/.test(text) || !/KidsMediaTransport/.test(text) || !/KidsVinylDisc/.test(text) || !/controls-hidden/.test(text)) {
+      report(file, 1, 'intensive-listen-unified', '动画精讲快乐听必须复用 KidsStageTopBar / KidsMediaTransport / KidsVinylDisc 并支持 controls-hidden 自动隐藏。');
+    }
+  }
   if (/web\/src\/components\/kids\/(KidsCourseReader|KidsIntensiveReader)\.jsx$/.test(rel) && /\bkids-zh-btn\b/.test(text)) {
     report(file, 1, 'reader-hint-minimal', '绘本阅读页右下提示框不得重复放置 A/中 语言切换按钮（统一在设置中切换），收起仅保留单箭头 ▼。');
   }

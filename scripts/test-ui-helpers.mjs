@@ -5,6 +5,7 @@ import {
   pickDefaultMode,
 } from '../web/src/lib/courseCapabilities.js';
 import { cleanKidMeaning, cleanLessonTitle } from '../web/src/lib/kidText.js';
+import { buildIntensiveListenLines } from '../web/src/lib/intensiveListen.js';
 
 // 1) Strict pageCount > 1 rule for "阅读"
 {
@@ -66,4 +67,49 @@ assert.equal(
 );
 assert.equal(cleanLessonTitle('Five Little Monkeys Super Simple Songs'), 'Five Little Monkeys');
 
-console.log('[test:ui-helpers] OK (6 assertion groups passed)');
+// 7) Intensive book Happy Listen segmented caption & bilingual pairing
+{
+  const pages = [
+    { pageNo: 3, animStart: 19.7, animEnd: 36.8, dubStart: 0, dubEnd: 7.4, textEn: 'Bird lived in a tree.\nI love my tree.', textZh: '小鸟住在树上。我爱我的树。', isSilent: false },
+    { pageNo: 4, animStart: 45.1, animEnd: 57.3, dubStart: 7.4, dubEnd: 15.3, textEn: 'It’s Boom! Bonk!\nOuch!', textZh: '突然一阵声音吓到了小鸟，哎哟。', isSilent: false },
+  ];
+  const caps = [
+    [19.8, 21.8, 'Bird lived in a tree.'],
+    [25.9, 28.7, 'I love my tree.'],
+    [45.2, 46.1, 'Boom! Bonk!'],
+    [46.2, 47.1, 'Boom! Bonk!'],
+    [48.0, 49.5, 'Ouch!'],
+  ];
+  const animLines = buildIntensiveListenLines(pages, caps, 'anim');
+  // Page 3 pairs 1:1, page 4 collapses repeated SFX and groups cleanly into 1 bilingual page block
+  assert.equal(animLines.length, 3);
+  assert.equal(animLines[0].cn, '小鸟住在树上。');
+  assert.equal(animLines[1].cn, '我爱我的树。');
+  assert.equal(animLines[2].en, 'Boom! Bonk! Ouch!');
+  assert.equal(animLines[2].cn, '突然一阵声音吓到了小鸟，哎哟。');
+
+  const dubLines = buildIntensiveListenLines(pages, caps, 'dub');
+  assert.equal(dubLines.length, 2);
+  assert.equal(dubLines[0].start, 0);
+  assert.equal(dubLines[1].start, 7.4);
+  assert.equal(dubLines[1].en, "It's Boom! Bonk! Ouch!"); // smart apostrophe normalized
+
+  const fallbackAnim = buildIntensiveListenLines(pages, [], 'anim');
+  assert.equal(fallbackAnim.length, 2);
+  assert.equal(fallbackAnim[0].start, 19.7);
+
+  // Closing quote stays attached to its sentence
+  const qPages = [
+    { pageNo: 1, animStart: 0, animEnd: 10, textEn: 'A? B!', textZh: '“你去哪儿？”他问。', isSilent: false },
+  ];
+  const qCaps = [
+    [0, 3, '“Where are you going?”'],
+    [3.5, 6, 'he asked.'],
+  ];
+  const qLines = buildIntensiveListenLines(qPages, qCaps, 'anim');
+  assert.equal(qLines[0].en, '"Where are you going?"');
+  assert.equal(qLines[0].cn, '“你去哪儿？”');
+  assert.equal(qLines[1].cn, '他问。');
+}
+
+console.log('[test:ui-helpers] OK (7 assertion groups passed)');

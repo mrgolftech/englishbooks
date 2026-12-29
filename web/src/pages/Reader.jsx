@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../api/client';
+import KidsIntensiveListenStage from '../components/kids/KidsIntensiveListenStage';
 import KidsIntensiveReader from '../components/kids/KidsIntensiveReader';
 import StudyPanel from '../components/reader/StudyPanel';
 import WordLookupModal from '../components/reader/WordLookupModal';
@@ -10,9 +11,13 @@ import { buildReaderSlides, buildSpreads, findSpreadIndexForPage } from '../util
 
 export default function Reader() {
   const { bookId } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const backTarget = location.state?.backTo || '/courses?section=intensive-books';
+  const isListenMode = searchParams.get('mode') === 'audio';
+  const autoPlayListen = searchParams.get('autoplay') === '1';
+  const queryTrack = searchParams.get('track');
   const { preferences, updatePreferences } = useAuth();
 
   const [detail, setDetail] = useState(null);
@@ -23,6 +28,8 @@ export default function Reader() {
   const [isFavorite, setIsFavorite] = useState(false);
   const [studyOpen, setStudyOpen] = useState(false);
   const [lookupQuery, setLookupQuery] = useState(null);
+  const [listenPageNo, setListenPageNo] = useState(0);
+  const [pauseListenTick, setPauseListenTick] = useState(0);
   const startTimeRef = useRef(Date.now());
 
   const slides = useMemo(() => buildReaderSlides(detail?.book, detail?.pages), [detail]);
@@ -42,7 +49,19 @@ export default function Reader() {
         if (!active) return;
         setDetail(res);
         setIsFavorite(Boolean(res.book?.isFavorite));
-        setTrack(res.progress?.lastTrack || preferences.defaultTrack || 'dub');
+        const rawPref = queryTrack === 'anim' || queryTrack === 'dub'
+          ? queryTrack
+          : searchParams.get('mode') === 'audio' && res.book?.animAudioPath
+            ? 'anim'
+            : res.progress?.lastTrack || preferences.defaultTrack || 'dub';
+        const initTrack =
+          rawPref === 'anim' && !res.book?.animAudioPath && res.book?.dubAudioPath
+            ? 'dub'
+            : rawPref === 'dub' && !res.book?.dubAudioPath && res.book?.animAudioPath
+              ? 'anim'
+              : rawPref;
+        setTrack(initTrack);
+        setListenPageNo(0);
         const queryPage = Number(searchParams.get('page') || 0);
         const targetPage = queryPage > 0 ? queryPage : res.progress?.lastPage || 0;
         const initSlides = buildReaderSlides(res.book, res.pages);
@@ -83,7 +102,7 @@ export default function Reader() {
   }, [spreads, safeSpreadIndex]);
 
   useEffect(() => {
-    if (!detail?.book) return;
+    if (!detail?.book || isListenMode) return;
     const storySlides = currentSpread.filter((s) => s.kind === 'story');
     const lastStoryPageNo = detail.pages?.[detail.pages.length - 1]?.pageNo || 0;
     const currentPageNo = storySlides[storySlides.length - 1]?.pageNo ?? currentSpread[0]?.pageNo ?? 0;
@@ -106,7 +125,7 @@ export default function Reader() {
       }).catch(() => {});
     }, 600);
     return () => clearTimeout(timer);
-  }, [detail, safeSpreadIndex, track, currentSpread, spreads.length]);
+  }, [detail, isListenMode, safeSpreadIndex, track, currentSpread, spreads.length]);
 
   const navigateToSpread = useCallback(
     (nextIdx) => {
@@ -122,21 +141,27 @@ export default function Reader() {
   const goNext = useCallback(() => navigateToSpread(safeSpreadIndex + 1), [navigateToSpread, safeSpreadIndex]);
 
   const handleWordLookup = useCallback((query) => {
-    if (query) player.pause();
+    if (query) {
+      if (isListenMode) setPauseListenTick((n) => n + 1);
+      else player.pause();
+    }
     setLookupQuery(query);
-  }, [player]);
+  }, [isListenMode, player]);
 
   const toggleStudyPanel = useCallback(() => {
     setStudyOpen((prev) => {
       const next = !prev;
-      if (next) player.pause();
+      if (next) {
+        if (isListenMode) setPauseListenTick((n) => n + 1);
+        else player.pause();
+      }
       return next;
     });
-  }, [player]);
+  }, [isListenMode, player]);
 
   useEffect(() => {
     const onKey = (e) => {
-      if (lookupQuery) return;
+      if (lookupQuery || isListenMode) return;
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'ArrowLeft') { e.preventDefault(); goPrev(); }
@@ -147,7 +172,7 @@ export default function Reader() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lookupQuery, goPrev, goNext, player, toggleStudyPanel]);
+  }, [lookupQuery, isListenMode, goPrev, goNext, player, toggleStudyPanel]);
 
   const toggleFavorite = async () => {
     if (!detail?.book) return;
@@ -185,42 +210,109 @@ export default function Reader() {
     setTrack(nextTrack);
     updatePreferences({ defaultTrack: nextTrack });
   };
+  const openListenMode = () => {
+    player.pause();
+    const next = new URLSearchParams(searchParams);
+    next.set('mode', 'audio');
+    if (book.animAudioPath && queryTrack !== 'dub') {
+      setTrack('anim');
+      next.set('track', 'anim');
+    }
+    next.delete('autoplay');
+    setSearchParams(next, { replace: true });
+  };
+  const exitListenMode = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('mode');
+    next.delete('autoplay');
+    next.delete('track');
+    setSearchParams(next, { replace: true });
+  };
 
   return (
     <>
-      <audio
-        ref={player.audioRef}
-        src={player.audioSrc}
-        preload="metadata"
-        onLoadedMetadata={player.handleLoadedMetadata}
-        onTimeUpdate={player.handleTimeUpdate}
-        onEnded={() => player.setIsPlaying(false)}
-      />
-      <KidsIntensiveReader
-        book={book}
-        slides={slides}
-        slideIndex={safeSpreadIndex}
-        onSelectSlide={setSpreadIndex}
-        canPrev={safeSpreadIndex > 0}
-        canNext={safeSpreadIndex < spreads.length - 1}
-        onPrev={goPrev}
-        onNext={goNext}
-        backTarget={backTarget}
-        track={track}
-        canToggleTrack={canToggleTrack}
-        onToggleTrack={handleToggleTrack}
-        isFavorite={isFavorite}
-        onToggleFavorite={toggleFavorite}
-        onOpenStudy={toggleStudyPanel}
-        player={player}
-        preferences={preferences}
-        updatePreferences={updatePreferences}
-        contextPatches={detail.contextPatches}
-        onWordClick={handleWordLookup}
-      />
+      {!isListenMode && (
+        <audio
+          ref={player.audioRef}
+          src={player.audioSrc}
+          preload="metadata"
+          onLoadedMetadata={player.handleLoadedMetadata}
+          onTimeUpdate={player.handleTimeUpdate}
+          onEnded={() => player.setIsPlaying(false)}
+        />
+      )}
+      {isListenMode ? (
+        <KidsIntensiveListenStage
+          book={book}
+          pages={detail.pages}
+          animCaptions={detail.animCaptions}
+          contextPatches={detail.contextPatches}
+          backTarget={backTarget}
+          track={track}
+          canToggleTrack={canToggleTrack}
+          autoPlayOnLoad={autoPlayListen}
+          initialRate={preferences.playbackRate || 1}
+          onSelectTrack={(nextTrack) => {
+            setTrack(nextTrack);
+            const next = new URLSearchParams(searchParams);
+            next.set('track', nextTrack);
+            setSearchParams(next, { replace: true });
+          }}
+          onExitListen={exitListenMode}
+          onOpenStudy={toggleStudyPanel}
+          onOpenAnim={() => {
+            if (book.linkedCourse) {
+              navigate(`/courses/${book.linkedCourse.mediaId}/lessons/${book.linkedCourse.lessonId}`);
+            }
+          }}
+          onNavigateBook={(nextBookId, opts = {}) => {
+            const qs = new URLSearchParams({ mode: 'audio' });
+            if (opts.autoplay) qs.set('autoplay', '1');
+            if (opts.track) qs.set('track', opts.track);
+            navigate(`/read/${nextBookId}?${qs.toString()}`, { state: { backTo: backTarget }, replace: true });
+          }}
+          onWordClick={handleWordLookup}
+          onActivePageChange={setListenPageNo}
+          onRateChange={(nextRate) => updatePreferences({ playbackRate: nextRate }).catch(() => {})}
+          overlayOpen={studyOpen || Boolean(lookupQuery)}
+          pauseTick={pauseListenTick}
+        />
+      ) : (
+        <KidsIntensiveReader
+          book={book}
+          slides={slides}
+          slideIndex={safeSpreadIndex}
+          onSelectSlide={setSpreadIndex}
+          canPrev={safeSpreadIndex > 0}
+          canNext={safeSpreadIndex < spreads.length - 1}
+          onPrev={goPrev}
+          onNext={goNext}
+          backTarget={backTarget}
+          track={track}
+          canToggleTrack={canToggleTrack}
+          onToggleTrack={handleToggleTrack}
+          isFavorite={isFavorite}
+          onToggleFavorite={toggleFavorite}
+          onOpenStudy={toggleStudyPanel}
+          onOpenListen={openListenMode}
+          player={player}
+          preferences={preferences}
+          updatePreferences={updatePreferences}
+          contextPatches={detail.contextPatches}
+          onWordClick={handleWordLookup}
+          onActivePageChange={setListenPageNo}
+          onRateChange={(nextRate) => updatePreferences({ playbackRate: nextRate }).catch(() => {})}
+          overlayOpen={studyOpen || Boolean(lookupQuery)}
+          pauseTick={pauseListenTick}
+        />
+      )}
       <StudyPanel
         book={book}
-        spread={currentSpread}
+        spread={
+          isListenMode && listenPageNo > 0
+            ? (spreads.find((pair) => pair.some((s) => s.pageNo === listenPageNo)) || currentSpread)
+            : currentSpread
+        }
         open={studyOpen}
         docked={false}
         onClose={() => setStudyOpen(false)}

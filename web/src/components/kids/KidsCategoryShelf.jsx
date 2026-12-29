@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../../api/client';
 import CourseImg from '../CourseImg';
 import { ArrowLeftIcon, ArrowRightIcon, HeartIcon, SearchIcon } from '../Icons';
+import { KidsStageIcon } from './KidsStageIcons';
 import KidsSearchModal from './KidsSearchModal';
 
 const NAV_DOT_COLORS = ['#f59e0b', '#fb7185', '#38bdf8', '#34d399', '#a78bfa', '#f97316', '#2dd4bf', '#60a5fa'];
@@ -37,6 +38,12 @@ function shortShelfLabel(title) {
     [/^English Sing Sing.*/, '情景配音合集'],
     [/^剑桥\s*Super Safari.*/, '剑桥 Super Safari'],
     [/^牛津\s*Show and Tell.*/, '牛津 Show&Tell'],
+    [/^Bird and Kip$/i, 'Bird and Kip'],
+    [/^Sam and Lucky$/i, 'Sam & Lucky'],
+    [/^The Big Green Forest$/i, 'Green Forest'],
+    [/^The Tale of Peter Rabbit$/i, 'Peter Rabbit'],
+    [/^Wacky Ricky$/i, 'Wacky Ricky'],
+    [/^Space Patrol$/i, 'Space Patrol'],
   ];
   for (const [re, label] of rules) {
     if (re.test(s)) return label;
@@ -213,6 +220,16 @@ export default function KidsCategoryShelf({
             )}
           </div>
           <div className="kids-pill-actions">
+            {isIntensive && visibleBooks.length > 0 && (
+              <Link
+                to={`/read/${visibleBooks[0].key}?mode=audio&autoplay=1&track=anim`}
+                state={visibleBooks[0].state}
+                className="kids-pill-btn tone-audio"
+              >
+                <span className="kids-pill-ico"><KidsStageIcon kind="audio" size={14} /></span>
+                <span>快乐听</span>
+              </Link>
+            )}
             <button type="button" className="kids-pill-btn tone-search" onClick={() => setSearchOpen(true)}>
               <span className="kids-pill-ico"><SearchIcon size={15} /></span>
               <span>搜索</span>

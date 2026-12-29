@@ -59,6 +59,7 @@ export default function KidsIntensiveReader({
   isFavorite,
   onToggleFavorite,
   onOpenStudy,
+  onOpenListen,
   player,
   preferences,
   updatePreferences,
@@ -216,7 +217,13 @@ export default function KidsIntensiveReader({
             <KidsStageIcon kind="study" size={18} />
             <span>精讲</span>
           </button>
-          {book.linkedCourse && (
+          {(book.animAudioPath || book.dubAudioPath) && onOpenListen && (
+            <button type="button" className="kids-mode-tile" onClick={onOpenListen}>
+              <KidsStageIcon kind="audio" size={18} />
+              <span>快乐听</span>
+            </button>
+          )}
+          {book.linkedCourse?.hasVideo && (
             <button
               type="button"
               className="kids-mode-tile"

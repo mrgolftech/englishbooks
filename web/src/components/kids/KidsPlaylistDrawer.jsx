@@ -1,19 +1,25 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../api/client';
+import { registerNativeBackHandler } from '../../lib/native';
 import { CloseIcon } from '../Icons';
 
 export default function KidsPlaylistDrawer({
   open,
   mediaId,
   activeLessonId,
+  customItems,
+  customLoading = false,
+  customTitle,
+  onSelectCustom,
   onClose,
   onSelectLesson,
 }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
+  const usingCustom = Array.isArray(customItems);
 
   useEffect(() => {
-    if (!open || items.length > 0 || !mediaId) return;
+    if (usingCustom || !open || items.length > 0 || !mediaId) return;
     let active = true;
     setLoading(true);
     apiFetch(`/api/courses/books/${encodeURIComponent(mediaId)}`)
@@ -31,13 +37,24 @@ export default function KidsPlaylistDrawer({
     return () => {
       active = false;
     };
-  }, [open, mediaId, items.length]);
+  }, [usingCustom, open, mediaId, items.length]);
 
   useEffect(() => {
     setItems([]);
   }, [mediaId]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    return registerNativeBackHandler(() => {
+      onClose?.();
+      return true;
+    });
+  }, [open, onClose]);
+
   if (!open) return null;
+  const displayItems = usingCustom ? customItems : items;
+  const isBusy = usingCustom ? customLoading : loading;
+  const titleText = customTitle || '节目列表';
 
   return (
     <div className="kids-modal-mask" onClick={onClose}>
@@ -47,7 +64,7 @@ export default function KidsPlaylistDrawer({
         aria-label="节目播放列表"
       >
         <div className="ncm-playlist-head">
-          <strong>节目列表 ({items.length || '…'})</strong>
+          <strong>{titleText} ({isBusy && !displayItems.length ? '…' : displayItems.length})</strong>
           <button
             type="button"
             className="kids-modal-close"
@@ -59,29 +76,36 @@ export default function KidsPlaylistDrawer({
           </button>
         </div>
         <div className="ncm-playlist-list">
-          {loading ? (
+          {isBusy && !displayItems.length ? (
             <div className="kids-loading-inline" style={{ minHeight: 120 }}>
               <span className="lr-spinner" aria-hidden="true" />
               <span>加载节目单…</span>
             </div>
-          ) : items.length === 0 ? (
+          ) : displayItems.length === 0 ? (
             <div style={{ padding: 16, textAlign: 'center', color: 'var(--kids-muted)', fontSize: 13 }}>
               暂无更多节目
             </div>
           ) : (
-            items.map((it) => {
-              const isCur = String(it.lessonId) === String(activeLessonId);
+            displayItems.map((it, idx) => {
+              const id = usingCustom ? it.id : it.lessonId;
+              const isCur = String(id) === String(activeLessonId);
+              const seqLabel = usingCustom
+                ? String(it.number || idx + 1).padStart(2, '0')
+                : String(it.seq || idx + 1).padStart(2, '0');
               return (
                 <button
-                  key={it.lessonId}
+                  key={id}
                   type="button"
                   className={`ncm-playlist-item ${isCur ? 'active' : ''}`}
                   onClick={() => {
                     onClose?.();
-                    if (!isCur) onSelectLesson?.(it.lessonId);
+                    if (!isCur) {
+                      if (usingCustom) onSelectCustom?.(id);
+                      else onSelectLesson?.(id);
+                    }
                   }}
                 >
-                  <span className="ncm-playlist-seq">{String(it.seq || 0).padStart(2, '0')}</span>
+                  <span className="ncm-playlist-seq">{seqLabel}</span>
                   <span className="ncm-playlist-title">{it.title}</span>
                 </button>
               );

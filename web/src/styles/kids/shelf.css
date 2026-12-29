@@ -196,6 +196,7 @@
   place-items: center;
 }
 
+.kids-pill-btn.tone-audio .kids-pill-ico { background: #e8f5ff; color: #0284c7; }
 .kids-pill-btn.tone-search .kids-pill-ico { background: #e8f5ff; color: #0284c7; }
 .kids-pill-btn.tone-fav .kids-pill-ico { background: #ffeff3; color: #e11d48; }
 
