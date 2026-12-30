@@ -29,10 +29,20 @@ export function useViewport() {
   const [vp, setVp] = useState(readViewport);
 
   useEffect(() => {
-    const onResize = () => setVp(readViewport());
-    window.addEventListener('resize', onResize);
-    window.addEventListener('orientationchange', onResize);
+    let raf = 0;
+    const onResize = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        setVp((prev) => {
+          const next = readViewport();
+          return prev.width === next.width && prev.height === next.height ? prev : next;
+        });
+      });
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('orientationchange', onResize, { passive: true });
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
     };

@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import { config } from '../config';
+import { stmt } from '../db/stmtCache';
 
 export function resolveEffectiveMaxDevices(userMaxDevices: number | null | undefined): number {
   if (typeof userMaxDevices === 'number' && Number.isInteger(userMaxDevices) && userMaxDevices >= 0) {
@@ -20,14 +21,13 @@ export function enforceActiveDeviceLimit(
 ): number {
   if (!Number.isInteger(maxDevices) || maxDevices <= 0) return 0;
 
-  const activeRows = db
-    .prepare(
-      `SELECT id, device_id
-       FROM devices
-       WHERE user_id = ? AND revoked_at IS NULL
-       ORDER BY last_seen_at DESC, id DESC`
-    )
-    .all(userId) as Array<{ id: number; device_id: string }>;
+  const activeRows = stmt(
+    db,
+    `SELECT id, device_id
+     FROM devices
+     WHERE user_id = ? AND revoked_at IS NULL
+     ORDER BY last_seen_at DESC, id DESC`
+  ).all(userId) as Array<{ id: number; device_id: string }>;
 
   if (activeRows.length <= maxDevices) return 0;
 

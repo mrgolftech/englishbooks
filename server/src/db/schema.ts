@@ -298,6 +298,11 @@ export function applySchema(db: Database.Database): void {
     db.exec("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''");
   }
   db.exec('CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_users_email_lower ON users(lower(email))');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_users_invite_code ON users(invite_code_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_course_progress_collection ON course_progress(user_id, collection_slug, media_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_devices_user_active ON devices(user_id, revoked_at, last_seen_at DESC)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_favorites_user_created ON favorites(user_id, created_at DESC)');
   const auditCols = db.pragma('table_info(admin_audit_logs)') as Array<{ name: string }>;
   if (!auditCols.some((c) => c.name === 'ip_address')) {
     db.exec("ALTER TABLE admin_audit_logs ADD COLUMN ip_address TEXT NOT NULL DEFAULT ''");

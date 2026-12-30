@@ -15,3 +15,10 @@ export function parsePositiveIntId(raw: unknown, label = 'ID'): number {
   }
   return n;
 }
+
+/** Return 'YYYY-MM-DD HH:MM:SS' in UTC corresponding to 00:00:00 UTC+8 `daysAgo` days ago. */
+export function cstDayStartUtc(daysAgo = 0): string {
+  const cstNow = new Date(Date.now() + 8 * 3600_000);
+  const utcMs = Date.UTC(cstNow.getUTCFullYear(), cstNow.getUTCMonth(), cstNow.getUTCDate() - daysAgo) - 8 * 3600_000;
+  return new Date(utcMs).toISOString().replace('T', ' ').slice(0, 19);
+}

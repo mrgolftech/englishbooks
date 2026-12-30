@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   apiFetch,
+  clearApiCache,
   detectDeviceName,
   detectDeviceType,
   getOrCreateDeviceId,
@@ -34,6 +35,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const clearSession = useCallback(() => {
+    clearApiCache();
     setStoredToken('');
     setToken('');
     setUser(null);
@@ -144,28 +146,49 @@ export function AuthProvider({ children }) {
     if (res?.preferences) setPreferences(res.preferences);
   }, []);
 
+  const dismissEvictionNotice = useCallback(() => setEvictionNotice(''), []);
+  const setAuthToken = useCallback((nextTok) => {
+    clearApiCache();
+    setStoredToken(nextTok);
+    setToken(nextTok);
+  }, []);
+
+  const ctxValue = useMemo(
+    () => ({
+      token,
+      user,
+      preferences,
+      defaultNotebookId,
+      loading,
+      isAdmin: user?.role === 'admin',
+      evictionNotice,
+      dismissEvictionNotice,
+      login,
+      register,
+      logout,
+      refreshMe,
+      updatePreferences,
+      setToken: setAuthToken,
+    }),
+    [
+      token,
+      user,
+      preferences,
+      defaultNotebookId,
+      loading,
+      evictionNotice,
+      dismissEvictionNotice,
+      login,
+      register,
+      logout,
+      refreshMe,
+      updatePreferences,
+      setAuthToken,
+    ]
+  );
+
   return (
-    <AuthContext.Provider
-      value={{
-        token,
-        user,
-        preferences,
-        defaultNotebookId,
-        loading,
-        isAdmin: user?.role === 'admin',
-        evictionNotice,
-        dismissEvictionNotice: () => setEvictionNotice(''),
-        login,
-        register,
-        logout,
-        refreshMe,
-        updatePreferences,
-        setToken: (nextTok) => {
-          setStoredToken(nextTok);
-          setToken(nextTok);
-        },
-      }}
-    >
+    <AuthContext.Provider value={ctxValue}>
       {children}
     </AuthContext.Provider>
   );

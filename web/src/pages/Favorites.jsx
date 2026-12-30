@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../api/client';
 import CourseImg from '../components/CourseImg';
 import { HeartIcon } from '../components/Icons';
+import '../styles/kids/shelf.css';
+import '../styles/kids/subpages.css';
 
 export default function Favorites() {
   const [items, setItems] = useState([]);

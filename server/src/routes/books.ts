@@ -37,7 +37,6 @@ export function createBooksRouter(): Router {
 
   router.get(
     '/series',
-    requireAuth,
     asyncHandler((req, res) => {
       const catalog = getCatalog(req.db);
       const rows = stmt(req.db, 'SELECT book_id, completed FROM reading_progress WHERE user_id = ?').all(
@@ -65,7 +64,6 @@ export function createBooksRouter(): Router {
 
   router.get(
     '/books',
-    requireAuth,
     asyncHandler((req, res) => {
       const catalog = getCatalog(req.db);
       const userId = req.authUser!.id;
@@ -177,7 +175,6 @@ export function createBooksRouter(): Router {
 
   router.get(
     '/books/:id',
-    requireAuth,
     asyncHandler((req, res) => {
       const userId = req.authUser!.id;
       const bookId = String(req.params.id || '').trim();
@@ -190,12 +187,11 @@ export function createBooksRouter(): Router {
       ) as any;
       const fav = stmt(req.db, 'SELECT 1 FROM favorites WHERE user_id = ? AND book_id = ?').get(userId, bookId);
       const linkedRow = req.coursesDb
-        ? (req.coursesDb
-            .prepare(
-              `SELECT lesson_id, media_id, title, has_video, has_exam, exam_question_count
-               FROM course_lessons WHERE linked_book_id = ? LIMIT 1`
-            )
-            .get(bookId) as Record<string, any> | undefined)
+        ? (stmt(
+            req.coursesDb,
+            `SELECT lesson_id, media_id, title, has_video, has_exam, exam_question_count
+             FROM course_lessons WHERE linked_book_id = ? LIMIT 1`
+          ).get(bookId) as Record<string, any> | undefined)
         : undefined;
 
       res.json({
@@ -233,7 +229,7 @@ export function createBooksRouter(): Router {
               }
             : null,
         },
-        pages: b.pages.map((p) => p.publicJson),
+        pages: b.publicPages,
         animCaptions: b.animCaptions,
         contextPatches: b.contextPatches,
         progress: progress

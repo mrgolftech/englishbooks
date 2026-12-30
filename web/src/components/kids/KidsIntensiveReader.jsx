@@ -13,6 +13,9 @@ import {
 } from '../Icons';
 import KidsReaderSettingsModal from './KidsReaderSettingsModal';
 import KidsRecorderBar from './KidsRecorderBar';
+import '../../styles/kids/reader.css';
+import '../../styles/kids/stages.css';
+import ClickableWords from './ClickableWords';
 import { KidsStageIcon } from './KidsStageIcons';
 
 const INTENSIVE_MODES = [
@@ -20,28 +23,6 @@ const INTENSIVE_MODES = [
   { key: 'follow', label: '绘本跟读', hint: '读完暂停弹出录音', bg: 'linear-gradient(135deg,#e0f2fe,#ede9fe)' },
   { key: 'sentence', label: '逐句字幕', hint: '自动展开底部字幕', bg: 'linear-gradient(135deg,#ecfdf5,#fef3c7)' },
 ];
-
-function renderClickableText(text, pageNo, contextPatches, onWordClick) {
-  if (!text) return null;
-  const pagePatch = contextPatches?.[String(pageNo)] || {};
-  return text.split(/([A-Za-z]+(?:['’][A-Za-z]+)?)/g).map((part, idx) => {
-    if (/^[A-Za-z]+(?:['’][A-Za-z]+)?$/.test(part)) {
-      const clean = part.replace(/^['’]+|['’]+$/g, '');
-      const patch = pagePatch[clean.toLowerCase()];
-      return (
-        <button
-          key={idx}
-          type="button"
-          className="cl-word-btn"
-          onClick={() => onWordClick({ word: clean, pageNo, contextSentence: text, patch })}
-        >
-          {part}
-        </button>
-      );
-    }
-    return <span key={idx}>{part}</span>;
-  });
-}
 
 export default function KidsIntensiveReader({
   book,
@@ -317,7 +298,7 @@ export default function KidsIntensiveReader({
         <section className="kids-hint-drawer" aria-label="台词提示" onClick={(e) => e.stopPropagation()}>
           <div className="kids-hint-text-col">
             <div className={`kids-hint-en size-${readerPrefs.fontSize}`}>
-              {displayEn ? renderClickableText(displayEn, current.pageNo || 0, contextPatches, onWordClick) : '（本页为插图页）'}
+              {displayEn ? <ClickableWords text={displayEn} pageNo={current.pageNo || 0} contextPatches={contextPatches} onWordClick={onWordClick} /> : '（本页为插图页）'}
             </div>
             {readerPrefs.showZh && displayCn && (
               <div className="kids-hint-zh">{displayCn}</div>

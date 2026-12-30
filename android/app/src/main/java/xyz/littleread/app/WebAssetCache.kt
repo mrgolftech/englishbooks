@@ -21,18 +21,20 @@ class WebAssetCache(
     private val appUrl: String,
 ) {
     private val appCtx = context.applicationContext
-    private val rootDir = File(appCtx.filesDir, "web_cache").apply { mkdirs() }
-    private val filesDir = File(rootDir, "files").apply { mkdirs() }
+    private val rootDir = File(appCtx.filesDir, "web_cache")
+    private val filesDir = File(rootDir, "files")
     private val indexFile = File(rootDir, "index.html")
     private val metaFile = File(rootDir, "_meta.json")
     private val bgExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "lr-web-cache").apply { isDaemon = true }
     }
-    private val dlPool = Executors.newFixedThreadPool(6) { r ->
+    private val dlPool = Executors.newFixedThreadPool(4) { r ->
         Thread(r, "lr-web-dl").apply { isDaemon = true }
     }
     private val syncing = AtomicBoolean(false)
+    private val inFlight = java.util.concurrent.ConcurrentHashMap<String, Any>()
     private val metaLock = Any()
+    @Volatile private var cachedMeta: JSONObject? = null
 
     private val parsedUri: Uri? by lazy { runCatching { Uri.parse(appUrl) }.getOrNull() }
     private val allowedHost: String? by lazy { parsedUri?.host }
@@ -77,6 +79,7 @@ class WebAssetCache(
     private fun isCacheableStaticPath(path: String): Boolean {
         return path == "/site.webmanifest" ||
             path == "/favicon.svg" ||
+            path == "/favicon.ico" ||
             path == "/favicon-32x32.png" ||
             path == "/apple-touch-icon.png" ||
             path == "/app-shell-manifest.json" ||
@@ -105,24 +108,58 @@ class WebAssetCache(
     }
 
     fun ensurePrewarmed() {
-        if (!isNetworkAvailable()) return
-        val hasCached = indexFile.exists() && indexFile.length() > 0L
-        val meta = readMeta()
-        if (!hasCached || !meta.optBoolean("manifestSynced", false)) {
-            scheduleManifestSync(forcePublic = !hasCached, alsoRefreshIndex = !hasCached)
+        bgExecutor.execute {
+            runCatching {
+                rootDir.mkdirs()
+                filesDir.mkdirs()
+                if (!isNetworkAvailable()) return@execute
+                val hasCached = indexFile.exists() && indexFile.length() > 0L
+                val meta = readMeta()
+                if (!hasCached || !meta.optBoolean("manifestSynced", false)) {
+                    scheduleManifestSync(forcePublic = !hasCached, alsoRefreshIndex = !hasCached)
+                }
+            }
         }
     }
 
     private fun handleIndexHtml(): WebResourceResponse? {
         val hasCached = indexFile.exists() && indexFile.length() > 0L
-        if (!isNetworkAvailable()) return if (hasCached) fileResponse(indexFile, "/index.html") else null
+        if (hasCached) {
+            // Stale-while-revalidate: serve cached index.html immediately (0 ms network wait)
+            scheduleRevalidateIndex()
+            return fileResponse(indexFile, "/index.html")
+        }
+        if (!isNetworkAvailable()) return null
+        return if (revalidateIndexSync()) fileResponse(indexFile, "/index.html") else null
+    }
+
+    private fun scheduleRevalidateIndex() {
+        if (!syncing.compareAndSet(false, true)) return
+        bgExecutor.execute {
+            try {
+                if (isNetworkAvailable()) {
+                    val changed = revalidateIndexSync()
+                    val meta = readMeta()
+                    if (changed || !meta.optBoolean("manifestSynced", false)) {
+                        syncFromManifest(forcePublic = changed)
+                    }
+                }
+            } catch (_: Throwable) {
+            } finally {
+                syncing.set(false)
+            }
+        }
+    }
+
+    private fun revalidateIndexSync(): Boolean {
+        val hasCached = indexFile.exists() && indexFile.length() > 0L
         val meta = readMeta()
         val savedEtag = if (hasCached) meta.optString("etag", "") else ""
         var conn: HttpURLConnection? = null
         try {
             conn = (URL("$origin/").openConnection() as HttpURLConnection).apply {
-                connectTimeout = if (hasCached) 1200 else 6000
-                readTimeout = if (hasCached) 1500 else 8000
+                connectTimeout = if (hasCached) 3000 else 6000
+                readTimeout = if (hasCached) 4000 else 8000
                 instanceFollowRedirects = true
                 useCaches = false
                 setRequestProperty("User-Agent", "LittleReadAndroid/${BuildConfig.VERSION_NAME}")
@@ -130,10 +167,7 @@ class WebAssetCache(
                 if (savedEtag.isNotBlank()) setRequestProperty("If-None-Match", savedEtag)
             }
             val code = conn.responseCode
-            if (code == 304 && hasCached) {
-                if (!meta.optBoolean("manifestSynced", false)) scheduleManifestSync(forcePublic = false)
-                return fileResponse(indexFile, "/index.html")
-            }
+            if (code == 304 && hasCached) return false
             if (code == 200) {
                 val bytes = conn.inputStream.use { it.readBytes() }
                 val headSample = String(bytes, 0, minOf(bytes.size, 512), Charsets.UTF_8).lowercase()
@@ -144,22 +178,25 @@ class WebAssetCache(
                         put("updatedAt", System.currentTimeMillis())
                         put("manifestSynced", false)
                     })
-                    scheduleManifestSync(forcePublic = true)
-                    return fileResponse(indexFile, "/index.html")
+                    return true
                 }
             }
         } catch (_: Throwable) {
         } finally {
             runCatching { conn?.disconnect() }
         }
-        return if (hasCached) fileResponse(indexFile, "/index.html") else null
+        return false
     }
 
     private fun handleStaticFile(path: String, fullUrl: String): WebResourceResponse? {
         val target = safeLocalFile(path) ?: return null
         if (target.exists() && target.length() > 0L) return fileResponse(target, path)
         if (!isNetworkAvailable()) return null
-        return if (downloadToFile(fullUrl, target, 8000, 12000)) fileResponse(target, path) else null
+        val lock = inFlight.computeIfAbsent(path) { Any() }
+        synchronized(lock) {
+            if (target.exists() && target.length() > 0L) return fileResponse(target, path)
+            return if (downloadToFile(fullUrl, target, 8000, 12000)) fileResponse(target, path) else null
+        }
     }
 
     private fun scheduleManifestSync(forcePublic: Boolean, alsoRefreshIndex: Boolean = false) {
@@ -251,6 +288,7 @@ class WebAssetCache(
 
     private fun downloadToFile(urlStr: String, target: File, connectMs: Int, readMs: Int): Boolean {
         var conn: HttpURLConnection? = null
+        val tmp = File(target.parentFile.also { it?.mkdirs() }, "${target.name}.${Thread.currentThread().id}.tmp")
         try {
             conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 connectTimeout = connectMs
@@ -260,11 +298,26 @@ class WebAssetCache(
                 setRequestProperty("User-Agent", "LittleReadAndroid/${BuildConfig.VERSION_NAME}")
             }
             if (conn.responseCode != 200) return false
-            val bytes = conn.inputStream.use { it.readBytes() }
-            if (bytes.isEmpty()) return false
-            writeAtomic(target, bytes)
+            var total = 0L
+            conn.inputStream.use { inp ->
+                FileOutputStream(tmp).use { out ->
+                    val buf = ByteArray(16 * 1024)
+                    while (true) {
+                        val n = inp.read(buf)
+                        if (n <= 0) break
+                        out.write(buf, 0, n)
+                        total += n
+                    }
+                }
+            }
+            if (total <= 0L) { runCatching { tmp.delete() }; return false }
+            if (!tmp.renameTo(target)) {
+                tmp.copyTo(target, overwrite = true)
+                runCatching { tmp.delete() }
+            }
             return true
         } catch (_: Throwable) {
+            runCatching { tmp.delete() }
             return false
         } finally {
             runCatching { conn?.disconnect() }
@@ -276,7 +329,6 @@ class WebAssetCache(
         val tmp = File(target.parentFile, "${target.name}.${Thread.currentThread().id}.tmp")
         try {
             FileOutputStream(tmp).use { it.write(bytes) }
-            if (target.exists()) target.delete()
             if (!tmp.renameTo(target)) {
                 FileOutputStream(target).use { it.write(bytes) }
                 tmp.delete()
@@ -320,16 +372,22 @@ class WebAssetCache(
             lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg" to null
             lower.endsWith(".ico") -> "image/x-icon" to null
             lower.endsWith(".woff2") -> "font/woff2" to null
+            lower.endsWith(".woff") -> "font/woff" to null
+            lower.endsWith(".ttf") -> "font/ttf" to null
             else -> "application/octet-stream" to null
         }
     }
 
     private fun readMeta(): JSONObject = synchronized(metaLock) {
-        if (!metaFile.exists()) return JSONObject()
-        return runCatching { JSONObject(metaFile.readText(Charsets.UTF_8)) }.getOrDefault(JSONObject())
+        cachedMeta?.let { return JSONObject(it.toString()) }
+        val loaded = if (!metaFile.exists()) JSONObject()
+        else runCatching { JSONObject(metaFile.readText(Charsets.UTF_8)) }.getOrDefault(JSONObject())
+        cachedMeta = loaded
+        return JSONObject(loaded.toString())
     }
 
     private fun writeMeta(obj: JSONObject) = synchronized(metaLock) {
+        cachedMeta = JSONObject(obj.toString())
         runCatching { writeAtomic(metaFile, obj.toString().toByteArray(Charsets.UTF_8)) }
     }
 
@@ -357,6 +415,7 @@ class WebAssetCache(
     }
 
     fun clearAll(): Boolean = runCatching {
+        synchronized(metaLock) { cachedMeta = null }
         rootDir.listFiles()?.forEach { it.deleteRecursively() }
         filesDir.mkdirs()
         true

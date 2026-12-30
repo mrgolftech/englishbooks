@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getCatalog } from '../db/catalogCache';
 import { stmt } from '../db/stmtCache';
 import { requireAuth } from '../middleware/auth';
-import { getCourseMediaMode, isLocalCourseMediaReady, resolveCourseMedia } from '../utils/courseMedia';
+import { getCourseMediaCtx, resolveCourseMedia } from '../utils/courseMedia';
 import { AppError, asyncHandler } from '../utils/errors';
 
 function buildCandidateWords(raw: string): string[] {
@@ -64,13 +64,11 @@ export function createDictRouter(): Router {
       }
 
       if (req.coursesDb && (!entry || !entry.audioPath)) {
+        const cwStmt = stmt(req.coursesDb, 'SELECT * FROM course_words_dict WHERE word = ?');
         for (const cand of candidates) {
-          const cw = req.coursesDb
-            .prepare('SELECT * FROM course_words_dict WHERE word = ?')
-            .get(cand) as Record<string, any> | undefined;
+          const cw = cwStmt.get(cand) as Record<string, any> | undefined;
           if (!cw) continue;
-          const mode = getCourseMediaMode(req.db);
-          const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+          const { mode, localOk } = getCourseMediaCtx(req.db, req.courseMediaDir);
           const audio = resolveCourseMedia(cw.audio_local, cw.audio_cdn, mode, localOk);
           const sampleAudio = resolveCourseMedia(cw.sample_audio_local, cw.sample_audio_cdn, mode, localOk);
           const picture = resolveCourseMedia(cw.picture_local, cw.picture_cdn, mode, localOk);
@@ -103,7 +101,7 @@ export function createDictRouter(): Router {
         req.db,
         `SELECT ni.id, ni.notebook_id FROM notebook_items ni
          JOIN notebooks n ON n.id = ni.notebook_id
-         WHERE n.user_id = ? AND lower(ni.word) = lower(?) LIMIT 1`
+         WHERE n.user_id = ? AND ni.word = ? LIMIT 1`
       ).get(req.authUser!.id, matchedWord) as { id: number; notebook_id: number } | undefined;
 
       res.json({

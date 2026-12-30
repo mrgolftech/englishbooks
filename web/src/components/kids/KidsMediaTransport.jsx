@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   PauseIcon,
   PlayIcon,
@@ -5,6 +6,7 @@ import {
   SkipBackIcon,
   SkipForwardIcon,
 } from '../Icons';
+import '../../styles/kids/vinyl.css';
 
 const RATES = [0.75, 1, 1.15, 1.25];
 
@@ -13,7 +15,7 @@ function fmtTime(sec) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export default function KidsMediaTransport({
+const KidsMediaTransport = memo(function KidsMediaTransport({
   curTime,
   duration,
   playing,
@@ -106,6 +108,7 @@ export default function KidsMediaTransport({
       </div>
     </footer>
   );
-}
+});
 
+export default KidsMediaTransport;
 export { RATES };

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { type CourseMediaMode } from '../config';
+import { getCourseCatalog } from '../db/courseCatalogCache';
 import { stmt } from '../db/stmtCache';
 import { requireAdmin, requireAuth } from '../middleware/auth';
 import {
@@ -12,27 +13,28 @@ import { AppError, asyncHandler } from '../utils/errors';
 const VALID_MODES = new Set(['read', 'video', 'songs', 'dub', 'exam']);
 const VALID_FAV_TYPES = new Set(['collection', 'book', 'lesson']);
 
+function requireCourseLessonMeta(coursesDb: import('better-sqlite3').Database | null, lessonId: string) {
+  if (!lessonId) throw new AppError(400, 'BAD_LESSON_ID', '无效的课时 ID');
+  if (!coursesDb) throw new AppError(503, 'COURSES_UNAVAILABLE', '启蒙课程库尚未初始化');
+  const lesson = stmt(
+    coursesDb,
+    `SELECT l.lesson_id, l.media_id, b.collection_slug
+     FROM course_lessons l JOIN course_books b ON b.media_id = l.media_id
+     WHERE l.lesson_id = ?`
+  ).get(lessonId) as { lesson_id: string; media_id: string; collection_slug: string } | undefined;
+  if (!lesson) throw new AppError(404, 'LESSON_NOT_FOUND', '课时不存在');
+  return lesson;
+}
+
 export function createCourseUserRouter(): Router {
   const router = Router();
   router.use(requireAuth);
 
   router.put(
     '/course-progress/:lessonId',
-    requireAuth,
     asyncHandler((req, res) => {
       const lessonId = String(req.params.lessonId || '').trim();
-      if (!lessonId) throw new AppError(400, 'BAD_LESSON_ID', '无效的课时 ID');
-      if (!req.coursesDb) throw new AppError(503, 'COURSES_UNAVAILABLE', '启蒙课程库尚未初始化');
-
-      const lesson = req.coursesDb
-        .prepare(
-          `SELECT l.lesson_id, l.media_id, b.collection_slug
-           FROM course_lessons l
-           JOIN course_books b ON b.media_id = l.media_id
-           WHERE l.lesson_id = ?`
-        )
-        .get(lessonId) as { lesson_id: string; media_id: string; collection_slug: string } | undefined;
-      if (!lesson) throw new AppError(404, 'LESSON_NOT_FOUND', '课时不存在');
+      const lesson = requireCourseLessonMeta(req.coursesDb, lessonId);
 
       const body = req.body || {};
       const lastMode = VALID_MODES.has(String(body.lastMode || '')) ? String(body.lastMode) : 'read';
@@ -63,21 +65,9 @@ export function createCourseUserRouter(): Router {
 
   router.post(
     '/course-exam/:lessonId/submit',
-    requireAuth,
     asyncHandler((req, res) => {
       const lessonId = String(req.params.lessonId || '').trim();
-      if (!lessonId) throw new AppError(400, 'BAD_LESSON_ID', '无效的课时 ID');
-      if (!req.coursesDb) throw new AppError(503, 'COURSES_UNAVAILABLE', '启蒙课程库尚未初始化');
-
-      const lesson = req.coursesDb
-        .prepare(
-          `SELECT l.lesson_id, l.media_id, b.collection_slug
-           FROM course_lessons l
-           JOIN course_books b ON b.media_id = l.media_id
-           WHERE l.lesson_id = ?`
-        )
-        .get(lessonId) as { lesson_id: string; media_id: string; collection_slug: string } | undefined;
-      if (!lesson) throw new AppError(404, 'LESSON_NOT_FOUND', '课时不存在');
+      const lesson = requireCourseLessonMeta(req.coursesDb, lessonId);
 
       const correctCount = Math.max(0, Math.floor(Number(req.body?.correctCount) || 0));
       const totalCount = Math.max(1, Math.floor(Number(req.body?.totalCount) || 1));
@@ -112,7 +102,6 @@ export function createCourseUserRouter(): Router {
 
   router.post(
     '/course-favorites',
-    requireAuth,
     asyncHandler((req, res) => {
       const targetType = String(req.body?.targetType || '').trim();
       const targetId = String(req.body?.targetId || '').trim();
@@ -129,7 +118,6 @@ export function createCourseUserRouter(): Router {
 
   router.delete(
     '/course-favorites/:targetType/:targetId',
-    requireAuth,
     asyncHandler((req, res) => {
       const targetType = String(req.params.targetType || '').trim();
       const targetId = String(req.params.targetId || '').trim();
@@ -157,16 +145,9 @@ export function createCourseAdminRouter(): Router {
       const mode = getCourseMediaMode(req.db);
       const localReady = isLocalCourseMediaReady(req.courseMediaDir);
       const coursesDbReady = Boolean(req.coursesDb);
-      const counts = req.coursesDb
-        ? (req.coursesDb
-            .prepare(
-              `SELECT
-                (SELECT COUNT(*) FROM course_sections) AS sections,
-                (SELECT COUNT(*) FROM course_collections) AS collections,
-                (SELECT COUNT(*) FROM course_books) AS books,
-                (SELECT COUNT(*) FROM course_lessons) AS lessons`
-            )
-            .get() as Record<string, number>)
+      const ccat = req.coursesDb ? getCourseCatalog(req.coursesDb) : null;
+      const counts = ccat
+        ? { sections: ccat.sections.length, collections: ccat.collections.length, books: ccat.totals.books, lessons: ccat.totals.lessons }
         : { sections: 0, collections: 0, books: 0, lessons: 0 };
       res.json({ mode, localReady, coursesDbReady, courseMediaDir: req.courseMediaDir, counts });
     })

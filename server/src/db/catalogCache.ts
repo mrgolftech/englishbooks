@@ -69,6 +69,7 @@ export interface CachedBook {
   idL: string;
   allTextL: string;
   pages: CachedPage[];
+  publicPages: CachedPage['publicJson'][];
   animCaptions: Array<[number, number, string]>;
   contextPatches: Record<string, Record<string, { phrase: string; zh: string }>>;
 }
@@ -253,6 +254,7 @@ export function getCatalog(db: Database.Database): CatalogStore {
       idL: String(b.id || '').toLowerCase(),
       allTextL: (pagesByBook.get(b.id) || []).map((p) => p.textEnL + '\n' + p.textZhL).join('\n'),
       pages: pagesByBook.get(b.id) || [],
+      publicPages: (pagesByBook.get(b.id) || []).map((p) => p.publicJson),
       animCaptions: captionsByBook.get(b.id) || [],
       contextPatches: patchesByBook.get(b.id) || {},
     };

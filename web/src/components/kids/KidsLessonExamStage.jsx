@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../../api/client';
 import { useStageControls } from '../../hooks/useStageControls';
 import { useSwipeNav } from '../../hooks/useSwipeNav';
+import { optimizeCdnImg } from '../../lib/cdnImg';
 import { gradeQuestion, parseType5Blanks } from '../course/examHelpers';
 import { ArrowLeftIcon, ArrowRightIcon, CheckCircleIcon, ReplayIcon, VolumeIcon } from '../Icons';
 import { KidsStageIcon } from './KidsStageIcons';
 import KidsStageTopBar from './KidsStageTopBar';
+import '../../styles/kids/exam.css';
 
 const KID_TYPE_LABEL = {
   '1': '选一选',
@@ -251,7 +253,7 @@ export default function KidsLessonExamStage({
               >
                 <span className="kids-ex-opt-badge">{opt.key}</span>
                 <div className="kids-ex-opt-content">
-                  {opt.image?.url && <img src={opt.image.url} alt={opt.key} referrerPolicy="no-referrer" className="kids-ex-opt-img" />}
+                  {opt.image?.url && <img src={optimizeCdnImg(opt.image.url, 480, 82)} alt={opt.key} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="kids-ex-opt-img" />}
                   {opt.html ? <SafeHtml html={opt.html} onPlayAudio={playAudioUrl} /> : opt.text ? <span>{opt.text}</span> : null}
                 </div>
                 {hasSpeech && (
@@ -442,7 +444,7 @@ export default function KidsLessonExamStage({
                 )}
                 {curQ.image?.url && (
                   <div className="kids-ex-img-frame">
-                    <img src={curQ.image.url} alt={`第 ${curQ.index} 题`} referrerPolicy="no-referrer" className="kids-ex-stem-img" />
+                    <img src={optimizeCdnImg(curQ.image.url, 720, 84)} alt={`第 ${curQ.index} 题`} decoding="async" referrerPolicy="no-referrer" className="kids-ex-stem-img" />
                   </div>
                 )}
               </div>

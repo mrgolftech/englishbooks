@@ -249,6 +249,7 @@
   box-shadow: var(--shadow-tactile);
   gap: 8px;
   transition: transform 0.14s ease;
+  contain: layout style;
 }
 
 .kids-book-cover-box {
@@ -481,6 +482,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
+  contain: layout style paint;
 }
 
 .kids-lesson-meta {
@@ -560,31 +562,6 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   min-height: 2.64em;
-}
-
-.kids-lesson-badge-cover {
-  width: 100%;
-  height: 100%;
-  border-radius: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.kids-lesson-big-glyph {
-  font-family: var(--font-en);
-  font-size: 56px;
-  font-weight: 900;
-  line-height: 1;
-  text-shadow: 0 3px 0 rgba(255, 255, 255, 0.72);
-}
-.kids-lesson-badge-sub {
-  padding: 2px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.72);
-  font-size: 11px;
-  font-weight: 800;
 }
 
 .kids-lesson-actions {

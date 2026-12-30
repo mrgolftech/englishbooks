@@ -1,9 +1,12 @@
-import { useId } from 'react';
+import { memo, useId } from 'react';
+import { optimizeCdnImg } from '../../lib/cdnImg';
+import '../../styles/kids/vinyl.css';
 
-export default function KidsVinylDisc({ coverSrc, alt, playing, onClick }) {
+const KidsVinylDisc = memo(function KidsVinylDisc({ coverSrc, alt, playing, onClick }) {
   const uid = useId().replace(/:/g, '');
   const armMetalId = `ncmArmMetal-${uid}`;
   const pivotGradId = `ncmPivotGrad-${uid}`;
+  const optCover = coverSrc ? optimizeCdnImg(coverSrc, 320, 82) : '';
   return (
     <div className="ncm-disc-col" onClick={onClick}>
       <div className="ncm-vinyl-stage">
@@ -60,11 +63,12 @@ export default function KidsVinylDisc({ coverSrc, alt, playing, onClick }) {
           <div className="ncm-disc-ring">
             <div className={`ncm-disc ${playing ? 'playing' : ''}`}>
               <div className="ncm-disc-cover-wrap">
-                {coverSrc && (
+                {optCover && (
                   <img
-                    src={coverSrc}
+                    src={optCover}
                     alt={alt || ''}
                     className="ncm-disc-cover"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                   />
                 )}
@@ -77,4 +81,6 @@ export default function KidsVinylDisc({ coverSrc, alt, playing, onClick }) {
       </div>
     </div>
   );
-}
+});
+
+export default KidsVinylDisc;

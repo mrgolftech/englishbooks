@@ -1,40 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { fmtCountdown, useMediaSleepTimer } from '../../hooks/useMediaSleepTimer';
 import { useStageControls } from '../../hooks/useStageControls';
+import { optimizeCdnImg } from '../../lib/cdnImg';
+import ClickableWords from './ClickableWords';
 import KidsMediaTransport, { RATES } from './KidsMediaTransport';
 import KidsPlaylistDrawer from './KidsPlaylistDrawer';
 import { KidsStageIcon } from './KidsStageIcons';
 import KidsStageTopBar from './KidsStageTopBar';
 import KidsVideoSettingsModal from './KidsVideoSettingsModal';
 import KidsVinylDisc from './KidsVinylDisc';
-
-const SLEEP_OPTIONS = [0, 10, 20, 30, 60];
-
-function fmtCountdown(sec) {
-  const s = Math.max(0, Math.floor(sec || 0));
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-}
-
-function renderSrtWords(text, onWordClick) {
-  if (!text) return null;
-  return text.split(/([A-Za-z]+(?:['’][A-Za-z]+)?)/g).map((part, idx) => {
-    if (/^[A-Za-z]+(?:['’][A-Za-z]+)?$/.test(part)) {
-      return (
-        <button
-          key={idx}
-          type="button"
-          className="cl-word-btn"
-          onClick={(e) => {
-            e.stopPropagation();
-            onWordClick?.(part.replace(/^['’]+|['’]+$/g, ''), text);
-          }}
-        >
-          {part}
-        </button>
-      );
-    }
-    return <span key={idx}>{part}</span>;
-  });
-}
+import '../../styles/kids/stages.css';
+import '../../styles/kids/vinyl.css';
 
 export default function KidsVideoStage({
   book,
@@ -57,8 +33,6 @@ export default function KidsVideoStage({
   const [audioOnly, setAudioOnly] = useState(resolvedAudioOnly);
   const [loopOne, setLoopOne] = useState(false);
   const [autoNext, setAutoNext] = useState(isSongMode || autoPlayOnLoad);
-  const [sleepMins, setSleepMins] = useState(0);
-  const [sleepRemainSec, setSleepRemainSec] = useState(0);
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rate, setRate] = useState(1);
@@ -95,27 +69,8 @@ export default function KidsVideoStage({
     setPlaying(false);
   }, [lesson.lessonId, audioOnly, lesson.audio, lesson.video]);
 
-  useEffect(() => {
-    if (sleepMins <= 0) {
-      setSleepRemainSec(0);
-      return undefined;
-    }
-    setSleepRemainSec(sleepMins * 60);
-    const id = setInterval(() => {
-      setSleepRemainSec((prev) => {
-        if (prev <= 1) {
-          clearInterval(id);
-          mediaRef.current?.pause();
-          setPlaying(false);
-          setSleepMins(0);
-          showToast('定时时间到，已自动暂停');
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
-  }, [sleepMins, showToast]);
+  const handleSleepExpire = useCallback(() => setPlaying(false), []);
+  const { sleepMins, sleepRemainSec, cycleSleep } = useMediaSleepTimer(mediaRef, handleSleepExpire, showToast);
 
   const toggleLoop = useCallback(() => {
     setLoopOne((v) => {
@@ -125,12 +80,6 @@ export default function KidsVideoStage({
       return next;
     });
   }, [showToast]);
-
-  const cycleSleep = useCallback(() => {
-    const next = SLEEP_OPTIONS[(SLEEP_OPTIONS.indexOf(sleepMins) + 1) % SLEEP_OPTIONS.length];
-    setSleepMins(next);
-    showToast(next > 0 ? `将在 ${next} 分钟后暂停` : '已取消定时关闭');
-  }, [sleepMins, showToast]);
 
   const cycleCaption = useCallback(() => {
     setCaptionMode((m) => (m === 'bilingual' ? 'en' : m === 'en' ? 'off' : 'bilingual'));
@@ -189,12 +138,23 @@ export default function KidsVideoStage({
     }
   };
 
-  const srt = lesson.srt || [];
-  const lyricLines = srt.length > 0
-    ? srt
-    : (lesson.pages || [])
-        .filter((p) => p.en)
-        .map((p, idx) => ({ start: typeof p.start === 'number' ? p.start : idx * 4, end: typeof p.end === 'number' ? p.end : (idx + 1) * 4, en: p.en, cn: p.cn || '' }));
+  const lyricLines = useMemo(() => {
+    const srt = lesson.srt || [];
+    return srt.length > 0
+      ? srt
+      : (lesson.pages || [])
+          .filter((p) => p.en)
+          .map((p, idx) => ({ start: typeof p.start === 'number' ? p.start : idx * 4, end: typeof p.end === 'number' ? p.end : (idx + 1) * 4, en: p.en, cn: p.cn || '' }));
+  }, [lesson.srt, lesson.pages]);
+  const lastUiTickRef = useRef({ t: -1, idx: -2 });
+  const handleMediaTimeUpdate = useCallback((e) => {
+    const t = e.currentTarget.currentTime;
+    const idx = lyricLines.findIndex((c) => t >= c.start && t <= c.end + 0.15);
+    if (idx !== lastUiTickRef.current.idx || Math.abs(t - lastUiTickRef.current.t) >= 0.45) {
+      lastUiTickRef.current = { t, idx };
+      setCurTime(t);
+    }
+  }, [lyricLines]);
   const activeIdx = lyricLines.findIndex((c) => curTime >= c.start && curTime <= c.end + 0.15);
   const activeCue = activeIdx >= 0 ? lyricLines[activeIdx] : null;
   const lyricsBoxRef = useRef(null);
@@ -271,17 +231,18 @@ export default function KidsVideoStage({
     return (
       <div ref={shellRef} className={`kids-root ncm-shell ${controlsVisible ? '' : 'controls-hidden'}`}>
         <div className="ncm-bg" aria-hidden="true">
-          {coverSrc && <img src={coverSrc} alt="" referrerPolicy="no-referrer" />}
+          {coverSrc && <img src={optimizeCdnImg(coverSrc, 240, 65)} alt="" decoding="async" referrerPolicy="no-referrer" />}
         </div>
         <audio
           ref={mediaRef}
           src={mediaSrc}
+          preload="metadata"
           autoPlay={autoPlayOnLoad}
           referrerPolicy="no-referrer"
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
-          onTimeUpdate={(e) => setCurTime(e.currentTarget.currentTime)}
+          onTimeUpdate={handleMediaTimeUpdate}
           onEnded={handleEnded}
           onError={handleError}
         />
@@ -335,7 +296,7 @@ export default function KidsVideoStage({
                         }
                       }}
                     >
-                      <span className="ncm-line-en">{renderSrtWords(line.en, onWordClick)}</span>
+                      <span className="ncm-line-en"><ClickableWords text={line.en} onWordClick={onWordClick} /></span>
                       {captionMode === 'bilingual' && line.cn && <span className="ncm-line-cn">{line.cn}</span>}
                     </button>
                   );
@@ -402,7 +363,8 @@ export default function KidsVideoStage({
         <video
           ref={mediaRef}
           src={mediaSrc}
-          poster={lesson.snapshot?.url || lesson.snapshot?.fallbackUrl || undefined}
+          poster={optimizeCdnImg(lesson.snapshot?.url || lesson.snapshot?.fallbackUrl || '', 960, 82) || undefined}
+          preload="metadata"
           playsInline
           autoPlay={autoPlayOnLoad}
           referrerPolicy="no-referrer"
@@ -410,13 +372,13 @@ export default function KidsVideoStage({
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
-          onTimeUpdate={(e) => setCurTime(e.currentTarget.currentTime)}
+          onTimeUpdate={handleMediaTimeUpdate}
           onEnded={handleEnded}
           onError={handleError}
         />
         {activeCue && captionMode !== 'off' && (
           <div className="kids-vid-sub-overlay" onClick={(e) => e.stopPropagation()}>
-            {activeCue.en && <div style={{ fontSize: 15, fontWeight: 700 }}>{renderSrtWords(activeCue.en, onWordClick)}</div>}
+            {activeCue.en && <div style={{ fontSize: 15, fontWeight: 700 }}><ClickableWords text={activeCue.en} onWordClick={onWordClick} /></div>}
             {captionMode === 'bilingual' && activeCue.cn && <div style={{ fontSize: 12, opacity: 0.85, marginTop: 2 }}>{activeCue.cn}</div>}
           </div>
         )}

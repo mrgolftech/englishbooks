@@ -29,7 +29,6 @@ interface AuthCacheState {
   users: Map<number, CachedUser>;
   devices: Map<string, CachedDevice>;
   pendingTouches: Map<number, { ts: string; ip: string }>;
-  timer: NodeJS.Timeout;
 }
 
 const CACHE_TTL_MS = 60_000;
@@ -50,9 +49,8 @@ function nowUtcSql(): string {
 function getState(db: Database.Database): AuthCacheState {
   let state = cacheByDb.get(db);
   if (!state) {
-    const timer = setInterval(() => flushDeviceTouches(db), FLUSH_INTERVAL_MS);
-    timer.unref();
-    state = { users: new Map(), devices: new Map(), pendingTouches: new Map(), timer };
+    setInterval(() => flushDeviceTouches(db), FLUSH_INTERVAL_MS).unref();
+    state = { users: new Map(), devices: new Map(), pendingTouches: new Map() };
     cacheByDb.set(db, state);
   }
   return state;
@@ -242,6 +240,10 @@ function verifyRequestToken(req: Request, allowCookie: boolean, next: NextFuncti
 }
 
 export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
+  if (req.authUser) {
+    next();
+    return;
+  }
   if (verifyRequestToken(req, false, next)) next();
 }
 

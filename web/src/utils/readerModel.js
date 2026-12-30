@@ -100,32 +100,3 @@ export function findSpreadIndexForPage(spreads, pageNo) {
   const idx = spreads.findIndex((pair) => pair.some((s) => s.pageNo === pageNo));
   return idx >= 0 ? idx : 0;
 }
-
-export function tokenizeEnglish(text) {
-  if (!text) return [];
-  const parts = [];
-  const regex = /([A-Za-z]+(?:['’][A-Za-z]+)*)|([^A-Za-z]+)/g;
-  let m;
-  let idx = 0;
-  while ((m = regex.exec(text)) !== null) {
-    if (m[1]) parts.push({ key: `w-${idx++}`, isWord: true, text: m[1] });
-    else if (m[2]) parts.push({ key: `t-${idx++}`, isWord: false, text: m[2] });
-  }
-  return parts;
-}
-
-export function extractSentenceForWord(text, word) {
-  if (!text) return '';
-  const sentences = text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean);
-  const low = word.toLowerCase();
-  const hit = sentences.find((s) => s.toLowerCase().includes(low));
-  return (hit || text.replace(/\s+/g, ' ').trim()).slice(0, 300);
-}
-
-export function formatSec(sec) {
-  if (!Number.isFinite(sec) || sec < 0) return '0:00';
-  const total = Math.floor(sec);
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
-}

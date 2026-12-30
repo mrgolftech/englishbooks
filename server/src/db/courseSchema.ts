@@ -169,7 +169,12 @@ export function openCoursesDatabase(dbPath: string, readonly = true): Database.D
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   }
   const db = new Database(dbPath, readonly ? { readonly: true, fileMustExist: true } : undefined);
-  if (!readonly) {
+  if (readonly) {
+    db.pragma('query_only = ON');
+    db.pragma('cache_size = -32000');
+    db.pragma('temp_store = MEMORY');
+    db.pragma('mmap_size = 134217728');
+  } else {
     db.pragma('journal_mode = WAL');
     db.pragma('foreign_keys = ON');
     db.pragma('synchronous = NORMAL');

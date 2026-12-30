@@ -9,6 +9,7 @@ import {
 } from '../Icons';
 import { KidsStageIcon } from './KidsStageIcons';
 import KidsSearchModal from './KidsSearchModal';
+import '../../styles/kids/shelf.css';
 
 export default function KidsCourseBook({
   book,

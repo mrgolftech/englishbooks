@@ -115,8 +115,13 @@ class SplashOverlayView(
         postDelayed(delayedStatusRunnable, 750L)
     }
 
+    private var accentColor = Color.parseColor("#FF7A2F")
+    private var barColor = Color.parseColor("#E56A2C")
+
     fun applyTheme(isDark: Boolean) {
         isDarkTheme = isDark
+        accentColor = if (isDark) Color.parseColor("#FF9454") else Color.parseColor("#FF7A2F")
+        barColor = if (isDark) Color.parseColor("#F48446") else Color.parseColor("#E56A2C")
         setBackgroundColor(if (isDark) Color.parseColor("#12151C") else Color.parseColor("#FAF8F4"))
         titleView.setTextColor(if (isDark) Color.parseColor("#F1F4F9") else Color.parseColor("#1E232C"))
         taglineView.setTextColor(if (isDark) Color.parseColor("#A7B1C2") else Color.parseColor("#5C6573"))
@@ -124,7 +129,7 @@ class SplashOverlayView(
         badgeView.setTextColor(Color.WHITE)
         badgeView.background = GradientDrawable().apply {
             cornerRadius = dp(99f)
-            setColor(if (isDark) Color.parseColor("#F48446") else Color.parseColor("#E56A2C"))
+            setColor(barColor)
         }
         invalidate()
     }
@@ -154,15 +159,14 @@ class SplashOverlayView(
         super.onDraw(canvas)
         val cx = width * 0.5f
         val cy = height * 0.5f
-        val baseAccent = if (isDarkTheme) Color.parseColor("#FF9454") else Color.parseColor("#FF7A2F")
         for (i in 0..2) {
             val p = (phase + i / 3f) % 1f
-            ringPaint.color = baseAccent
+            ringPaint.color = accentColor
             ringPaint.alpha = ((1f - p) * 42f).toInt().coerceIn(0, 255)
             canvas.drawCircle(cx, cy, dp(52f) + p * dp(120f), ringPaint)
         }
         val barBaseY = height - dp(18f) - bottomInsetPx
-        barPaint.color = if (isDarkTheme) Color.parseColor("#F48446") else Color.parseColor("#E56A2C")
+        barPaint.color = barColor
         barPaint.alpha = 190
         val count = 5
         val gap = dp(7f)
@@ -179,22 +183,17 @@ class SplashOverlayView(
         if (dismissed || dismissScheduled) return
         dismissScheduled = true
         removeCallbacks(delayedStatusRunnable)
-        val elapsed = SystemClock.elapsedRealtime() - createdAtMs
-        val delay = if (immediate) 0L else (520L - elapsed).coerceAtLeast(0L)
-        postDelayed({
-            if (dismissed) return@postDelayed
-            dismissed = true
-            val dur = if (immediate) 160L else 320L
-            contentRow.animate().scaleX(1.045f).scaleY(1.045f).setDuration(dur).setInterpolator(easeOutCubic).start()
-            animate().alpha(0f).setDuration(dur).setInterpolator(easeOutCubic)
-                .setListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        stopAnimations()
-                        (parent as? ViewGroup)?.removeView(this@SplashOverlayView)
-                        onDone()
-                    }
-                }).start()
-        }, delay)
+        dismissed = true
+        val dur = if (immediate) 120L else 180L
+        contentRow.animate().scaleX(1.03f).scaleY(1.03f).setDuration(dur).setInterpolator(easeOutCubic).start()
+        animate().alpha(0f).setDuration(dur).setInterpolator(easeOutCubic)
+            .setListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    stopAnimations()
+                    (parent as? ViewGroup)?.removeView(this@SplashOverlayView)
+                    onDone()
+                }
+            }).start()
     }
 
     private fun stopAnimations() {

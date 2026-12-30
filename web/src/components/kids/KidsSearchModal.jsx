@@ -4,6 +4,8 @@ import { apiFetch, mediaUrl } from '../../api/client';
 import { registerNativeBackHandler } from '../../lib/native';
 import CourseImg from '../CourseImg';
 import { ArrowLeftIcon, CloseIcon, SearchIcon } from '../Icons';
+import '../../styles/kids/shelf.css';
+import './KidsSearchModal.css';
 
 const HOT_TERMS = ['Peppa', 'RAZ', '海尼曼', '牛津树', 'Bluey', 'Super Simple', 'Phonics', 'Big Green Forest'];
 

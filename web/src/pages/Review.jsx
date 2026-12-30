@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../api/client';
 import { VolumeIcon } from '../components/Icons';
+import '../styles/kids/subpages.css';
 
 const RATINGS = [
   { key: 'again', label: '忘记了', sub: '10 分钟后', cls: 'btn-danger' },

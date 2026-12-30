@@ -55,28 +55,9 @@ export function notifyNativeAppReady() {
   }
 }
 
-export function isDeviceOffline() {
-  if (typeof window === 'undefined') return false;
-  try {
-    if (typeof window.LittleReadNative?.isOnline === 'function') {
-      return !window.LittleReadNative.isOnline();
-    }
-  } catch {
-    // fallback to navigator
-  }
-  return typeof navigator !== 'undefined' && navigator.onLine === false;
-}
-
-let activeOrientation = 'landscape';
-
-export function getCurrentNativeOrientation() {
-  return activeOrientation;
-}
-
 export function setNativeOrientation(mode) {
   if (typeof window === 'undefined') return false;
   const target = mode === 'portrait' ? 'portrait' : 'landscape';
-  activeOrientation = target;
   const native = window.LittleReadNative;
   if (typeof native?.setOrientation === 'function') {
     try {
@@ -95,19 +76,6 @@ export function setNativeOrientation(mode) {
     }
   } catch {
     // ignore unsupported orientation lock
-  }
-  return false;
-}
-
-export function speakNative(text, rate = 1.0) {
-  if (typeof window === 'undefined' || !text) return false;
-  try {
-    if (typeof window.LittleReadNative?.speak === 'function') {
-      window.LittleReadNative.speak(String(text), Number(rate) || 1.0);
-      return true;
-    }
-  } catch {
-    // ignore bridge error
   }
   return false;
 }

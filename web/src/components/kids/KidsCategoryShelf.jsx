@@ -6,6 +6,7 @@ import { cleanBookTitle } from '../../lib/kidText';
 import { ArrowLeftIcon, HeartIcon, SearchIcon } from '../Icons';
 import { KidsStageIcon } from './KidsStageIcons';
 import KidsSearchModal from './KidsSearchModal';
+import '../../styles/kids/shelf.css';
 
 const NAV_DOT_COLORS = ['#f59e0b', '#fb7185', '#38bdf8', '#34d399', '#a78bfa', '#f97316', '#2dd4bf', '#60a5fa'];
 

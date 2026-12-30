@@ -5,6 +5,9 @@ import { ArrowLeftIcon } from '../components/Icons';
 import CourseImg from '../components/CourseImg';
 import { KidsStageIcon } from '../components/kids/KidsStageIcons';
 import KidsVocabQuiz from '../components/kids/KidsVocabQuiz';
+import '../styles/kids/shelf.css';
+import '../styles/kids/stages.css';
+import '../styles/kids/exam.css';
 
 export default function CourseWordsTrainer() {
   const { mediaId } = useParams();

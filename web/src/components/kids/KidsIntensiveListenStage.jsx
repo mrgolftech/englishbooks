@@ -1,52 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch, mediaUrl } from '../../api/client';
+import { fmtCountdown, useMediaSleepTimer } from '../../hooks/useMediaSleepTimer';
 import { useStageControls } from '../../hooks/useStageControls';
 import { buildIntensiveListenLines } from '../../lib/intensiveListen';
+import ClickableWords from './ClickableWords';
 import KidsMediaTransport, { RATES } from './KidsMediaTransport';
 import KidsPlaylistDrawer from './KidsPlaylistDrawer';
 import { KidsStageIcon } from './KidsStageIcons';
 import KidsStageTopBar from './KidsStageTopBar';
 import KidsVinylDisc from './KidsVinylDisc';
-
-const SLEEP_OPTIONS = [0, 10, 20, 30, 60];
-
-function fmtCountdown(sec) {
-  const s = Math.max(0, Math.floor(sec || 0));
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-}
-
-function renderClickableLine(text, pageNo, contextPatches, onWordClick) {
-  if (!text) return null;
-  const pagePatch = contextPatches?.[String(pageNo)] || {};
-  const tokens = text.match(/[A-Za-z]+(?:['’][A-Za-z]+)?[^A-Za-z\s]*|\s+|[^A-Za-z\s]+/g) || [];
-  return tokens.map((token, idx) => {
-    const m = token.match(/^([A-Za-z]+(?:['’][A-Za-z]+)?)(.*)$/);
-    if (m) {
-      const word = m[1];
-      const trail = m[2];
-      const clean = word.replace(/^['’]+|['’]+$/g, '');
-      const patch = pagePatch[clean.toLowerCase()];
-      const btn = (
-        <button
-          type="button"
-          className="cl-word-btn"
-          onClick={(e) => {
-            e.stopPropagation();
-            onWordClick?.({ word: clean, pageNo: pageNo || 0, contextSentence: text, patch });
-          }}
-        >
-          {word}
-        </button>
-      );
-      return trail ? (
-        <span key={idx} style={{ whiteSpace: 'nowrap' }}>{btn}{trail}</span>
-      ) : (
-        <span key={idx}>{btn}</span>
-      );
-    }
-    return <span key={idx}>{token}</span>;
-  });
-}
+import '../../styles/kids/vinyl.css';
 
 export default function KidsIntensiveListenStage({
   book,
@@ -70,8 +33,6 @@ export default function KidsIntensiveListenStage({
   initialRate = 1,
 }) {
   const [loopOne, setLoopOne] = useState(false);
-  const [sleepMins, setSleepMins] = useState(0);
-  const [sleepRemainSec, setSleepRemainSec] = useState(0);
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [seriesItems, setSeriesItems] = useState([]);
   const [seriesLoading, setSeriesLoading] = useState(false);
@@ -136,27 +97,8 @@ export default function KidsIntensiveListenStage({
     setSeriesItems([]);
   }, [book.seriesSlug]);
 
-  useEffect(() => {
-    if (sleepMins <= 0) {
-      setSleepRemainSec(0);
-      return undefined;
-    }
-    setSleepRemainSec(sleepMins * 60);
-    const id = setInterval(() => {
-      setSleepRemainSec((prev) => {
-        if (prev <= 1) {
-          clearInterval(id);
-          audioRef.current?.pause();
-          setPlaying(false);
-          setSleepMins(0);
-          showToast('定时时间到，已自动暂停');
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
-  }, [sleepMins, showToast]);
+  const handleSleepExpire = useCallback(() => setPlaying(false), []);
+  const { sleepMins, sleepRemainSec, cycleSleep } = useMediaSleepTimer(audioRef, handleSleepExpire, showToast);
 
   const togglePlay = useCallback(() => {
     const el = audioRef.current;
@@ -193,12 +135,6 @@ export default function KidsIntensiveListenStage({
       return next;
     });
   }, [showToast]);
-
-  const cycleSleep = useCallback(() => {
-    const next = SLEEP_OPTIONS[(SLEEP_OPTIONS.indexOf(sleepMins) + 1) % SLEEP_OPTIONS.length];
-    setSleepMins(next);
-    showToast(next > 0 ? `${next} 分钟后自动暂停` : '已关闭定时');
-  }, [sleepMins, showToast]);
 
   const cycleRate = useCallback(() => {
     const next = RATES[(RATES.indexOf(rate) + 1) % RATES.length];
@@ -273,19 +209,30 @@ export default function KidsIntensiveListenStage({
     onExitListen?.();
   }, [book.linkedCourse, onOpenAnim, onExitListen]);
 
+  const lastTickRef = useRef({ t: -1, idx: -2 });
+  const handleAudioTimeUpdate = useCallback((e) => {
+    const t = e.currentTarget.currentTime;
+    const idx = lyricLines.findIndex((c) => t >= c.start - 0.08 && t <= c.end + 0.15);
+    if (idx !== lastTickRef.current.idx || Math.abs(t - lastTickRef.current.t) >= 0.45) {
+      lastTickRef.current = { t, idx };
+      setCurTime(t);
+    }
+  }, [lyricLines]);
+
   return (
     <div className={`kids-root ncm-shell ${controlsVisible ? '' : 'controls-hidden'}`}>
       <div className="ncm-bg" aria-hidden="true">
-        {coverSrc && <img src={coverSrc} alt="" />}
+        {coverSrc && <img src={coverSrc} alt="" decoding="async" />}
       </div>
       <audio
         ref={audioRef}
         src={audioSrc}
+        preload="metadata"
         autoPlay={autoPlayOnLoad}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
-        onTimeUpdate={(e) => setCurTime(e.currentTarget.currentTime)}
+        onTimeUpdate={handleAudioTimeUpdate}
         onEnded={handleEnded}
       />
 
@@ -397,7 +344,7 @@ export default function KidsIntensiveListenStage({
                     }}
                   >
                     <span className="ncm-line-en">
-                      {renderClickableLine(line.en, line.pageNo, contextPatches, onWordClick)}
+                      <ClickableWords text={line.en} pageNo={line.pageNo} contextPatches={contextPatches} onWordClick={onWordClick} />
                     </span>
                     {captionMode === 'bilingual' && line.cn && (
                       <span className="ncm-line-cn">{line.cn}</span>

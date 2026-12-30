@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
 import KidsCourseBook from '../components/kids/KidsCourseBook';
+import '../styles/kids/shelf.css';
 
 export default function CourseBook() {
   const { mediaId } = useParams();

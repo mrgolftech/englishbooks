@@ -31,11 +31,12 @@ export function useBookAudioPlayer({
   const audioRef = useRef(null);
   const pendingSeekRef = useRef(null);
   const initialSyncedKeyRef = useRef('');
+  const currentTimeRef = useRef(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [activePageNo, setActivePageNo] = useState(null);
   const [notice, setNotice] = useState('');
+  const getCurrentTime = useCallback(() => audioRef.current?.currentTime ?? currentTimeRef.current, []);
 
   const audioRelPath = track === 'anim' ? book?.animAudioPath : book?.dubAudioPath;
   const audioSrc = useMemo(() => mediaUrl(audioRelPath), [audioRelPath]);
@@ -94,7 +95,7 @@ export function useBookAudioPlayer({
     if (!el) return;
     el.pause();
     setIsPlaying(false);
-    setCurrentTime(0);
+    currentTimeRef.current = 0;
     setDuration(0);
     setActivePageNo(null);
     setNotice('');
@@ -107,13 +108,13 @@ export function useBookAudioPlayer({
       pendingSeekRef.current = null;
       try {
         el.currentTime = clamped;
-        setCurrentTime(clamped);
+        currentTimeRef.current = clamped;
       } catch {
         pendingSeekRef.current = safeSec;
       }
     } else {
       pendingSeekRef.current = safeSec;
-      setCurrentTime(safeSec);
+      currentTimeRef.current = safeSec;
     }
   }, []);
 
@@ -126,7 +127,7 @@ export function useBookAudioPlayer({
       pendingSeekRef.current = null;
       try {
         el.currentTime = target;
-        setCurrentTime(target);
+        currentTimeRef.current = target;
       } catch {
         // ignore seek error
       }
@@ -312,7 +313,7 @@ export function useBookAudioPlayer({
     const el = audioRef.current;
     if (!el || pendingSeekRef.current !== null) return;
     const t = el.currentTime;
-    setCurrentTime(t);
+    currentTimeRef.current = t;
     if (!hasTiming || !timeline.length) {
       setActivePageNo(null);
       return;
@@ -342,13 +343,13 @@ export function useBookAudioPlayer({
     }
   }, [hasTiming, timeline, autoTurnPage, isPlaying, spreadIndex, spreadBounds, onSyncSpread]);
 
-  return {
+  return useMemo(() => ({
     audioRef,
     audioSrc,
     hasTiming,
     isCurrentSilent,
     isPlaying,
-    currentTime,
+    getCurrentTime,
     duration,
     activePageNo,
     notice,
@@ -363,5 +364,22 @@ export function useBookAudioPlayer({
     syncAudioOnManualTurn,
     handleLoadedMetadata,
     handleTimeUpdate,
-  };
+  }), [
+    audioSrc,
+    hasTiming,
+    isCurrentSilent,
+    isPlaying,
+    getCurrentTime,
+    duration,
+    activePageNo,
+    notice,
+    pause,
+    togglePlay,
+    replayCurrent,
+    seekTo,
+    seekAndPlay,
+    syncAudioOnManualTurn,
+    handleLoadedMetadata,
+    handleTimeUpdate,
+  ]);
 }

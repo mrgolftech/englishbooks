@@ -1,15 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { apiFetch } from '../api/client';
+import { apiFetch, prefetchApi } from '../api/client';
 import { buildLessonModes, getLessonCapabilities, pickDefaultMode } from '../lib/courseCapabilities';
 import { optimizeCdnImg } from '../lib/cdnImg';
-import KidsCourseReader from '../components/kids/KidsCourseReader';
-import KidsDubbingStage from '../components/kids/KidsDubbingStage';
-import KidsLessonExamStage from '../components/kids/KidsLessonExamStage';
-import KidsLessonWordsStage from '../components/kids/KidsLessonWordsStage';
 import KidsStageTopBar from '../components/kids/KidsStageTopBar';
-import KidsVideoStage from '../components/kids/KidsVideoStage';
 import WordLookupModal from '../components/reader/WordLookupModal';
+import '../styles/kids/shelf.css';
+import '../styles/kids/stages.css';
+
+const KidsCourseReader = lazy(() => import('../components/kids/KidsCourseReader'));
+const KidsDubbingStage = lazy(() => import('../components/kids/KidsDubbingStage'));
+const KidsLessonExamStage = lazy(() => import('../components/kids/KidsLessonExamStage'));
+const KidsLessonWordsStage = lazy(() => import('../components/kids/KidsLessonWordsStage'));
+const KidsVideoStage = lazy(() => import('../components/kids/KidsVideoStage'));
+
+const stageFallback = (
+  <div className="kids-root kids-loading-screen" role="status" aria-live="polite">
+    <span className="lr-spinner" aria-hidden="true" />
+  </div>
+);
 
 export default function CourseLesson() {
   const { mediaId, lessonId } = useParams();
@@ -42,6 +51,9 @@ export default function CourseLesson() {
             requestedMode,
           })
         );
+        if (res.nextLesson?.lessonId) {
+          prefetchApi(`/api/courses/lessons/${encodeURIComponent(res.nextLesson.lessonId)}`);
+        }
       })
       .catch((err) => {
         if (active) setError(err?.message || '加载课时失败');
@@ -106,6 +118,7 @@ export default function CourseLesson() {
 
   return (
     <>
+      <Suspense fallback={stageFallback}>
       {mode === 'words' ? (
         <KidsLessonWordsStage book={book} lesson={lesson} availableModes={availableModes} onSelectMode={setMode} />
       ) : mode === 'exam' ? (
@@ -170,6 +183,7 @@ export default function CourseLesson() {
           </main>
         </div>
       )}
+      </Suspense>
       <WordLookupModal
         query={wordQuery}
         bookId={lesson.linkedBookId || undefined}

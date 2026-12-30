@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getCatalog } from '../db/catalogCache';
 import { stmt } from '../db/stmtCache';
 import { requireAuth } from '../middleware/auth';
-import { getCourseMediaMode, isLocalCourseMediaReady, resolveCourseMedia } from '../utils/courseMedia';
+import { getCourseMediaCtx, resolveCourseMedia } from '../utils/courseMedia';
 import { AppError, asyncHandler } from '../utils/errors';
 
 type Rating = 'again' | 'hard' | 'good' | 'easy';
@@ -116,48 +116,39 @@ export function createLearningRouter(): Router {
         req.db,
         `SELECT ni.*, rs.repetitions, rs.interval_days, rs.next_review_at
          FROM notebook_items ni
-         LEFT JOIN review_states rs ON rs.user_id = ? AND lower(rs.word) = lower(ni.word)
+         LEFT JOIN review_states rs ON rs.user_id = ? AND rs.word = ni.word
          WHERE ni.notebook_id = ?
          ORDER BY ni.created_at DESC`
       ).all(req.authUser!.id, nbId) as any[];
 
-      const mode = getCourseMediaMode(req.db);
-      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+      const { mode, localOk } = getCourseMediaCtx(req.db, req.courseMediaDir);
+      const cwMap = new Map<string, { audio_local: string; audio_cdn: string }>();
+      const clMap = new Map<string, { lesson_title: string; book_title: string }>();
+      if (req.coursesDb && items.length > 0) {
+        const missWords = Array.from(new Set(items.map((it) => String(it.word || '').toLowerCase()).filter((w) => w && !catalog.dictByWord.get(w)?.audioPath)));
+        if (missWords.length > 0) {
+          const ph = missWords.map(() => '?').join(',');
+          for (const r of req.coursesDb.prepare(`SELECT word, audio_local, audio_cdn FROM course_words_dict WHERE word IN (${ph})`).all(...missWords) as any[]) {
+            cwMap.set(r.word, r);
+          }
+        }
+        const lessonIds = Array.from(new Set(items.map((it) => it.course_lesson_id).filter(Boolean)));
+        if (lessonIds.length > 0) {
+          const ph = lessonIds.map(() => '?').join(',');
+          for (const r of req.coursesDb.prepare(`SELECT l.lesson_id, l.title AS lesson_title, b.title AS book_title FROM course_lessons l JOIN course_books b ON b.media_id = l.media_id WHERE l.lesson_id IN (${ph})`).all(...lessonIds) as any[]) {
+            clMap.set(r.lesson_id, r);
+          }
+        }
+      }
 
       res.json({
         notebook: { id: nb.id, name: nb.name, isDefault: nb.is_default === 1 },
         items: items.map((it) => {
           const wL = String(it.word || '').toLowerCase();
           const dictAudioPath = catalog.dictByWord.get(wL)?.audioPath || '';
-          let audioUrl = '';
-          let audioFallbackUrl = '';
-          let courseBookTitle = '';
-          let courseLessonTitle = '';
-          if (req.coursesDb) {
-            if (!dictAudioPath) {
-              const cw = req.coursesDb
-                .prepare('SELECT audio_local, audio_cdn FROM course_words_dict WHERE word = ?')
-                .get(wL) as { audio_local: string; audio_cdn: string } | undefined;
-              if (cw) {
-                const resolved = resolveCourseMedia(cw.audio_local, cw.audio_cdn, mode, localOk);
-                audioUrl = resolved.url;
-                audioFallbackUrl = resolved.fallbackUrl;
-              }
-            }
-            if (it.course_lesson_id) {
-              const cl = req.coursesDb
-                .prepare(
-                  `SELECT l.title AS lesson_title, b.title AS book_title
-                   FROM course_lessons l JOIN course_books b ON b.media_id = l.media_id
-                   WHERE l.lesson_id = ?`
-                )
-                .get(it.course_lesson_id) as { lesson_title: string; book_title: string } | undefined;
-              if (cl) {
-                courseBookTitle = cl.book_title;
-                courseLessonTitle = cl.lesson_title;
-              }
-            }
-          }
+          const cw = !dictAudioPath ? cwMap.get(wL) : undefined;
+          const resolved = cw ? resolveCourseMedia(cw.audio_local, cw.audio_cdn, mode, localOk) : null;
+          const cl = it.course_lesson_id ? clMap.get(it.course_lesson_id) : undefined;
           return {
             id: it.id,
             word: it.word,
@@ -168,13 +159,13 @@ export function createLearningRouter(): Router {
             pageNo: it.page_no,
             courseMediaId: it.course_media_id || '',
             courseLessonId: it.course_lesson_id || '',
-            courseBookTitle,
-            courseLessonTitle,
+            courseBookTitle: cl?.book_title || '',
+            courseLessonTitle: cl?.lesson_title || '',
             contextSentence: it.context_sentence,
             note: it.note,
             audioPath: dictAudioPath,
-            audioUrl,
-            audioFallbackUrl,
+            audioUrl: resolved?.url || '',
+            audioFallbackUrl: resolved?.fallbackUrl || '',
             createdAt: it.created_at,
             review: it.next_review_at
               ? { repetitions: it.repetitions, intervalDays: it.interval_days, nextReviewAt: it.next_review_at }
@@ -226,7 +217,7 @@ export function createLearningRouter(): Router {
              note = CASE WHEN excluded.note != '' THEN excluded.note ELSE notebook_items.note END`
         ).run(nbId, word, ipa, zh, bookId, pageNo, courseMediaId, courseLessonId, contextSentence, note);
         itemId = (
-          stmt(req.db, 'SELECT id FROM notebook_items WHERE notebook_id = ? AND lower(word) = lower(?)').get(nbId, word) as { id: number }
+          stmt(req.db, 'SELECT id FROM notebook_items WHERE notebook_id = ? AND word = ?').get(nbId, word) as { id: number }
         ).id;
         stmt(req.db, 'INSERT OR IGNORE INTO review_states (user_id, word) VALUES (?, ?)').run(uid, word);
       })();
@@ -279,25 +270,26 @@ export function createLearningRouter(): Router {
         }
       }
 
-      const mode = getCourseMediaMode(req.db);
-      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+      const { mode, localOk } = getCourseMediaCtx(req.db, req.courseMediaDir);
+      const cwMap = new Map<string, { phonetic: string; audio_local: string; audio_cdn: string }>();
+      if (req.coursesDb && rows.length > 0) {
+        const miss = Array.from(new Set(rows.map((r) => String(r.word || '').toLowerCase()).filter((w) => w && !catalog.dictByWord.get(w)?.audioPath)));
+        if (miss.length > 0) {
+          const ph = miss.map(() => '?').join(',');
+          for (const cw of req.coursesDb.prepare(`SELECT word, phonetic, audio_local, audio_cdn FROM course_words_dict WHERE word IN (${ph})`).all(...miss) as any[]) {
+            cwMap.set(cw.word, cw);
+          }
+        }
+      }
 
       res.json({
         due: rows.map((r) => {
           const wL = String(r.word || '').toLowerCase();
           const d = catalog.dictByWord.get(wL);
           const saved = savedMap.get(wL);
-          let audioUrl = '';
-          let courseIpa: string[] = [];
-          if (req.coursesDb && !d?.audioPath) {
-            const cw = req.coursesDb
-              .prepare('SELECT phonetic, audio_local, audio_cdn FROM course_words_dict WHERE word = ?')
-              .get(wL) as { phonetic: string; audio_local: string; audio_cdn: string } | undefined;
-            if (cw) {
-              audioUrl = resolveCourseMedia(cw.audio_local, cw.audio_cdn, mode, localOk).url;
-              if (cw.phonetic) courseIpa = [String(cw.phonetic).replace(/^\[|\]$/g, '')];
-            }
-          }
+          const cw = !d?.audioPath ? cwMap.get(wL) : undefined;
+          const audioUrl = cw ? resolveCourseMedia(cw.audio_local, cw.audio_cdn, mode, localOk).url : '';
+          const courseIpa = cw?.phonetic ? [String(cw.phonetic).replace(/^\[|\]$/g, '')] : [];
           return {
             word: r.word,
             ipa: d?.ipa?.length ? d.ipa : courseIpa,

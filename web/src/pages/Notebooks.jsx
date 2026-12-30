@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { cleanKidMeaning } from '../lib/kidText';
 import { VolumeIcon } from '../components/Icons';
+import '../styles/kids/shelf.css';
+import '../styles/kids/subpages.css';
 
 export default function Notebooks() {
+  const { defaultNotebookId } = useAuth();
   const [notebooks, setNotebooks] = useState([]);
-  const [activeId, setActiveId] = useState(null);
+  const [activeId, setActiveId] = useState(() => defaultNotebookId || null);
   const [items, setItems] = useState([]);
   const [newName, setNewName] = useState('');
   const [loading, setLoading] = useState(true);

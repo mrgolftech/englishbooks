@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { optimizeCdnImg } from '../lib/cdnImg';
 
-export default function CourseImg({
+const CourseImg = memo(function CourseImg({
   src,
   fallbackSrc = '',
   alt = '',
   className = '',
-  loading = 'eager',
+  loading = 'lazy',
+  fetchPriority,
   cdnWidth = 480,
 }) {
   const rawPrimary = src || fallbackSrc || '';
@@ -29,6 +30,7 @@ export default function CourseImg({
       alt={alt}
       className={className}
       loading={loading}
+      fetchPriority={fetchPriority}
       decoding="async"
       referrerPolicy="no-referrer"
       onError={() => {
@@ -42,4 +44,6 @@ export default function CourseImg({
       }}
     />
   );
-}
+});
+
+export default CourseImg;

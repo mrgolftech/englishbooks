@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { Router } from 'express';
 import type Database from 'better-sqlite3';
+import { stmt } from '../db/stmtCache';
 import { AppError, asyncHandler } from '../utils/errors';
 import { getClientIp } from '../utils/ip';
 import { parsePositiveIntId } from '../utils/sql';
@@ -36,15 +37,14 @@ export function attachAdminInviteRoutes(
   router.get(
     '/invites',
     asyncHandler((req, res) => {
-      const rows = req.db
-        .prepare(
-          `SELECT ic.*, u.username AS created_by_username,
-                  (SELECT GROUP_CONCAT(ru.username, ', ') FROM users ru WHERE ru.invite_code_id = ic.id) AS used_by_users
-           FROM invite_codes ic
-           LEFT JOIN users u ON u.id = ic.created_by
-           ORDER BY ic.id DESC LIMIT 100`
-        )
-        .all() as any[];
+      const rows = stmt(
+        req.db,
+        `SELECT ic.*, u.username AS created_by_username,
+                (SELECT GROUP_CONCAT(ru.username, ', ') FROM users ru WHERE ru.invite_code_id = ic.id) AS used_by_users
+         FROM invite_codes ic
+         LEFT JOIN users u ON u.id = ic.created_by
+         ORDER BY ic.id DESC LIMIT 100`
+      ).all() as any[];
 
       res.json({
         invites: rows.map((r) => ({
@@ -87,7 +87,7 @@ export function attachAdminInviteRoutes(
       if (custom && !/^[A-Z0-9_-]{4,32}$/.test(custom)) {
         throw new AppError(400, 'INVALID_INPUT', '自定义邀请码需为 4-32 位字母、数字、下划线或连字符');
       }
-      if (req.db.prepare('SELECT 1 FROM invite_codes WHERE code = ?').get(code)) {
+      if (stmt(req.db, 'SELECT 1 FROM invite_codes WHERE code = ?').get(code)) {
         if (custom) throw new AppError(409, 'INVITE_CODE_EXISTS', '该邀请码已存在');
         code = generateInviteCode();
       }
@@ -95,9 +95,10 @@ export function attachAdminInviteRoutes(
       const ip = getClientIp(req);
       let inviteId = 0;
       req.db.transaction(() => {
-        const info = req.db
-          .prepare('INSERT INTO invite_codes (code, note, max_uses, expires_at, created_by) VALUES (?, ?, ?, ?, ?)')
-          .run(code, note, rawMax, expiresAt, req.authUser!.id);
+        const info = stmt(
+          req.db,
+          'INSERT INTO invite_codes (code, note, max_uses, expires_at, created_by) VALUES (?, ?, ?, ?, ?)'
+        ).run(code, note, rawMax, expiresAt, req.authUser!.id);
         inviteId = Number(info.lastInsertRowid);
         writeAudit(req.db, req.authUser!.id, 'create_invite', null, { code, maxUses: rawMax, expiresAt, note }, ip);
       })();
@@ -112,13 +113,13 @@ export function attachAdminInviteRoutes(
     '/invites/:id',
     asyncHandler((req, res) => {
       const id = parsePositiveIntId(req.params.id, '邀请码 ID');
-      const row = req.db.prepare('SELECT id, code, revoked_at FROM invite_codes WHERE id = ?').get(id) as any;
+      const row = stmt(req.db, 'SELECT id, code, revoked_at FROM invite_codes WHERE id = ?').get(id) as any;
       if (!row) throw new AppError(404, 'INVITE_NOT_FOUND', '邀请码不存在');
       if (row.revoked_at) throw new AppError(400, 'ALREADY_REVOKED', '该邀请码已作废');
 
       const ip = getClientIp(req);
       req.db.transaction(() => {
-        req.db.prepare("UPDATE invite_codes SET revoked_at = datetime('now') WHERE id = ?").run(id);
+        stmt(req.db, "UPDATE invite_codes SET revoked_at = datetime('now') WHERE id = ?").run(id);
         writeAudit(req.db, req.authUser!.id, 'revoke_invite', null, { code: row.code }, ip);
       })();
       res.json({ ok: true });

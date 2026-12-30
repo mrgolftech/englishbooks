@@ -190,6 +190,8 @@
   border-radius: 13px;
   background: #faf6ee;
   border: 1px solid #efe3d2;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
 }
 
 .kids-record-thumb {
@@ -255,34 +257,6 @@
   padding: 18px 8px;
 }
 
-.kids-seg-tabs {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 11px;
-  background: #fdf3e7;
-  border: 1px solid #f0dec6;
-}
-
-.kids-seg-tab {
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1.5px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: #7c644b;
-  font-size: 13px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.kids-seg-tab.active {
-  background: #fff1e4;
-  border-color: rgba(229, 106, 44, 0.42);
-  color: var(--kids-blue-deep);
-}
-
 .kids-series-prog-row { display: flex; flex-direction: column; gap: 5px; padding: 6px 8px; border-radius: 12px; background: #fffcf7; border: 1px solid #f0e4d4; }
 .kids-series-prog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 .kids-series-track { height: 8px; border-radius: 99px; background: #f2e6d5; overflow: hidden; }
@@ -314,43 +288,6 @@
 .kids-rev-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; overflow: hidden; }
 
 /* Settings: Kid Profile + Parental Gate */
-.kids-settings-fit {
-  height: 100%;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 222px minmax(0, 1fr);
-  gap: 14px;
-  overflow: hidden;
-}
-
-.kids-settings-nav {
-  min-height: 0;
-  background: var(--kids-surface);
-  border: 1.5px solid #efe4d5;
-  border-radius: 20px;
-  padding: 12px;
-  box-shadow: 0 4px 0 #eadbc6, 0 10px 22px rgba(120, 82, 44, 0.06);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  overflow: hidden;
-}
-
-.kids-settings-user {
-  padding: 10px;
-  border-radius: 14px;
-  background: linear-gradient(155deg, #fff8ef 0%, #ffeedb 100%);
-  border: 1.5px solid #f5d8b8;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.kids-settings-avatar { width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0; }
-.kids-settings-user-meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.kids-settings-user-meta strong { font-size: 14.5px; font-weight: 900; color: var(--kids-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kids-settings-user-meta span { font-size: 11.5px; font-weight: 800; color: var(--kids-blue-deep); }
-
 .kids-settings-tabs { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
 .kids-settings-tab {
   width: 100%;
@@ -367,11 +304,8 @@
   justify-content: space-between;
   text-align: left;
 }
-
 .kids-settings-tab.active { background: #fff1e4; border-color: rgba(229, 106, 44, 0.42); color: var(--kids-blue-deep); box-shadow: 0 2px 0 #ebd1b4; }
-.kids-settings-tab-lbl { display: inline-flex; align-items: center; gap: 8px; }
 .kids-lock-dot { font-size: 12px; opacity: 0.72; }
-.kids-settings-foot { flex-shrink: 0; }
 
 .kids-settings-logout {
   width: 100%;
@@ -386,20 +320,6 @@
 }
 .kids-settings-logout.sm { width: auto; min-height: 36px; padding: 0 14px; }
 
-.kids-settings-pane {
-  min-height: 0;
-  background: var(--kids-surface);
-  border: 1.5px solid #efe4d5;
-  border-radius: 20px;
-  padding: 14px 18px;
-  box-shadow: 0 4px 0 #eadbc6, 0 10px 22px rgba(120, 82, 44, 0.06);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow-y: auto;
-}
-
-.kids-profile-form { display: flex; flex-direction: column; gap: 14px; flex: 1; justify-content: flex-start; }
 .kids-set-section { display: flex; flex-direction: column; gap: 12px; }
 .kids-set-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .kids-set-head h2 { margin: 0; font-size: 15.5px; font-weight: 900; color: var(--kids-ink); }
@@ -460,33 +380,6 @@
 
 .kids-set-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .kids-set-actions.split { margin-top: auto; justify-content: space-between; padding-top: 8px; border-top: 1px solid #f2e7d7; }
-.kids-set-save-hint { font-size: 12px; font-weight: 700; color: var(--kids-muted); }
-
-.kids-profile-preview {
-  display: none;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: linear-gradient(155deg, #fffaf2 0%, #fff1e0 100%);
-  border: 1.5px solid #f4d7b7;
-}
-.kids-profile-preview-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.kids-profile-preview-info strong { font-size: 16px; font-weight: 900; color: var(--kids-ink); }
-.kids-profile-preview-info span { font-size: 13px; font-weight: 700; color: #7c644b; }
-
-.kids-settings-summary {
-  display: none;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: #fffcf7;
-  border: 1.5px solid #f0e4d4;
-}
-.kids-settings-sum-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
-.kids-settings-sum-row span { color: var(--kids-muted); font-weight: 700; }
-.kids-settings-sum-row strong { color: var(--kids-ink); font-weight: 900; }
 .kids-save-btn {
   min-height: 42px;
   padding: 0 22px;
@@ -526,60 +419,26 @@
 @media (min-width: 960px) and (min-height: 580px) {
   .kids-sub-header { height: 68px; padding: 10px 30px 6px; }
   .kids-sub-title { font-size: 23px; }
-  .kids-sub-body { padding: 10px 30px 24px; }
   .kids-subpage-fit { gap: 18px; }
   .kids-stats-kpis { gap: 16px; }
-  .kids-stats-kpi { padding: 16px 20px 18px; gap: 6px; border-radius: 22px; }
   .kids-stats-kpi-ico { width: 30px; height: 30px; }
   .kids-stats-kpi-lbl { font-size: 14px; }
   .kids-stats-kpi-val { font-size: 32px; }
   .kids-stats-kpi-unit { font-size: 14px; }
   .kids-stats-kpi-sub { font-size: 13px; }
-  .kids-stats-split { gap: 18px; }
-  .kids-stats-left-col { gap: 16px; }
   .kids-pane-card { padding: 18px 22px; gap: 12px; border-radius: 24px; }
   .kids-pane-title { font-size: 17px; }
-  .kids-trend-bars { height: 152px; gap: 14px; }
-  .kids-trend-track { max-width: 34px; border-radius: 10px; }
   .kids-trend-lbl { font-size: 13px; }
-  .kids-record-row { padding: 11px 14px; gap: 14px; }
-  .kids-record-thumb { width: 68px; height: 50px; }
   .kids-record-title { font-size: 15.5px; }
   .kids-record-meta { font-size: 13px; }
-  .kids-row-cta { min-height: 42px; padding: 0 16px; font-size: 14px; }
-  .kids-seg-tab { min-height: 40px; padding: 0 16px; font-size: 14px; }
-  .kids-settings-fit { grid-template-columns: 272px minmax(0, 1fr); gap: 20px; }
-  .kids-settings-nav { padding: 18px; gap: 14px; border-radius: 24px; }
-  .kids-settings-user { padding: 14px; gap: 12px; }
-  .kids-settings-user-meta strong { font-size: 17px; }
-  .kids-settings-user-meta span { font-size: 13px; }
   .kids-settings-tab { min-height: 50px; padding: 0 15px; font-size: 15.5px; }
   .kids-settings-logout { min-height: 46px; font-size: 14.5px; }
-  .kids-settings-pane { padding: 26px 32px; gap: 18px; border-radius: 24px; }
-  .kids-profile-form { gap: 22px; }
   .kids-set-head h2 { font-size: 19px; }
-  .kids-avatar-grid { gap: 14px; }
-  .kids-avatar-opt { padding: 14px 10px; gap: 8px; font-size: 14px; border-radius: 16px; }
   .kids-set-field > span { font-size: 14.5px; }
   .kids-set-field > input { min-height: 50px; font-size: 16px; }
-  .kids-goal-opt { min-height: 50px; font-size: 15px; }
   .kids-save-btn { min-height: 50px; padding: 0 28px; font-size: 16px; }
-  .kids-parent-gate h2 { font-size: 23px; }
-  .kids-parent-gate-q { font-size: 36px; padding: 8px 28px; }
-  .kids-parent-gate-opts { grid-template-columns: repeat(4, minmax(90px, 120px)); gap: 16px; }
-  .kids-parent-gate-btn { min-height: 58px; font-size: 22px; }
 }
 
-.kids-parent-gate-ico {
-  width: 58px;
-  height: 58px;
-  border-radius: 18px;
-  background: linear-gradient(145deg, #fff5e8 0%, #fde6cc 100%);
-  border: 1.5px solid #f4d3b0;
-  box-shadow: 0 4px 0 #ebd1b4, 0 0 0 8px rgba(253, 230, 204, 0.35);
-  display: grid;
-  place-items: center;
-}
 .kids-parent-gate-swap {
   display: inline-flex;
   align-items: center;

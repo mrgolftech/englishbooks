@@ -106,12 +106,6 @@
   font-size: 12px;
 }
 
-.admin-mobile-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 .admin-user-card {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);

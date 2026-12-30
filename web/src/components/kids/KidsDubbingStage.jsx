@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { optimizeCdnImg } from '../../lib/cdnImg';
 import { ArrowLeftIcon, ArrowRightIcon, MicIcon, PauseIcon, PlayIcon, VolumeIcon } from '../Icons';
+import ClickableWords from './ClickableWords';
 import { KidsStageIcon } from './KidsStageIcons';
 import KidsStageTopBar from './KidsStageTopBar';
+import '../../styles/kids/stages.css';
 
 export default function KidsDubbingStage({
   book,
@@ -176,7 +179,8 @@ export default function KidsDubbingStage({
           <video
             ref={videoRef}
             src={videoSrc}
-            poster={lesson.snapshot?.url || lesson.snapshot?.fallbackUrl || undefined}
+            poster={optimizeCdnImg(lesson.snapshot?.url || lesson.snapshot?.fallbackUrl || '', 960, 82) || undefined}
+            preload="metadata"
             playsInline
             muted={trackMode === 'bg' && hasBgAudio}
             referrerPolicy="no-referrer"
@@ -197,15 +201,7 @@ export default function KidsDubbingStage({
                   第 {lineIdx + 1} 句 · 已录 {Object.keys(recordings).length}/{lines.length} 句
                 </div>
                 <div style={{ fontSize: 19, fontWeight: 800, fontFamily: 'var(--font-en)', lineHeight: 1.4 }}>
-                  {curLine.en.split(/([A-Za-z]+(?:['’][A-Za-z]+)?)/g).map((part, pIdx) =>
-                    /^[A-Za-z]+(?:['’][A-Za-z]+)?$/.test(part) ? (
-                      <button key={pIdx} type="button" className="cl-word-btn" onClick={() => onWordClick?.(part.replace(/^['’]+|['’]+$/g, ''), curLine.en)}>
-                        {part}
-                      </button>
-                    ) : (
-                      <span key={pIdx}>{part}</span>
-                    )
-                  )}
+                  <ClickableWords text={curLine.en} onWordClick={onWordClick} />
                 </div>
                 {curLine.cn && <div style={{ fontSize: 13.5, color: 'var(--kids-muted)', marginTop: 6 }}>{curLine.cn}</div>}
                 {recError && <div style={{ fontSize: 12, color: 'var(--danger)', marginTop: 6 }}>{recError}</div>}

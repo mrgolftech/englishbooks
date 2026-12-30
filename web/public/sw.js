@@ -1,14 +1,8 @@
-const CACHE_NAME = 'littleread-shell-v3';
+const CACHE_NAME = 'littleread-shell-v4';
 const SHELL_ASSETS = [
   '/',
-  '/site.webmanifest',
   '/favicon.svg',
   '/logo-mark.svg',
-  '/icon-192.png',
-  '/icon-512.png',
-  '/icon-maskable-192.png',
-  '/icon-maskable-512.png',
-  '/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (event) => {

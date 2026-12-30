@@ -17,11 +17,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
-import android.webkit.JsPromptResult
-import android.webkit.JsResult
 import android.webkit.PermissionRequest
-import android.webkit.ServiceWorkerClient
-import android.webkit.ServiceWorkerController
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -29,12 +25,10 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
@@ -51,7 +45,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var bridge: NativeBridge
     private lateinit var webAssetCache: WebAssetCache
-    private lateinit var localMediaServer: LocalMediaServer
     private var splashOverlay: SplashOverlayView? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -214,32 +207,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         webAssetCache = WebAssetCache(this, BuildConfig.APP_URL)
-        runCatching {
-            ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() {
-                override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? =
-                    webAssetCache.intercept(request)
-            })
-        }
         webAssetCache.ensurePrewarmed()
-
-        val offlineDir = java.io.File(filesDir, "offline_media").apply { mkdirs() }
-        localMediaServer = LocalMediaServer { kind, key ->
-            val f = java.io.File(java.io.File(offlineDir, kind), key)
-            if (f.exists() && f.isFile) {
-                val mime = when {
-                    key.endsWith(".mp4") -> "video/mp4"
-                    key.endsWith(".mp3") -> "audio/mpeg"
-                    key.endsWith(".webp") -> "image/webp"
-                    else -> "application/octet-stream"
-                }
-                LocalMediaServer.ResolvedMedia(f, mime)
-            } else null
-        }
 
         bridge = NativeBridge(
             context = this,
             webAssetCache = webAssetCache,
-            localMediaServer = localMediaServer,
             onThemeChanged = { mode, isDark ->
                 ThemePrefs.save(this, mode, isDark)
                 runOnUiThread {
@@ -304,7 +276,7 @@ class MainActivity : AppCompatActivity() {
             super.onPageCommitVisible(view, url)
             if (url != null && url.startsWith("http")) lastLoadedUrl = url
             pushCutoutVarsToWeb()
-            mainHandler.postDelayed({ dismissSplash(immediate = false) }, 320L)
+            mainHandler.postDelayed({ dismissSplash(immediate = false) }, 120L)
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
@@ -324,57 +296,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun createWebChromeClient() = object : WebChromeClient() {
         override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-
-        override fun onJsAlert(view: WebView?, url: String?, message: String?, result: JsResult): Boolean {
-            if (isFinishing || isDestroyed) { result.cancel(); return true }
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle(R.string.app_name)
-                .setMessage(message.orEmpty())
-                .setPositiveButton(android.R.string.ok) { _, _ -> result.confirm() }
-                .setOnCancelListener { result.cancel() }
-                .show()
-            return true
-        }
-
-        override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: JsResult): Boolean {
-            if (isFinishing || isDestroyed) { result.cancel(); return true }
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle(R.string.app_name)
-                .setMessage(message.orEmpty())
-                .setPositiveButton(android.R.string.ok) { _, _ -> result.confirm() }
-                .setNegativeButton(android.R.string.cancel) { _, _ -> result.cancel() }
-                .setOnCancelListener { result.cancel() }
-                .show()
-            return true
-        }
-
-        override fun onJsPrompt(
-            view: WebView?,
-            url: String?,
-            message: String?,
-            defaultValue: String?,
-            result: JsPromptResult,
-        ): Boolean {
-            if (isFinishing || isDestroyed) { result.cancel(); return true }
-            val input = EditText(this@MainActivity).apply {
-                setText(defaultValue.orEmpty())
-                setSelection(text?.length ?: 0)
-            }
-            val pad = (20 * resources.displayMetrics.density).toInt()
-            val wrap = FrameLayout(this@MainActivity).apply {
-                setPadding(pad, pad / 2, pad, 0)
-                addView(input)
-            }
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle(R.string.app_name)
-                .setMessage(message.orEmpty())
-                .setView(wrap)
-                .setPositiveButton(android.R.string.ok) { _, _ -> result.confirm(input.text?.toString().orEmpty()) }
-                .setNegativeButton(android.R.string.cancel) { _, _ -> result.cancel() }
-                .setOnCancelListener { result.cancel() }
-                .show()
-            return true
-        }
 
         override fun onPermissionRequest(request: PermissionRequest) {
             runOnUiThread {
@@ -459,7 +380,6 @@ class MainActivity : AppCompatActivity() {
         mainHandler.removeCallbacksAndMessages(null)
         exitFullScreen()
         if (::webAssetCache.isInitialized) webAssetCache.shutdown()
-        if (::localMediaServer.isInitialized) localMediaServer.stop()
         if (::bridge.isInitialized) bridge.shutdown()
         if (::webView.isInitialized) {
             webContainer.removeView(webView)

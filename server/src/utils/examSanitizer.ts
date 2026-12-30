@@ -29,6 +29,20 @@ export function resolveExamAsset(
   return resolveCourseMedia(rel, cdn, mode, localOk);
 }
 
+function resolveAudioTagSrc(
+  attrs: string,
+  inner: string,
+  mediaMap: Record<string, string>,
+  mode: CourseMediaMode,
+  localOk: boolean
+): { url: string; fallbackUrl: string } | null {
+  const srcM = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
+    || inner.match(/<source[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+  const rawSrc = (srcM?.[1] || srcM?.[2] || srcM?.[3] || '').trim();
+  const resolved = resolveExamAsset(rawSrc, mediaMap, mode, localOk);
+  return resolved.url && isSafeMediaUrl(resolved.url) ? resolved : null;
+}
+
 function extractFirstAudio(
   rawHtml: string | null | undefined,
   mediaMap: Record<string, string>,
@@ -37,14 +51,7 @@ function extractFirstAudio(
 ): { url: string; fallbackUrl: string } | null {
   if (!rawHtml) return null;
   const m = String(rawHtml).match(/<audio\b([^>]*)>([\s\S]*?)<\/audio>|<audio\b([^>]*)\/?>/i);
-  if (!m) return null;
-  const attrs = m[1] || m[3] || '';
-  const inner = m[2] || '';
-  const srcM = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
-    || inner.match(/<source[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-  const rawSrc = (srcM?.[1] || srcM?.[2] || srcM?.[3] || '').trim();
-  const resolved = resolveExamAsset(rawSrc, mediaMap, mode, localOk);
-  return resolved.url && isSafeMediaUrl(resolved.url) ? resolved : null;
+  return m ? resolveAudioTagSrc(m[1] || m[3] || '', m[2] || '', mediaMap, mode, localOk) : null;
 }
 
 export function sanitizeExamHtml(
@@ -62,12 +69,8 @@ export function sanitizeExamHtml(
   const chips: string[] = [];
   html = html.replace(/<audio\b([^>]*)>([\s\S]*?)<\/audio>|<audio\b([^>]*)\/?>/gi, (_, a1 = '', inner = '', a2 = '') => {
     if (!opts.keepAudioChip) return '';
-    const attrs = a1 || a2;
-    const srcM = attrs.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
-      || inner.match(/<source[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-    const rawSrc = (srcM?.[1] || srcM?.[2] || srcM?.[3] || '').trim();
-    const resolved = resolveExamAsset(rawSrc, mediaMap, mode, localOk);
-    if (!resolved.url || !isSafeMediaUrl(resolved.url)) return '';
+    const resolved = resolveAudioTagSrc(a1 || a2, inner, mediaMap, mode, localOk);
+    if (!resolved) return '';
     const fbAttr = resolved.fallbackUrl && isSafeMediaUrl(resolved.fallbackUrl)
       ? ` data-audio-fallback="${escapeAttr(resolved.fallbackUrl)}"`
       : '';

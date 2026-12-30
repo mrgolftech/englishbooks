@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiFetch } from '../api/client';
+import { apiFetch, mediaUrl } from '../api/client';
 import CourseImg from '../components/CourseImg';
 import { getSavedDailyGoal } from '../components/kids/KidsAvatars';
 import { KidsStageIcon } from '../components/kids/KidsStageIcons';
+import { useWindowRefresh } from '../hooks/useWindowRefresh';
+import '../styles/kids/subpages.css';
 
 function scoreStars(score) {
   if (score === null || score === undefined) return '';
@@ -22,37 +24,32 @@ export default function Stats() {
   const [loading, setLoading] = useState(true);
   const [rightTab, setRightTab] = useState('recent');
 
+  const loadAll = useCallback((force = false) => {
+    const opt = force ? { forceRefresh: true } : undefined;
+    return Promise.all([
+      apiFetch('/api/user/stats', opt),
+      apiFetch('/api/series', opt),
+      apiFetch('/api/user/recent?limit=8', opt),
+    ])
+      .then(([st, sr, rc]) => {
+        setStats(st.stats);
+        setCourseStats(st.courseStats || null);
+        setDailyTrend(st.dailyTrend || []);
+        setSeries(sr.series || []);
+        setRecent(rc.items || []);
+      })
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     let active = true;
-    const loadAll = () =>
-      Promise.all([
-        apiFetch('/api/user/stats'),
-        apiFetch('/api/series'),
-        apiFetch('/api/user/recent?limit=8'),
-      ])
-        .then(([st, sr, rc]) => {
-          if (!active) return;
-          setStats(st.stats);
-          setCourseStats(st.courseStats || null);
-          setDailyTrend(st.dailyTrend || []);
-          setSeries(sr.series || []);
-          setRecent(rc.items || []);
-        })
-        .catch(() => {});
-    loadAll().finally(() => {
+    loadAll(false).finally(() => {
       if (active) setLoading(false);
     });
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') loadAll();
-    };
-    window.addEventListener('focus', loadAll);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      active = false;
-      window.removeEventListener('focus', loadAll);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, []);
+    return () => { active = false; };
+  }, [loadAll]);
+
+  useWindowRefresh(() => loadAll(true), 15_000);
 
   if (loading) {
     return (
@@ -236,7 +233,7 @@ export default function Stats() {
                   {recent.slice(0, 3).map((r) => (
                     <div key={`b-${r.bookId}`} className="kids-record-row">
                       <Link to={`/read/${r.bookId}`} className="kids-record-thumb is-book-cover">
-                        {r.coverPath ? <img src={`/media/${r.coverPath}`} alt={r.title} /> : <KidsStageIcon kind="kpi-video" size={24} />}
+                        {r.coverPath ? <img src={mediaUrl(r.coverPath)} alt={r.title} loading="lazy" decoding="async" /> : <KidsStageIcon kind="kpi-video" size={24} />}
                       </Link>
                       <div className="kids-record-info">
                         <Link to={`/read/${r.bookId}`} className="kids-record-title">动画精讲 · {r.title}</Link>

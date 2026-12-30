@@ -3,6 +3,8 @@ import { apiFetch } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import CourseImg from '../CourseImg';
 import { ArrowLeftIcon, HeartIcon, VolumeIcon } from '../Icons';
+import '../../styles/kids/stages.css';
+import '../../styles/kids/exam.css';
 
 function parseKidMeaning(raw) {
   let s = String(raw || '').trim();

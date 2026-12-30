@@ -75,41 +75,133 @@ export class ApiError extends Error {
   }
 }
 
+const GET_CACHE = new Map();
+const IN_FLIGHT = new Map();
+const MAX_CACHE_ENTRIES = 120;
+
+function resolveCacheTtl(path) {
+  if (path.startsWith('/api/auth/') || path.startsWith('/api/admin/')) return 0;
+  if (path.startsWith('/api/dict/')) return 600_000;
+  if (path.startsWith('/api/courses/overview') || path.startsWith('/api/user/stats') || path.startsWith('/api/user/recent')) return 15_000;
+  if (path.startsWith('/api/user/')) return 30_000;
+  if (path.startsWith('/api/courses/') || path.startsWith('/api/books') || path.startsWith('/api/series')) return 120_000;
+  return 0;
+}
+
+export function clearApiCache(prefix = '') {
+  if (!prefix) {
+    GET_CACHE.clear();
+    return;
+  }
+  for (const k of GET_CACHE.keys()) {
+    if (k.startsWith(prefix)) GET_CACHE.delete(k);
+  }
+}
+
+function invalidateForMutation(path) {
+  if (path.startsWith('/api/user/course-progress') || path.startsWith('/api/user/course-exam')) {
+    clearApiCache('/api/courses/overview');
+    clearApiCache('/api/courses/collections');
+    clearApiCache('/api/courses/books/');
+    clearApiCache('/api/courses/lessons/');
+    clearApiCache('/api/user/stats');
+    return;
+  }
+  if (path.startsWith('/api/user/progress')) {
+    clearApiCache('/api/courses/overview');
+    clearApiCache('/api/series');
+    clearApiCache('/api/books');
+    clearApiCache('/api/user/stats');
+    clearApiCache('/api/user/recent');
+    return;
+  }
+  if (path.startsWith('/api/user/favorites') || path.startsWith('/api/user/course-favorites')) {
+    clearApiCache('/api/user/favorites');
+    clearApiCache('/api/books');
+    clearApiCache('/api/courses/collections');
+    clearApiCache('/api/courses/books/');
+    return;
+  }
+  if (path.startsWith('/api/user/notebooks') || path.startsWith('/api/user/review')) {
+    clearApiCache('/api/user/notebooks');
+    clearApiCache('/api/user/review');
+    clearApiCache('/api/user/stats');
+    clearApiCache('/api/dict/');
+    return;
+  }
+  clearApiCache();
+}
+
 export async function apiFetch(path, options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
   const token = options.token ?? getStoredToken();
+  const ttl = method === 'GET' && !options.noCache ? (options.cacheTtl ?? resolveCacheTtl(path)) : 0;
+  const cacheKey = `${path}::${token ? token.slice(-12) : ''}`;
+
+  if (ttl > 0 && !options.forceRefresh) {
+    const hit = GET_CACHE.get(cacheKey);
+    if (hit && hit.expiresAt > Date.now()) return hit.data;
+    const inflight = IN_FLIGHT.get(cacheKey);
+    if (inflight) return inflight;
+  }
+
   const headers = { ...options.headers };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (options.body !== undefined && !(options.body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
   }
 
-  const res = await fetch(path, {
-    method: options.method || 'GET',
-    headers,
-    body:
-      options.body !== undefined && !(options.body instanceof FormData)
-        ? JSON.stringify(options.body)
-        : options.body,
-  });
+  const run = (async () => {
+    const res = await fetch(path, {
+      method,
+      headers,
+      body:
+        options.body !== undefined && !(options.body instanceof FormData)
+          ? JSON.stringify(options.body)
+          : options.body,
+    });
 
-  const text = await res.text();
-  let data = null;
-  if (text) {
-    try {
-      data = JSON.parse(text);
-    } catch {
-      data = null;
+    const text = await res.text();
+    let data = null;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = null;
+      }
     }
-  }
 
-  if (!res.ok) {
-    const code = data?.error?.code || 'HTTP_ERROR';
-    const message = data?.error?.message || `请求失败 (${res.status})`;
-    if (res.status === 401 && !options.skipAuthRedirect && unauthorizedHandler) {
-      unauthorizedHandler();
+    if (!res.ok) {
+      const code = data?.error?.code || 'HTTP_ERROR';
+      const message = data?.error?.message || `请求失败 (${res.status})`;
+      if (res.status === 401 && !options.skipAuthRedirect && unauthorizedHandler) {
+        unauthorizedHandler();
+      }
+      throw new ApiError(res.status, code, message);
     }
-    throw new ApiError(res.status, code, message);
-  }
 
-  return data;
+    if (ttl > 0) {
+      GET_CACHE.delete(cacheKey);
+      GET_CACHE.set(cacheKey, { data, expiresAt: Date.now() + ttl });
+      if (GET_CACHE.size > MAX_CACHE_ENTRIES) {
+        const oldest = GET_CACHE.keys().next().value;
+        if (oldest !== undefined) GET_CACHE.delete(oldest);
+      }
+    } else if (method !== 'GET') {
+      invalidateForMutation(path);
+    }
+
+    return data;
+  })();
+
+  if (ttl > 0) {
+    IN_FLIGHT.set(cacheKey, run);
+    run.finally(() => IN_FLIGHT.delete(cacheKey)).catch(() => {});
+  }
+  return run;
+}
+
+export function prefetchApi(path) {
+  if (!getStoredToken() || !path) return;
+  apiFetch(path).catch(() => {});
 }

@@ -4,6 +4,7 @@ import AdminCoursesPanel from '../components/admin/AdminCoursesPanel';
 import AdminInvitesPanel from '../components/admin/AdminInvitesPanel';
 import { CreateUserModal, EditUserModal, ResetPasswordModal, UserDevicesModal } from '../components/admin/AdminModals';
 import { useViewport } from '../hooks/useViewport';
+import '../styles/kids/subpages.css';
 import '../styles/admin.css';
 
 const ACTION_LABELS = {

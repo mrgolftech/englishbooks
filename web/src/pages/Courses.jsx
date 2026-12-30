@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiFetch } from '../api/client';
+import { useWindowRefresh } from '../hooks/useWindowRefresh';
 import KidsCategoryShelf from '../components/kids/KidsCategoryShelf';
 import KidsCoursesHome from '../components/kids/KidsCoursesHome';
 
@@ -53,26 +54,11 @@ export default function Courses() {
     };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    const refreshOverview = () => {
-      apiFetch('/api/courses/overview')
-        .then((ovRes) => {
-          if (active) setOverview(ovRes);
-        })
-        .catch(() => {});
-    };
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') refreshOverview();
-    };
-    window.addEventListener('focus', refreshOverview);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      active = false;
-      window.removeEventListener('focus', refreshOverview);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, []);
+  useWindowRefresh(() => {
+    apiFetch('/api/courses/overview', { forceRefresh: true })
+      .then((ovRes) => setOverview(ovRes))
+      .catch(() => {});
+  }, 15_000);
 
   if (loading && !overview) {
     return (

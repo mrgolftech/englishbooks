@@ -9,6 +9,7 @@ import CourseImg from '../CourseImg';
 import { ArrowLeftIcon, ArrowRightIcon, BookmarkIcon, HeartIcon, SparklesIcon, VolumeIcon } from '../Icons';
 import KidsStageTopBar from './KidsStageTopBar';
 import KidsVocabQuiz from './KidsVocabQuiz';
+import '../../styles/kids/stages.css';
 
 export default function KidsLessonWordsStage({
   book,

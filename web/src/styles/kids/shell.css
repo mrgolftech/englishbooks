@@ -156,19 +156,6 @@ html.is-native-app [contenteditable="true"] {
   padding: 0;
 }
 
-.kids-sp-bar {
-  flex: 0 0 auto;
-  height: 46px;
-  padding: 0 max(14px, var(--kids-safe-r)) 0 max(14px, var(--kids-safe-l));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  border-bottom: 1px solid var(--kids-border);
-  background: var(--kids-surface-soft);
-  backdrop-filter: blur(8px);
-}
-
 .kids-sp-bar-left,
 .kids-sp-bar-right {
   display: flex;
@@ -176,41 +163,6 @@ html.is-native-app [contenteditable="true"] {
   gap: 8px;
   min-width: 0;
 }
-
-.kids-sp-title {
-  font-size: 15px;
-  font-weight: 800;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.kids-sp-modes {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  background: var(--kids-blue-soft);
-  padding: 3px;
-  border-radius: 10px;
-}
-
-.kids-sp-mode-btn {
-  min-height: 30px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--kids-muted);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.kids-sp-mode-btn.active {
-  background: var(--kids-blue);
-  color: #fff;
-}
-
 
 /* ===== 10. Loading Screen + Compact Settings & Admin (Landscape App UI) ===== */
 .kids-loading-screen {
@@ -337,4 +289,32 @@ html.is-native-app [contenteditable="true"] {
 .kids-portrait-continue:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 #f0d7c3;
+}
+
+.kids-seg-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 11px;
+  background: #fdf3e7;
+  border: 1px solid #f0dec6;
+}
+
+.kids-seg-tab {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #7c644b;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.kids-seg-tab.active {
+  background: #fff1e4;
+  border-color: rgba(229, 106, 44, 0.42);
+  color: var(--kids-blue-deep);
 }

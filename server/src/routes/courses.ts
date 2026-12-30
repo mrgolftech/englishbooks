@@ -1,14 +1,13 @@
+import zlib from 'zlib';
 import { Router } from 'express';
 import type Database from 'better-sqlite3';
+import { getCourseCatalog, lruSet } from '../db/courseCatalogCache';
 import { stmt } from '../db/stmtCache';
 import { requireAuth } from '../middleware/auth';
-import {
-  getCourseMediaMode,
-  isLocalCourseMediaReady,
-  resolveCourseMedia,
-} from '../utils/courseMedia';
+import { getCourseMediaCtx, resolveCourseMedia } from '../utils/courseMedia';
 import { normalizeExamPayload } from '../utils/examSanitizer';
 import { AppError, asyncHandler } from '../utils/errors';
+import { cstDayStartUtc } from '../utils/sql';
 
 function requireCoursesDb(reqDb: Database.Database | null): Database.Database {
   if (!reqDb) {
@@ -35,13 +34,9 @@ export function createCoursesRouter(): Router {
     '/overview',
     asyncHandler((req, res) => {
       const cdb = requireCoursesDb(req.coursesDb);
+      const ccat = getCourseCatalog(cdb);
       const userId = req.authUser!.id;
-      const mode = getCourseMediaMode(req.db);
-      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
-
-      const sections = cdb
-        .prepare('SELECT * FROM course_sections ORDER BY sort_order')
-        .all() as Array<Record<string, any>>;
+      const { mode, localOk } = getCourseMediaCtx(req.db, req.courseMediaDir);
 
       const progRows = stmt(
         req.db,
@@ -49,29 +44,37 @@ export function createCoursesRouter(): Router {
          FROM course_progress WHERE user_id = ? ORDER BY last_studied_at DESC LIMIT 3`
       ).all(userId) as Array<Record<string, any>>;
 
+      const recentMetaMap = new Map<string, Record<string, any>>();
+      if (progRows.length > 0) {
+        const ids = progRows.map((p) => p.lesson_id);
+        const ph = ids.map(() => '?').join(',');
+        for (const m of cdb
+          .prepare(
+            `SELECT l.lesson_id, l.title AS lesson_title, l.seq, l.media_id, l.snapshot_local, l.snapshot_cdn
+             FROM course_lessons l WHERE l.lesson_id IN (${ph})`
+          )
+          .all(...ids) as Array<Record<string, any>>) {
+          recentMetaMap.set(m.lesson_id, m);
+        }
+      }
+
       const recent: Array<Record<string, any>> = [];
       for (const p of progRows) {
-        const meta = cdb
-          .prepare(
-            `SELECT l.lesson_id, l.title AS lesson_title, l.seq, l.media_id, l.snapshot_local, l.snapshot_cdn,
-                    b.title AS book_title, b.cover_local, b.cover_cdn, b.section_slug, b.collection_slug
-             FROM course_lessons l JOIN course_books b ON b.media_id = l.media_id
-             WHERE l.lesson_id = ?`
-          )
-          .get(p.lesson_id) as Record<string, any> | undefined;
-        if (!meta) continue;
+        const meta = recentMetaMap.get(p.lesson_id);
+        const bMeta = meta ? ccat.bookById.get(meta.media_id) : undefined;
+        if (!meta || !bMeta) continue;
         const cover = resolveCourseMedia(
-          meta.snapshot_local || meta.cover_local,
-          meta.snapshot_cdn || meta.cover_cdn,
+          meta.snapshot_local || bMeta.coverLocal,
+          meta.snapshot_cdn || bMeta.coverCdn,
           mode,
           localOk
         );
         recent.push({
           lessonId: meta.lesson_id,
           mediaId: meta.media_id,
-          collectionSlug: meta.collection_slug,
-          sectionSlug: meta.section_slug,
-          bookTitle: meta.book_title,
+          collectionSlug: bMeta.collectionSlug,
+          sectionSlug: bMeta.sectionSlug,
+          bookTitle: bMeta.title,
           lessonTitle: meta.lesson_title,
           seq: meta.seq,
           lastMode: p.last_mode,
@@ -83,36 +86,26 @@ export function createCoursesRouter(): Router {
         });
       }
 
-      const totals = cdb
-        .prepare(
-          `SELECT COUNT(*) AS books, COALESCE(SUM(lesson_count), 0) AS lessons FROM course_books`
-        )
-        .get() as { books: number; lessons: number };
-
+      const todayStartUtc = cstDayStartUtc(0);
       const todayRows = stmt(
         req.db,
         `SELECT media_id, COALESCE(SUM(total_duration_sec), 0) AS sec, COUNT(*) AS cnt
-         FROM course_progress
-         WHERE user_id = ? AND date(last_studied_at, '+8 hours') = date('now', '+8 hours')
-         GROUP BY media_id`
-      ).all(userId) as Array<{ media_id: string; sec: number; cnt: number }>;
+         FROM course_progress WHERE user_id = ? AND last_studied_at >= ? GROUP BY media_id`
+      ).all(userId, todayStartUtc) as Array<{ media_id: string; sec: number; cnt: number }>;
 
       const todayRead = stmt(
         req.db,
         `SELECT COALESCE(SUM(total_duration_sec), 0) AS sec, COUNT(*) AS cnt
-         FROM reading_progress
-         WHERE user_id = ? AND date(last_read_at, '+8 hours') = date('now', '+8 hours')`
-      ).get(userId) as { sec: number; cnt: number } | undefined;
+         FROM reading_progress WHERE user_id = ? AND last_read_at >= ?`
+      ).get(userId, todayStartUtc) as { sec: number; cnt: number } | undefined;
 
       const todayLoop = { listenSec: 0, watchSec: 0, readSec: 0, phonicsSec: 0, speakSec: 0, totalSec: 0, lessonsToday: 0 };
       for (const tr of todayRows) {
-        const bMeta = cdb.prepare('SELECT section_slug FROM course_books WHERE media_id = ?').get(tr.media_id) as
-          | { section_slug: string }
-          | undefined;
+        const bMeta = ccat.bookById.get(tr.media_id);
         const sec = Number(tr.sec) || 0;
         todayLoop.totalSec += sec;
         todayLoop.lessonsToday += Number(tr.cnt) || 0;
-        switch (bMeta?.section_slug) {
+        switch (bMeta?.sectionSlug) {
           case 'songs': todayLoop.listenSec += sec; break;
           case 'animations': todayLoop.watchSec += sec; break;
           case 'readers':
@@ -131,17 +124,9 @@ export function createCoursesRouter(): Router {
 
       res.json({
         mediaMode: mode,
-        totals,
+        totals: ccat.totals,
         todayLoop,
-        sections: sections.map((s) => ({
-          slug: s.slug,
-          title: s.title,
-          subtitle: s.subtitle,
-          loopTag: s.loop_tag,
-          collectionCount: s.collection_count,
-          bookCount: s.book_count,
-          lessonCount: s.lesson_count,
-        })),
+        sections: ccat.sections,
         recent,
       });
     })
@@ -150,25 +135,16 @@ export function createCoursesRouter(): Router {
   router.get(
     '/collections',
     asyncHandler((req, res) => {
-      const cdb = requireCoursesDb(req.coursesDb);
+      const ccat = getCourseCatalog(requireCoursesDb(req.coursesDb));
       const userId = req.authUser!.id;
-      const mode = getCourseMediaMode(req.db);
-      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+      const { mode, localOk } = getCourseMediaCtx(req.db, req.courseMediaDir);
 
       const section = String(req.query.section || 'all').trim();
       const age = String(req.query.age || 'all').trim();
       const role = String(req.query.role || 'all').trim();
       const q = String(req.query.q || '').trim().toLowerCase();
 
-      const rows = (
-        section && section !== 'all'
-          ? cdb.prepare('SELECT * FROM course_collections WHERE section_slug = ? ORDER BY sort_order').all(section)
-          : cdb.prepare(`
-              SELECT c.* FROM course_collections c
-              JOIN course_sections s ON s.slug = c.section_slug
-              ORDER BY s.sort_order, c.sort_order
-            `).all()
-      ) as Array<Record<string, any>>;
+      const rows = section && section !== 'all' ? ccat.collectionsBySection.get(section) || [] : ccat.collections;
 
       const progRows = stmt(
         req.db,
@@ -177,41 +153,43 @@ export function createCoursesRouter(): Router {
       ).all(userId) as Array<{ collection_slug: string; studied: number; done: number }>;
       const progMap = new Map(progRows.map((r) => [r.collection_slug, r]));
 
-      const favRows = stmt(
-        req.db,
-        "SELECT target_id FROM course_favorites WHERE user_id = ? AND target_type = 'collection'"
-      ).all(userId) as Array<{ target_id: string }>;
-      const favSet = new Set(favRows.map((r) => r.target_id));
+      const favSet = new Set(
+        (
+          stmt(
+            req.db,
+            "SELECT target_id FROM course_favorites WHERE user_id = ? AND target_type = 'collection'"
+          ).all(userId) as Array<{ target_id: string }>
+        ).map((r) => r.target_id)
+      );
 
       const items = rows
         .filter((r) => {
-          const ages = parseJsonArr<string>(r.age_tracks_json);
-          if (age !== 'all' && !ages.includes(age)) return false;
+          if (age !== 'all' && !r.ageTracks.includes(age)) return false;
           if (role !== 'all' && r.role !== role) return false;
-          if (q && !`${r.title} ${r.subtitle}`.toLowerCase().includes(q)) return false;
+          if (q && !r.searchText.includes(q)) return false;
           return true;
         })
         .map((r) => {
-          const cover = resolveCourseMedia(r.cover_local, r.cover_cdn, mode, localOk);
+          const cover = resolveCourseMedia(r.coverLocal, r.coverCdn, mode, localOk);
           const pr = progMap.get(r.slug);
           return {
             slug: r.slug,
-            sectionSlug: r.section_slug,
+            sectionSlug: r.sectionSlug,
             title: r.title,
             subtitle: r.subtitle,
             role: r.role,
-            ageTracks: parseJsonArr<string>(r.age_tracks_json),
-            skills: parseJsonArr<string>(r.skills_json),
-            stepLabel: r.step_label,
+            ageTracks: r.ageTracks,
+            skills: r.skills,
+            stepLabel: r.stepLabel,
             coverUrl: cover.url,
             coverFallbackUrl: cover.fallbackUrl,
-            bookCount: r.book_count,
-            lessonCount: r.lesson_count,
-            videoCount: r.video_count,
-            pointReadCount: r.point_read_count,
-            dubbingCount: r.dubbing_count,
-            examCount: r.exam_count,
-            singleMediaId: r.single_media_id || '',
+            bookCount: r.bookCount,
+            lessonCount: r.lessonCount,
+            videoCount: r.videoCount,
+            pointReadCount: r.pointReadCount,
+            dubbingCount: r.dubbingCount,
+            examCount: r.examCount,
+            singleMediaId: r.singleMediaId,
             studiedLessons: pr?.studied || 0,
             completedLessons: pr?.done || 0,
             isFavorite: favSet.has(r.slug),
@@ -225,23 +203,16 @@ export function createCoursesRouter(): Router {
   router.get(
     '/collections/:slug',
     asyncHandler((req, res) => {
-      const cdb = requireCoursesDb(req.coursesDb);
+      const ccat = getCourseCatalog(requireCoursesDb(req.coursesDb));
       const userId = req.authUser!.id;
       const slug = String(req.params.slug || '').trim();
-      const mode = getCourseMediaMode(req.db);
-      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+      const { mode, localOk } = getCourseMediaCtx(req.db, req.courseMediaDir);
 
-      const col = cdb.prepare('SELECT * FROM course_collections WHERE slug = ?').get(slug) as
-        | Record<string, any>
-        | undefined;
+      const col = ccat.collectionBySlug.get(slug);
       if (!col) throw new AppError(404, 'COLLECTION_NOT_FOUND', '课程合集不存在');
 
-      const section = cdb.prepare('SELECT slug, title FROM course_sections WHERE slug = ?').get(col.section_slug) as
-        | { slug: string; title: string }
-        | undefined;
-      const books = cdb
-        .prepare('SELECT * FROM course_books WHERE collection_slug = ? ORDER BY sort_order')
-        .all(slug) as Array<Record<string, any>>;
+      const section = ccat.sectionBySlug.get(col.sectionSlug);
+      const books = ccat.booksByCollection.get(slug) || [];
 
       const progRows = stmt(
         req.db,
@@ -259,44 +230,44 @@ export function createCoursesRouter(): Router {
         ).map((r) => r.target_id)
       );
 
-      const cover = resolveCourseMedia(col.cover_local, col.cover_cdn, mode, localOk);
+      const cover = resolveCourseMedia(col.coverLocal, col.coverCdn, mode, localOk);
       res.json({
         collection: {
           slug: col.slug,
-          sectionSlug: col.section_slug,
+          sectionSlug: col.sectionSlug,
           sectionTitle: section?.title || '',
           title: col.title,
           subtitle: col.subtitle,
           role: col.role,
-          ageTracks: parseJsonArr<string>(col.age_tracks_json),
-          stepLabel: col.step_label,
+          ageTracks: col.ageTracks,
+          stepLabel: col.stepLabel,
           coverUrl: cover.url,
           coverFallbackUrl: cover.fallbackUrl,
-          bookCount: col.book_count,
-          lessonCount: col.lesson_count,
+          bookCount: col.bookCount,
+          lessonCount: col.lessonCount,
         },
         books: books.map((b) => {
-          const c = resolveCourseMedia(b.cover_local, b.cover_cdn, mode, localOk);
-          const pr = progMap.get(b.media_id);
+          const c = resolveCourseMedia(b.coverLocal, b.coverCdn, mode, localOk);
+          const pr = progMap.get(b.mediaId);
           return {
-            mediaId: b.media_id,
+            mediaId: b.mediaId,
             title: b.title,
-            skills: parseJsonArr<string>(b.skills_json),
-            promoHighlight: b.promo_highlight,
-            dailyUsage: b.daily_usage,
+            skills: b.skills,
+            promoHighlight: b.promoHighlight,
+            dailyUsage: b.dailyUsage,
             coverUrl: c.url,
             coverFallbackUrl: c.fallbackUrl,
-            chapterCount: b.chapter_count,
-            lessonCount: b.lesson_count,
-            videoCount: b.video_count,
-            audioCount: b.audio_count,
-            pointReadCount: b.point_read_count,
-            dubbingCount: b.dubbing_count,
-            wordCount: b.word_count,
-            examCount: b.exam_count,
+            chapterCount: b.chapterCount,
+            lessonCount: b.lessonCount,
+            videoCount: b.videoCount,
+            audioCount: b.audioCount,
+            pointReadCount: b.pointReadCount,
+            dubbingCount: b.dubbingCount,
+            wordCount: b.wordCount,
+            examCount: b.examCount,
             studiedLessons: pr?.studied || 0,
             completedLessons: pr?.done || 0,
-            isFavorite: favSet.has(b.media_id),
+            isFavorite: favSet.has(b.mediaId),
           };
         }),
       });
@@ -307,33 +278,25 @@ export function createCoursesRouter(): Router {
     '/books/:mediaId',
     asyncHandler((req, res) => {
       const cdb = requireCoursesDb(req.coursesDb);
+      const ccat = getCourseCatalog(cdb);
       const userId = req.authUser!.id;
       const mediaId = String(req.params.mediaId || '').trim();
       const chapterId = String(req.query.chapter || 'all').trim();
       const status = String(req.query.status || 'all').trim();
       const q = String(req.query.q || '').trim().toLowerCase();
-      const mode = getCourseMediaMode(req.db);
-      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+      const { mode, localOk } = getCourseMediaCtx(req.db, req.courseMediaDir);
 
-      const book = cdb.prepare('SELECT * FROM course_books WHERE media_id = ?').get(mediaId) as
-        | Record<string, any>
-        | undefined;
+      const book = ccat.bookById.get(mediaId);
       if (!book) throw new AppError(404, 'COURSE_BOOK_NOT_FOUND', '课程教材不存在');
 
-      const collection = cdb
-        .prepare('SELECT slug, title, section_slug, single_media_id FROM course_collections WHERE slug = ?')
-        .get(book.collection_slug) as Record<string, any> | undefined;
-      const section = cdb
-        .prepare('SELECT slug, title FROM course_sections WHERE slug = ?')
-        .get(book.section_slug) as { slug: string; title: string } | undefined;
-      const chapters = cdb
-        .prepare('SELECT * FROM course_chapters WHERE media_id = ? ORDER BY seq')
-        .all(mediaId) as Array<Record<string, any>>;
+      const collection = ccat.collectionBySlug.get(book.collectionSlug);
+      const section = ccat.sectionBySlug.get(book.sectionSlug);
+      const chapters = stmt(cdb, 'SELECT * FROM course_chapters WHERE media_id = ? ORDER BY seq').all(mediaId) as Array<Record<string, any>>;
 
       const allLessons = (
         chapterId && chapterId !== 'all'
-          ? cdb.prepare('SELECT * FROM course_lessons WHERE media_id = ? AND chapter_id = ? ORDER BY seq').all(mediaId, chapterId)
-          : cdb.prepare('SELECT * FROM course_lessons WHERE media_id = ? ORDER BY seq').all(mediaId)
+          ? stmt(cdb, 'SELECT * FROM course_lessons WHERE media_id = ? AND chapter_id = ? ORDER BY seq').all(mediaId, chapterId)
+          : stmt(cdb, 'SELECT * FROM course_lessons WHERE media_id = ? ORDER BY seq').all(mediaId)
       ) as Array<Record<string, any>>;
 
       const progRows = stmt(
@@ -396,22 +359,22 @@ export function createCoursesRouter(): Router {
         req.db,
         "SELECT 1 FROM course_favorites WHERE user_id = ? AND target_type = 'book' AND target_id = ?"
       ).get(userId, mediaId);
-      const cover = resolveCourseMedia(book.cover_local, book.cover_cdn, mode, localOk);
+      const cover = resolveCourseMedia(book.coverLocal, book.coverCdn, mode, localOk);
       res.json({
         book: {
-          mediaId: book.media_id,
+          mediaId: book.mediaId,
           title: book.title,
-          sectionSlug: book.section_slug,
+          sectionSlug: book.sectionSlug,
           sectionTitle: section?.title || '',
-          collectionSlug: book.collection_slug,
+          collectionSlug: book.collectionSlug,
           collectionTitle: collection?.title || '',
-          collectionIsSingle: Boolean(collection?.single_media_id),
-          skills: parseJsonArr<string>(book.skills_json),
-          promoHighlight: book.promo_highlight,
-          dailyUsage: book.daily_usage,
+          collectionIsSingle: Boolean(collection?.singleMediaId),
+          skills: book.skills,
+          promoHighlight: book.promoHighlight,
+          dailyUsage: book.dailyUsage,
           coverUrl: cover.url,
           coverFallbackUrl: cover.fallbackUrl,
-          lessonCount: book.lesson_count,
+          lessonCount: book.lessonCount,
           studiedLessons: progRows.length,
           completedLessons: progRows.filter((r) => r.completed).length,
           isFavorite: Boolean(favRow),
@@ -433,28 +396,69 @@ export function createCoursesRouter(): Router {
     '/books/:mediaId/words',
     asyncHandler((req, res) => {
       const cdb = requireCoursesDb(req.coursesDb);
+      const ccat = getCourseCatalog(cdb);
       const mediaId = String(req.params.mediaId || '').trim();
-      const mode = getCourseMediaMode(req.db);
-      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+      const chapter = String(req.query.chapter || '').trim();
+      const { mode, localOk } = getCourseMediaCtx(req.db, req.courseMediaDir);
 
-      const book = cdb
-        .prepare('SELECT media_id, title, section_slug, collection_slug FROM course_books WHERE media_id = ?')
-        .get(mediaId) as Record<string, any> | undefined;
+      const book = ccat.bookById.get(mediaId);
       if (!book) throw new AppError(404, 'COURSE_BOOK_NOT_FOUND', '课程书籍不存在');
 
-      const chapters = cdb
-        .prepare('SELECT chapter_id, seq, title, lesson_count FROM course_chapters WHERE media_id = ? ORDER BY seq')
+      const cacheKey = `${mediaId}:${mode}:${localOk ? 1 : 0}:${chapter || 'all'}`;
+      const etag = `W/"cw-${ccat.versionTag}-${cacheKey}"`;
+      res.setHeader('ETag', etag);
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      if (req.headers['if-none-match'] === etag) {
+        res.status(304).end();
+        return;
+      }
+
+      const sendWordsEntry = (entry: { jsonBuf: Buffer; brBuf?: Buffer; gzBuf?: Buffer }) => {
+        const ae = String(req.headers['accept-encoding'] || '');
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Vary', 'Accept-Encoding');
+        if (/\bbr\b/i.test(ae)) {
+          if (!entry.brBuf) entry.brBuf = zlib.brotliCompressSync(entry.jsonBuf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } });
+          res.setHeader('Content-Encoding', 'br');
+          res.setHeader('Content-Length', entry.brBuf.length);
+          res.end(entry.brBuf);
+          return;
+        }
+        if (/\bgzip\b/i.test(ae)) {
+          if (!entry.gzBuf) entry.gzBuf = zlib.gzipSync(entry.jsonBuf, { level: 6 });
+          res.setHeader('Content-Encoding', 'gzip');
+          res.setHeader('Content-Length', entry.gzBuf.length);
+          res.end(entry.gzBuf);
+          return;
+        }
+        res.setHeader('Content-Length', entry.jsonBuf.length);
+        res.end(entry.jsonBuf);
+      };
+
+      const cached = ccat.wordsCache.get(cacheKey);
+      if (cached) {
+        sendWordsEntry(cached);
+        return;
+      }
+
+      const chapters = stmt(cdb, 'SELECT chapter_id, seq, title, lesson_count FROM course_chapters WHERE media_id = ? ORDER BY seq')
         .all(mediaId) as Array<Record<string, any>>;
 
-      const rows = cdb
-        .prepare(
-          `SELECT l.lesson_id, l.chapter_id, l.seq, l.title, l.snapshot_local, l.snapshot_cdn, p.words_json
-           FROM course_lessons l
-           JOIN course_lesson_payloads p ON p.lesson_id = l.lesson_id
-           WHERE l.media_id = ? AND l.word_count > 0
-           ORDER BY l.seq`
-        )
-        .all(mediaId) as Array<Record<string, any>>;
+      const rows = (
+        chapter && chapter !== 'all'
+          ? stmt(
+              cdb,
+              `SELECT l.lesson_id, l.chapter_id, l.seq, l.title, l.snapshot_local, l.snapshot_cdn, p.words_json
+               FROM course_lessons l JOIN course_lesson_payloads p ON p.lesson_id = l.lesson_id
+               WHERE l.media_id = ? AND l.chapter_id = ? AND l.word_count > 0 ORDER BY l.seq`
+            ).all(mediaId, chapter)
+          : stmt(
+              cdb,
+              `SELECT l.lesson_id, l.chapter_id, l.seq, l.title, l.snapshot_local, l.snapshot_cdn, p.words_json
+               FROM course_lessons l JOIN course_lesson_payloads p ON p.lesson_id = l.lesson_id
+               WHERE l.media_id = ? AND l.word_count > 0 ORDER BY l.seq`
+            ).all(mediaId)
+      ) as Array<Record<string, any>>;
 
       const seenChinese = new Map<string, string>();
       const lessons = rows
@@ -489,8 +493,7 @@ export function createCoursesRouter(): Router {
         .filter((l) => l.words.length > 0);
 
       if (seenChinese.size < 20) {
-        const extra = cdb
-          .prepare("SELECT word, chinese FROM course_words_dict WHERE chinese != '' LIMIT 40")
+        const extra = stmt(cdb, "SELECT word, chinese FROM course_words_dict WHERE chinese != '' LIMIT 40")
           .all() as Array<{ word: string; chinese: string }>;
         for (const e of extra) {
           const k = String(e.word || '').toLowerCase();
@@ -500,22 +503,15 @@ export function createCoursesRouter(): Router {
         }
       }
 
-      res.json({
-        book: {
-          mediaId: book.media_id,
-          title: book.title,
-          sectionSlug: book.section_slug,
-          collectionSlug: book.collection_slug,
-        },
-        chapters: chapters.map((c) => ({
-          chapterId: c.chapter_id,
-          seq: c.seq,
-          title: c.title,
-          lessonCount: c.lesson_count,
-        })),
+      const payload = {
+        book: { mediaId: book.mediaId, title: book.title, sectionSlug: book.sectionSlug, collectionSlug: book.collectionSlug },
+        chapters: chapters.map((c) => ({ chapterId: c.chapter_id, seq: c.seq, title: c.title, lessonCount: c.lesson_count })),
         lessons,
         distractorPool: Array.from(seenChinese.entries()).map(([word, chinese]) => ({ word, chinese })),
-      });
+      };
+      const entry = { etag, jsonBuf: Buffer.from(JSON.stringify(payload)) };
+      lruSet(ccat.wordsCache, cacheKey, entry, 8);
+      sendWordsEntry(entry);
     })
   );
 
@@ -523,29 +519,30 @@ export function createCoursesRouter(): Router {
     '/lessons/:lessonId',
     asyncHandler((req, res) => {
       const cdb = requireCoursesDb(req.coursesDb);
+      const ccat = getCourseCatalog(cdb);
       const userId = req.authUser!.id;
       const lessonId = String(req.params.lessonId || '').trim();
-      const mode = getCourseMediaMode(req.db);
-      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+      const { mode, localOk } = getCourseMediaCtx(req.db, req.courseMediaDir);
 
-      const lesson = cdb.prepare('SELECT * FROM course_lessons WHERE lesson_id = ?').get(lessonId) as
+      const lesson = stmt(cdb, 'SELECT * FROM course_lessons WHERE lesson_id = ?').get(lessonId) as
         | Record<string, any>
         | undefined;
       if (!lesson) throw new AppError(404, 'LESSON_NOT_FOUND', '课时不存在');
 
-      const book = cdb
-        .prepare('SELECT media_id, title, section_slug, collection_slug FROM course_books WHERE media_id = ?')
-        .get(lesson.media_id) as Record<string, any>;
-      const payload = cdb
-        .prepare('SELECT * FROM course_lesson_payloads WHERE lesson_id = ?')
-        .get(lessonId) as Record<string, any> | undefined;
+      const book = ccat.bookById.get(lesson.media_id);
+      if (!book) throw new AppError(404, 'COURSE_BOOK_NOT_FOUND', '课程教材不存在');
+      const payload = stmt(cdb, 'SELECT * FROM course_lesson_payloads WHERE lesson_id = ?').get(lessonId) as
+        | Record<string, any>
+        | undefined;
 
-      const siblings = cdb
-        .prepare('SELECT lesson_id, seq, title FROM course_lessons WHERE media_id = ? ORDER BY seq')
-        .all(lesson.media_id) as Array<{ lesson_id: string; seq: number; title: string }>;
-      const curIdx = siblings.findIndex((s) => s.lesson_id === lessonId);
-      const prevLesson = curIdx > 0 ? siblings[curIdx - 1] : null;
-      const nextLesson = curIdx >= 0 && curIdx < siblings.length - 1 ? siblings[curIdx + 1] : null;
+      const prevLesson = stmt(
+        cdb,
+        'SELECT lesson_id, seq, title FROM course_lessons WHERE media_id = ? AND seq < ? ORDER BY seq DESC LIMIT 1'
+      ).get(lesson.media_id, lesson.seq) as { lesson_id: string; seq: number; title: string } | undefined;
+      const nextLesson = stmt(
+        cdb,
+        'SELECT lesson_id, seq, title FROM course_lessons WHERE media_id = ? AND seq > ? ORDER BY seq ASC LIMIT 1'
+      ).get(lesson.media_id, lesson.seq) as { lesson_id: string; seq: number; title: string } | undefined;
 
       const pagesRaw = parseJsonArr<any>(payload?.pages_json);
       const pages = pagesRaw.map((p) => {
@@ -583,10 +580,10 @@ export function createCoursesRouter(): Router {
       res.json({
         mediaMode: mode,
         book: {
-          mediaId: book.media_id,
+          mediaId: book.mediaId,
           title: book.title,
-          sectionSlug: book.section_slug,
-          collectionSlug: book.collection_slug,
+          sectionSlug: book.sectionSlug,
+          collectionSlug: book.collectionSlug,
         },
         lesson: {
           lessonId: lesson.lesson_id,
@@ -639,8 +636,7 @@ export function createCoursesRouter(): Router {
         res.json({ items: [], total: 0 });
         return;
       }
-      const mode = getCourseMediaMode(req.db);
-      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+      const { mode, localOk } = getCourseMediaCtx(req.db, req.courseMediaDir);
       const safeTerms = qRaw
         .replace(/["'*():^]/g, ' ')
         .split(/\s+/)
@@ -652,18 +648,26 @@ export function createCoursesRouter(): Router {
         return;
       }
 
-      const hits = cdb
-        .prepare(
-          `SELECT lesson_id, media_id, collection_slug, section_slug, book_title, lesson_title,
-                  snippet(course_search_fts, 6, '', '', '…', 18) AS snippet
-           FROM course_search_fts WHERE course_search_fts MATCH ? LIMIT ?`
-        )
-        .all(safeTerms, limit) as Array<Record<string, any>>;
+      const hits = stmt(
+        cdb,
+        `SELECT lesson_id, media_id, collection_slug, section_slug, book_title, lesson_title,
+                snippet(course_search_fts, 6, '', '', '…', 18) AS snippet
+         FROM course_search_fts WHERE course_search_fts MATCH ? LIMIT ?`
+      ).all(safeTerms, limit) as Array<Record<string, any>>;
+
+      const lessonMetaMap = new Map<string, Record<string, any>>();
+      if (hits.length > 0) {
+        const ids = hits.map((h) => h.lesson_id);
+        const ph = ids.map(() => '?').join(',');
+        for (const l of cdb
+          .prepare(`SELECT lesson_id, seq, snapshot_local, snapshot_cdn, has_video, has_pages, has_exam FROM course_lessons WHERE lesson_id IN (${ph})`)
+          .all(...ids) as Array<Record<string, any>>) {
+          lessonMetaMap.set(l.lesson_id, l);
+        }
+      }
 
       const items = hits.map((h) => {
-        const l = cdb
-          .prepare('SELECT seq, snapshot_local, snapshot_cdn, has_video, has_pages, has_exam FROM course_lessons WHERE lesson_id = ?')
-          .get(h.lesson_id) as Record<string, any> | undefined;
+        const l = lessonMetaMap.get(h.lesson_id);
         const snap = resolveCourseMedia(l?.snapshot_local, l?.snapshot_cdn, mode, localOk);
         return {
           lessonId: h.lesson_id,
@@ -689,21 +693,27 @@ export function createCoursesRouter(): Router {
     '/lessons/:lessonId/exam',
     asyncHandler((req, res) => {
       const cdb = requireCoursesDb(req.coursesDb);
+      const ccat = getCourseCatalog(cdb);
       const lessonId = String(req.params.lessonId || '').trim();
-      const mode = getCourseMediaMode(req.db);
-      const localOk = isLocalCourseMediaReady(req.courseMediaDir);
+      const { mode, localOk } = getCourseMediaCtx(req.db, req.courseMediaDir);
 
-      const row = cdb.prepare('SELECT * FROM course_exams WHERE lesson_id = ?').get(lessonId) as
-        | Record<string, any>
-        | undefined;
-      if (!row) throw new AppError(404, 'EXAM_NOT_FOUND', '该课时暂无课后测验');
-
-      const primaryRaw = row.primary_json ? JSON.parse(row.primary_json) : null;
-      const extraRaw = row.extra_json ? JSON.parse(row.extra_json) : [];
-      const primary = normalizeExamPayload(primaryRaw, mode, localOk);
-      const extras = Array.isArray(extraRaw)
-        ? extraRaw.map((ex: any) => normalizeExamPayload(ex, mode, localOk)).filter(Boolean)
-        : [];
+      const examKey = `${lessonId}:${mode}:${localOk ? 1 : 0}`;
+      let normalized = ccat.examCache.get(examKey);
+      if (!normalized) {
+        const row = stmt(cdb, 'SELECT primary_json, extra_json FROM course_exams WHERE lesson_id = ?').get(lessonId) as
+          | Record<string, any>
+          | undefined;
+        if (!row) throw new AppError(404, 'EXAM_NOT_FOUND', '该课时暂无课后测验');
+        const primaryRaw = row.primary_json ? JSON.parse(row.primary_json) : null;
+        const extraRaw = row.extra_json ? JSON.parse(row.extra_json) : [];
+        normalized = {
+          primary: normalizeExamPayload(primaryRaw, mode, localOk),
+          extras: Array.isArray(extraRaw)
+            ? extraRaw.map((ex: any) => normalizeExamPayload(ex, mode, localOk)).filter(Boolean)
+            : [],
+        };
+        lruSet(ccat.examCache, examKey, normalized, 64);
+      }
 
       const prog = stmt(
         req.db,
@@ -712,8 +722,8 @@ export function createCoursesRouter(): Router {
 
       res.json({
         lessonId,
-        primary,
-        extras,
+        primary: normalized.primary,
+        extras: normalized.extras,
         bestScore: prog?.best_exam_score ?? null,
         lastExamAt: prog?.last_exam_at ?? null,
       });

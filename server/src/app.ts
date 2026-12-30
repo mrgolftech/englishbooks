@@ -6,8 +6,10 @@ import morgan from 'morgan';
 import type Database from 'better-sqlite3';
 import { config } from './config';
 import { getCatalog } from './db/catalogCache';
+import { getCourseCatalog } from './db/courseCatalogCache';
 import { getCoursesDb } from './db/courseSchema';
 import { requireMediaAuth } from './middleware/auth';
+import { compressResponse, servePrecompressed } from './middleware/compress';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createApiLimiter, securityHeaders } from './middleware/security';
 import { createAdminRouter } from './routes/admin';
@@ -38,10 +40,12 @@ export function createApp(options: CreateAppOptions): express.Express {
   const coursesDb = options.coursesDb !== undefined ? options.coursesDb : getCoursesDb(config.coursesDbPath);
   const webDistDir = options.webDistDir || config.webDistDir;
   getCatalog(options.db);
+  if (coursesDb) getCourseCatalog(coursesDb);
 
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
   app.use(securityHeaders);
+  app.use(compressResponse);
   app.use(
     cors({
       origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(',').map((s) => s.trim()),
@@ -82,8 +86,9 @@ export function createApp(options: CreateAppOptions): express.Express {
     options.serveWebDist ?? (config.nodeEnv === 'production' && fs.existsSync(path.join(webDistDir, 'index.html')));
 
   if (shouldServeSpa && fs.existsSync(path.join(webDistDir, 'index.html'))) {
-    app.use('/assets', express.static(path.join(webDistDir, 'assets'), { maxAge: '1y', immutable: true }));
+    app.use('/assets', servePrecompressed(path.join(webDistDir, 'assets')), express.static(path.join(webDistDir, 'assets'), { maxAge: '1y', immutable: true }));
     app.use(
+      servePrecompressed(webDistDir),
       express.static(webDistDir, {
         maxAge: '1h',
         setHeaders: (res, filePath) => {

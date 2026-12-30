@@ -1,22 +1,52 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { getStoredToken, prefetchApi } from './api/client';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import KidsLandscapeShell from './layouts/KidsLandscapeShell';
 import { notifyNativeAppReady } from './lib/native';
 
+const loadCourses = () => import('./pages/Courses');
+const loadCourseBook = () => import('./pages/CourseBook');
+const loadCourseLesson = () => import('./pages/CourseLesson');
+const loadReader = () => import('./pages/Reader');
+
 const Admin = lazy(() => import('./pages/Admin'));
-const CourseBook = lazy(() => import('./pages/CourseBook'));
-const CourseLesson = lazy(() => import('./pages/CourseLesson'));
+const CourseBook = lazy(loadCourseBook);
+const CourseLesson = lazy(loadCourseLesson);
 const CourseWordsTrainer = lazy(() => import('./pages/CourseWordsTrainer'));
-const Courses = lazy(() => import('./pages/Courses'));
+const Courses = lazy(loadCourses);
 const Favorites = lazy(() => import('./pages/Favorites'));
 const Login = lazy(() => import('./pages/Login'));
 const Notebooks = lazy(() => import('./pages/Notebooks'));
-const Reader = lazy(() => import('./pages/Reader'));
+const Reader = lazy(loadReader);
 const Register = lazy(() => import('./pages/Register'));
 const Review = lazy(() => import('./pages/Review'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Stats = lazy(() => import('./pages/Stats'));
+
+// Break initial boot waterfall: kick off active route chunk + API prefetch in parallel with /api/auth/me
+if (typeof window !== 'undefined' && getStoredToken()) {
+  const p = window.location.pathname || '/';
+  if (p === '/' || p === '/courses' || p === '/books') {
+    loadCourses().catch(() => {});
+    prefetchApi('/api/courses/overview');
+    prefetchApi('/api/series');
+    prefetchApi('/api/courses/collections');
+    prefetchApi('/api/user/stats');
+  } else if (/^\/courses\/[^/]+\/lessons\/[^/]+/.test(p)) {
+    loadCourseLesson().catch(() => {});
+    const lid = decodeURIComponent(p.split('/')[4] || '');
+    if (lid) prefetchApi(`/api/courses/lessons/${encodeURIComponent(lid)}`);
+  } else if (/^\/courses\/[^/]+$/.test(p)) {
+    loadCourseBook().catch(() => {});
+    const mid = decodeURIComponent(p.split('/')[2] || '');
+    if (mid) prefetchApi(`/api/courses/books/${encodeURIComponent(mid)}`);
+  } else if (/^\/read\/[^/]+/.test(p)) {
+    loadReader().catch(() => {});
+    const bid = decodeURIComponent(p.split('/')[2] || '');
+    if (bid) prefetchApi(`/api/books/${encodeURIComponent(bid)}`);
+  }
+}
 
 function PageLoader({ text = '正在加载...' }) {
   return (

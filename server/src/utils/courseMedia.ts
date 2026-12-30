@@ -9,8 +9,14 @@ export interface ResolvedMedia {
 }
 
 const VALID_MODES = new Set<CourseMediaMode>(['cdn', 'local', 'hybrid']);
+const modeCacheByDb = new WeakMap<Database.Database, CourseMediaMode>();
+const dirReadyCache = new Map<string, { ok: boolean; expiresAt: number }>();
+const DIR_READY_TTL_MS = 30_000;
 
 export function getCourseMediaMode(db: Database.Database): CourseMediaMode {
+  const cached = modeCacheByDb.get(db);
+  if (cached) return cached;
+  let resolved: CourseMediaMode = config.courseMediaMode;
   try {
     const row = stmt(db, "SELECT value_json FROM system_settings WHERE key = 'course_media_mode'").get() as
       | { value_json: string }
@@ -18,13 +24,14 @@ export function getCourseMediaMode(db: Database.Database): CourseMediaMode {
     if (row?.value_json) {
       const parsed = JSON.parse(row.value_json);
       if (typeof parsed === 'string' && VALID_MODES.has(parsed as CourseMediaMode)) {
-        return parsed as CourseMediaMode;
+        resolved = parsed as CourseMediaMode;
       }
     }
   } catch {
     // ignore and fallback to config
   }
-  return config.courseMediaMode;
+  modeCacheByDb.set(db, resolved);
+  return resolved;
 }
 
 export function setCourseMediaMode(
@@ -41,10 +48,21 @@ export function setCourseMediaMode(
        updated_by = excluded.updated_by,
        updated_at = datetime('now')`
   ).run(JSON.stringify(mode), adminId);
+  modeCacheByDb.set(db, mode);
 }
 
 export function isLocalCourseMediaReady(courseMediaDir: string): boolean {
-  return Boolean(courseMediaDir) && fs.existsSync(courseMediaDir);
+  if (!courseMediaDir) return false;
+  const now = Date.now();
+  const cached = dirReadyCache.get(courseMediaDir);
+  if (cached && cached.expiresAt > now) return cached.ok;
+  const ok = fs.existsSync(courseMediaDir);
+  dirReadyCache.set(courseMediaDir, { ok, expiresAt: now + DIR_READY_TTL_MS });
+  return ok;
+}
+
+export function getCourseMediaCtx(db: Database.Database, courseMediaDir: string): { mode: CourseMediaMode; localOk: boolean } {
+  return { mode: getCourseMediaMode(db), localOk: isLocalCourseMediaReady(courseMediaDir) };
 }
 
 export function toLocalCourseMediaUrl(relPath: string): string {

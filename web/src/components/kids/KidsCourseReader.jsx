@@ -5,6 +5,8 @@ import { useSwipeNav } from '../../hooks/useSwipeNav';
 import { optimizeCdnImg } from '../../lib/cdnImg';
 import { loadKidsReaderPrefs, saveKidsReaderPrefs } from '../../lib/kidsReaderPrefs';
 import { registerNativeBackHandler, setNativeOrientation } from '../../lib/native';
+import '../../styles/kids/reader.css';
+import '../../styles/kids/stages.css';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -13,28 +15,10 @@ import {
   PlayIcon,
   ReplayIcon,
 } from '../Icons';
+import ClickableWords from './ClickableWords';
 import KidsReaderSettingsModal from './KidsReaderSettingsModal';
 import KidsRecorderBar from './KidsRecorderBar';
 import { KidsStageIcon } from './KidsStageIcons';
-
-function renderClickableText(text, onWordClick) {
-  if (!text) return null;
-  return text.split(/([A-Za-z]+(?:['’][A-Za-z]+)?)/g).map((part, idx) => {
-    if (/^[A-Za-z]+(?:['’][A-Za-z]+)?$/.test(part)) {
-      return (
-        <button
-          key={idx}
-          type="button"
-          className="cl-word-btn"
-          onClick={() => onWordClick(part.replace(/^['’]+|['’]+$/g, ''), text)}
-        >
-          {part}
-        </button>
-      );
-    }
-    return <span key={idx}>{part}</span>;
-  });
-}
 
 export default function KidsCourseReader({
   book,
@@ -442,7 +426,7 @@ export default function KidsCourseReader({
         <section className="kids-hint-drawer" aria-label="台词提示" onClick={(e) => e.stopPropagation()}>
           <div className="kids-hint-text-col">
             <div className={`kids-hint-en size-${readerPrefs.fontSize}`}>
-              {renderClickableText(displayEn, onWordClick)}
+              <ClickableWords text={displayEn} onWordClick={onWordClick} />
             </div>
             {readerPrefs.showZh && displayCn && (
               <div className="kids-hint-zh">{displayCn}</div>

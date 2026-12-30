@@ -8,6 +8,7 @@ import WordLookupModal from '../components/reader/WordLookupModal';
 import { useAuth } from '../context/AuthContext';
 import { useBookAudioPlayer } from '../hooks/useBookAudioPlayer';
 import { buildReaderSlides, buildSpreads, findSpreadIndexForPage } from '../utils/readerModel';
+import '../styles/kids/shelf.css';
 
 export default function Reader() {
   const { bookId } = useParams();
@@ -118,7 +119,7 @@ export default function Reader() {
         body: {
           lastPage: currentPageNo,
           lastTrack: track,
-          lastPositionSec: player.currentTime || 0,
+          lastPositionSec: player.getCurrentTime() || 0,
           completed: reachedEnd,
           addDurationSec: Math.min(elapsedSec, 300),
         },

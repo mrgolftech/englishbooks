@@ -15,6 +15,7 @@ import { KidsStageIcon } from '../components/kids/KidsStageIcons';
 import { useAuth } from '../context/AuthContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { useViewport } from '../hooks/useViewport';
+import '../styles/kids/subpages.css';
 
 const GATE_QUESTIONS = [
   { q: '6 × 7 = ?', ans: 42, opts: [36, 42, 48, 54] },

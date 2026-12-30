@@ -1,11 +1,13 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeftIcon } from '../Icons';
 import { KidsStageIcon } from './KidsStageIcons';
+import '../../styles/kids/reader.css';
 
 /**
  * Unified frosted-glass floating top bar shared across Read / Words / Exam / Audio / Video / Dubbing stages.
  */
-export default function KidsStageTopBar({
+const KidsStageTopBar = memo(function KidsStageTopBar({
   backTo,
   backLabel = '返回课程目录',
   availableModes = [],
@@ -53,4 +55,6 @@ export default function KidsStageTopBar({
       {right ? <div className="kids-sp-bar-right">{right}</div> : null}
     </header>
   );
-}
+});
+
+export default KidsStageTopBar;

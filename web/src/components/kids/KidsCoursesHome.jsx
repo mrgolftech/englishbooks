@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch, mediaUrl } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useWindowRefresh } from '../../hooks/useWindowRefresh';
+import '../../styles/kids/home.css';
 import CourseImg from '../CourseImg';
 import {
   ArrowRightIcon,
@@ -85,25 +87,17 @@ export default function KidsCoursesHome({ overview, intensiveSeries, allCollecti
 
   useEffect(() => {
     let active = true;
-    const loadStats = () => {
-      apiFetch('/api/user/stats')
-        .then((res) => {
-          if (active) setStats(res);
-        })
-        .catch(() => {});
-    };
-    loadStats();
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') loadStats();
-    };
-    window.addEventListener('focus', loadStats);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      active = false;
-      window.removeEventListener('focus', loadStats);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
+    apiFetch('/api/user/stats')
+      .then((res) => { if (active) setStats(res); })
+      .catch(() => {});
+    return () => { active = false; };
   }, []);
+
+  useWindowRefresh(() => {
+    apiFetch('/api/user/stats', { forceRefresh: true })
+      .then((res) => setStats(res))
+      .catch(() => {});
+  }, 15_000);
 
   const sections = overview?.sections || [];
   const recent = overview?.recent || [];
